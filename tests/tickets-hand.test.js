@@ -87,7 +87,9 @@ gruppe("Tickets", () => {
        · TTL_EXPIRED, HOST_UNREACHABLE, PORT_CLOSED, DHCP_ROGUE_OFFER: bisher nur über generierte Tickets
          erreichbar (Injektoren schleife, route-fehlt, dienst-aus, fremder-dhcp).
        Kommt ein Code hinzu, wird dieser Test rot – dann fehlt entweder ein Auftrag oder ein Eintrag hier. */
-    const simulationOhneAusgabe = ["STORM", "TTL_EXPIRED", "HOST_UNREACHABLE", "PORT_CLOSED", "DHCP_ROGUE_OFFER"];
+    const simulationOhneAusgabe = ["STORM", "TTL_EXPIRED", "HOST_UNREACHABLE", "PORT_CLOSED", "DHCP_ROGUE_OFFER",
+      /* IPv6-Pilot (§ 28.4): eigener Test tests/ipv6-pilot.test.js; Handtickets folgen mit der IPv6-Welle. */
+      "IPV6_DISABLED", "NO_IP6", "NDP_NO_REPLY", "RA_MISSING", "NO_IP6_ROUTE"];
     const erreicht = {};
     for (const def of DATEN.tickets) {
       let netz; try { netz = def.netz(Zufall(1)); } catch (e) { continue; }

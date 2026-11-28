@@ -9,6 +9,34 @@ Zweig: `ausbau-1.2` (Standardzweig). Tags: `endversion-1.0`, `v1.1`, `v1.2.0`–
 
 ---
 
+## 4.0.0 — W0 Fundament und IPv6-Pilot (in Arbeit, 2026-11-28)
+
+**Was diese Fassung wird.** NetLab wird vom IPv4-Störungssimulator zum prüfungsreifen Lernlabor:
+CCNA-Kern (IPv6, OSPF, STP/EtherChannel), FISI-Prüfungsformate (AP1/AP2, WiSo, Projektmappe) und
+ein Qualitätssprung bei Migration, Tests und Gates. Der laufende Plan steht in
+[`Fleet – 4.0.md`](<entwicklung/Fleet – 4.0.md>); Zahlen nur in [`STAND.md`](STAND.md).
+
+**W0 — Fundament (28.11.2026).** Die Modulliste liegt jetzt an **einer** Stelle
+(`src/module.json`); `bauen.py`, `tests/run.js`, `tools/sim-stand.js`, `tools/texte-messen.js` und
+`tools/stand.py` lesen sie. `tools/modul-pruefen.py` prüft Manifest gegen Dateisystem,
+`tools/statik.py` prüft Offline-Versprechen, Determinismus, DOM-freie Schichten und Dateibudgets,
+`tools/gate.sh` bündelt die Merge-Queue. Der Spielstand hat **eine** Schemaversion
+(`SPEICHER_SCHEMA_MAX`) und schrittweise Migrationen v1 → v2 → v3 mit Fixtures. Der alte
+Komplett-Snapshot `netlab_v4_fixed.zip` (11,8 MB) ist aus dem Index genommen und lokal behalten.
+Die Arbeitsregeln A4–A6 (Fleet, Prüfkopie, Prozessschutz) stehen in [`AGENTS.md`](../AGENTS.md).
+
+**IPv6-Pilot (Vertrag § 28).** `IP6` rechnet 128 Bit mit BigInt und gibt nach RFC 5952 aus;
+`Sim.ping6` führt NDP (NS/NA), Link-Local per EUI-64 und ICMPv6 Echo auf **einem Link** aus.
+Die neuen Gründe `IPV6_DISABLED`, `NO_IP6`, `NDP_NO_REPLY`, `RA_MISSING`, `NO_IP6_ROUTE` stehen in
+`Sim.GRUENDE`. IPv6-Routing, ACL6, DHCPv6, SLAAC/RA und Privacy Extensions sind **nicht** gebaut;
+das sagen Vertrag und Tests ausdrücklich.
+
+**Ehrliche Grenzen.** Die Einzeldatei und die Doku-Seiten werden erst am Ende der Welle neu gebaut;
+bis dahin beschreibt `STAND.md` den Quellstand, nicht die veröffentlichte Seite. Der Windows-Build
+und die `.exe` wurden in dieser Sitzung nicht geprüft.
+
+---
+
 ## 3.1.0 — Onboarding, Analyse-Begleiter, sichtbare Labor-Aktionen, Resizer und QC-Gates (2026-11-01)
 
 **Was diese Fassung ist.** 3.1.0 macht den Einstieg und das Arbeiten im Labor selbsterklärend:
@@ -316,6 +344,7 @@ den Nutzer", „das Zusammenfallen muss schöner animiert werden" und „die Auf
 Minimodus funktioniert nicht richtig … das Konzept muss umgedacht werden".
 
 **Was anders ist.**
+
 - **Auftragsmappe → Auftragsbogen.** Die Mappe ist ein eigenes Blatt mit Kopf (Kicker AUFTRAG ·
   Kunde, Titel, Ziele/Niveau, Reiter Brief/Ziele/Plan, X, Fuß mit „Ziele ansehen" und genau einer
   Hauptaktion). Solange sie offen ist, ruht die Karte: die Werkzeugleiste und der Flächentitel
@@ -384,6 +413,7 @@ originelle Bento-Sprache, professionelles Fenster. Vertrag:
 [`Entwurf – Runde 4 (Jobdoku & QoL)`](<entwicklung/Entwurf – Runde 4 (Jobdoku & QoL).md>).
 
 **Umfang.**
+
 - **Phase 0 (Leitung, vor dem Schwarm):** `src/ui/karriere.js` (689 Zeilen) getrennt in
   `src/ui/lernstand.js` und `src/ui/shop.js`, CSS in `src/stil/lernstand.css` und
   `src/stil/shop.css`; gemeinsame Helfer bleiben als `UI.karriere._helfer`, die alten Namen
@@ -494,6 +524,7 @@ Hilfeleiter-Slogan aus dem Labor. Vertrag: [`Architektur § 22`](Architektur.md)
 [`Entwurf – Bento 2.5 (Arbeitsplatz)`](<entwicklung/Entwurf – Bento 2.5 (Arbeitsplatz).md>).
 
 **Umfang.**
+
 - **Postfach + Hilfeleiter:** Posteingang eines Dienstleisters – vier echte Kennzahlen im Kopf,
   Liste mit Monogramm, Ansprechpartner, sauberer Vorschauzeile und Meta-Chips; Leser als echter
   Brief mit Absenderblock, Datenkacheln, Kundenkontext (Branche/Vertrag/Zuletzt) und Zielen;
@@ -570,6 +601,7 @@ Codec, Ansichten und Bedienwege sind unverändert; R12 (--dom) bleibt ungemessen
 ganzen ambient, atmenden, pulsierenden effekte". Vertrag: Architektur § 21, Design § 38.
 
 **Umfang.**
+
 - Heute: Datenflächen 10 → 2 (Rahmen 12 → 7), Typo-Hierarchie (Anteil <= 12,5 px 87 → 77 %, >= 14 px
   12 → 22), Satzlabels statt Doppel-Schrägstrich; Lernstand 119 → 79 Rahmen; Shop 4 → 2 Rahmen,
   Regal zweispaltig; Einstellungen eine Segmentfläche; Postfach-Neon-Reste entfernt.
@@ -593,6 +625,7 @@ umlaute GRÜN. Kein Push, keine Fassungserhöhung.
 fehlen", „POSTFACH wird abgeschnitten". Vertrag: Architektur § 20, Design § 37.
 
 **Umfang.**
+
 - Knoten kartenlos: Piktogramm 40/32/28 px + Beschriftung mittig darunter (Name 12,5 / Rolle 11 /
   Adresse 11 px), Halo, Block gegenskaliert; Auswahl als Ring; keine Platte/Kachel.
 - Gerätereihe: 11 neue SVG-Zeichen in einem Raster (24, Standlinie, Strich 2/2,5 px); UI.geraetebild
@@ -620,6 +653,7 @@ Textüberlauf, Router in jeder Zone, Minimap über Geräten (Befunde B1–B10). 
 Arbeitsfassung docs/entwicklung/Entwurf – Lagebild 2.0 (Gestaltungsvertrag).md.
 
 **Umfang.**
+
 - Knoten: 160 × 76 (schmal 118 × 64), Icon-Platte + Name (12,5 px) + Rolle + Adresse (11 px), „+N" als
   eigene Marke, deterministisch gemessene Textbreiten — nie über den Rahmen.
 - Kanten: orthogonal mit 6-px-Rundung, Ray-Box-Anker am Kartenrand, Port-LED auf der Rahmenlinie,
@@ -630,7 +664,7 @@ Arbeitsfassung docs/entwicklung/Entwurf – Lagebild 2.0 (Gestaltungsvertrag).md
 - Zoom: Gegen-Skalierung s ≤ 1,12; Klassen wenig-text/klein/sehr-klein (0,8/0,7/0,4).
 - Legende mit drei echten Linienmustern; Minimap 148 × 92 mit sichtbarem Sichtrahmen, reserviert beim
   Einpassen ihre Breite.
-- Neu: src/stil/zz-lagebild.css (Basis mit Fallback-Tokens); fünf Theme-Dateien mit je 19 --lage-*-Tokens
+- Neu: src/stil/zz-lagebild.css (Basis mit Fallback-Tokens); fünf Theme-Dateien mit je 19 --lage-\*-Tokens
   und Materialregeln (Nordlicht Eis/Aurora, Messing Plakette/Haarlinien, Papier Tinte/Riso,
   Pulsar Neon/Glow, Keramik Stein/matt).
 
@@ -662,6 +696,7 @@ stumpf. POLARIS ist der dritte Entwurf: geschichtete Neutraltöne, vier semantis
 weiche Tiefe statt harter Flächen, technische Patchkabel. Vertrag: `docs/Architektur.md` § 18.15.
 
 **Umfang.**
+
 - Tokens in `basis.css`: Grund `#0B0C0F`, Paneele `#14161B/#191C22/#1F232B`, Haarlinien 8/16 %,
   Minze `#7DF3C0` (Handlung), Iris `#9C8CFF` (Wissen), Amber `#FFC46B` (Geld), Koralle `#FF8A7A`
   (Störung); Radien 14/10/6; weiche Elevation; helle Ableitung mitgeführt.
@@ -683,14 +718,15 @@ Kontrast: `--faint` dunkel war 3,99:1 und wurde auf `#848981` (5,47/5,06/4,78) g
 alle Text-Tokens ≥ 4,5:1 in beiden Schemata. Dauer-Tokens unverändert 80/160/240/320 ms.
 
 **Gemessen (29.10.2026, diese Sitzung).**
+
 - Tests: **873/873 grün** über `sh tools/test.sh` (103 Testdateien, 95 Module, 0 übersprungen).
 - Rauchtest: **45/45 grün** (14 Ansichten × 3 Breiten + Erstabnahme mit echter Maus).
 - Einzeldatei: `Netzwerk-Labor.html` = `docs/index.html`, 0 Außenverweise, SHA256 im Stand.
 - Fassung: 2.3.0 (`VERSION_CODE = 20300`); Windows-Bau über `cargo build --release --features custom-protocol`.
 
-
 **Nachtrag (gleicher Tag): Struktur statt nur Farbe.** Nach der Rückmeldung „sieht nicht ansatzweise so aus"
 wurde der Labor-Editor auch strukturell umgebaut:
+
 - Geräte-Karten 168 × 112 (schmal < 900 px: 116 × 80) mit größerem Symbol, Name/IP im Karteninneren,
   Trefferfläche wächst mit; `einpassen()` hat größere Ränder (112/96) und einen `ResizeObserver`
   (klappt die Begrüßung zu, öffnet das Dock, wird neu eingepasst).
@@ -700,8 +736,8 @@ wurde der Labor-Editor auch strukturell umgebaut:
 - „// LAGEBILD"-Kopf über der Zeichenfläche; Legende/Hinweis/Zoom als Glas-Pillen.
 - Schmale Breiten (≤ 900 px): Werkzeugleiste weg, Band flach, Begrüßung im Fluss – sonst schob das Band
   die Fläche unter die Falz (Ursache des 720-px-Rauchtestfehlers, behoben).
-Gemessen: Tests 873/873, Rauchtest 45/45, ethos GRÜN (R2 23→15, R4 128→109, R9 6→3; R10 durch die
-Kaskaden-Overrides 0→4, im Stand eingefroren).
+  Gemessen: Tests 873/873, Rauchtest 45/45, ethos GRÜN (R2 23→15, R4 128→109, R9 6→3; R10 durch die
+  Kaskaden-Overrides 0→4, im Stand eingefroren).
 
 ## 2.2.0 — Frontend-Redesign „Matrix-Elegant" (A) (29.10.2026)
 
@@ -721,18 +757,18 @@ alle übrigen Ansichten und Werkzeuge über Tokens. Die Altlast-Literale aus v2.
 
 **Gemessen** (alle Zahlen aus [`STAND.md`](STAND.md), erzeugt von `tools/stand.py`):
 
-| Feld | Wert |
-|---|---|
-| Fassung / Android-Bauzählung | **2.2.0** / `VERSION_CODE = 20201` |
-| Baukennung | `02885212` |
-| Tests | **873/873 grün, 0 übersprungen** (103 Testdateien, 95 headless Module) |
-| Rauchtest (echte Maus, Edge) | **45/45 grün** (15 Prüfungen × 3 Breiten) |
-| Stil-Gate `ethos.py` | **GRÜN**; R2 113→**23**, R4 514→**128**, R10 **0**; Stand neu eingefroren |
-| Klassen ↔ CSS | **0 Klassen ohne CSS-Regel** |
-| Simulation | **unverändert** gegenüber `tests/sim-stand.json` |
-| Einzeldatei | **3.163.368 B**, SHA256 `3BFE278C…3A4C94`, 0 Außenverweise, byte-gleich mit `docs/index.html` |
-| Windows-Programm | `shell/src-tauri/target/release/netzwerk-labor.exe`, ProductVersion **2.2.0**, 8.821.760 B |
-| Doku | 50 Dokumente, `stand.py --pruefen` und `seite.py --pruefen` grün |
+| Feld                         | Wert                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| Fassung / Android-Bauzählung | **2.2.0** / `VERSION_CODE = 20201`                                                            |
+| Baukennung                   | `02885212`                                                                                    |
+| Tests                        | **873/873 grün, 0 übersprungen** (103 Testdateien, 95 headless Module)                        |
+| Rauchtest (echte Maus, Edge) | **45/45 grün** (15 Prüfungen × 3 Breiten)                                                     |
+| Stil-Gate `ethos.py`         | **GRÜN**; R2 113→**23**, R4 514→**128**, R10 **0**; Stand neu eingefroren                     |
+| Klassen ↔ CSS                | **0 Klassen ohne CSS-Regel**                                                                  |
+| Simulation                   | **unverändert** gegenüber `tests/sim-stand.json`                                              |
+| Einzeldatei                  | **3.163.368 B**, SHA256 `3BFE278C…3A4C94`, 0 Außenverweise, byte-gleich mit `docs/index.html` |
+| Windows-Programm             | `shell/src-tauri/target/release/netzwerk-labor.exe`, ProductVersion **2.2.0**, 8.821.760 B    |
+| Doku                         | 50 Dokumente, `stand.py --pruefen` und `seite.py --pruefen` grün                              |
 
 **Nebenfund und behoben (blockierend).** `tools/einfach.py` setzte den Lizenzblock am **ersten**
 `</body>` ein. Der App-Code enthält in `H.seite` selbst ein simuliertes HTML-Dokument als String —
@@ -765,16 +801,16 @@ Alle Zahlen unten stammen aus [`STAND.md`](STAND.md), gemessen am 29.10.2026 —
 abgeschrieben**. Die Runden S3–S8 sind abgeschlossen; ihre Verträge stehen in
 [`Architektur.md`](Architektur.md) § 17.
 
-| Feld | Wert | Quelle (gemessen) |
-|---|---|---|
-| Tests | **873/873 grün, 0 übersprungen, Exit 0** | `python tools/stand.py` (echter Lauf) |
-| Testdateien / headless Module | **103 / 95** | `docs/STAND.md` |
-| Bau-Module | **133** (davon 95 headless) | `python bauen.py --liste` |
-| `src/` | **132 Dateien / 32.571 Zeilen** | `docs/STAND.md` |
-| Inhalte | **76 Tickets, 150 Minis, 55 Injektoren, 52 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten** | `docs/STAND.md` |
-| Einzeldatei | **3.159.586 Bytes**, SHA256 `53C71182…F33D98D`, byte-gleich, Lizenzblock enthalten | `docs/STAND.md` |
-| Doku-Seiten | **50** (49 Dokumente + Übersicht) | `docs/STAND.md` |
-| Fassung / Baukennung | **2.1.0 / `32f07b3d`** | `docs/index.html` |
+| Feld                          | Wert                                                                                    | Quelle (gemessen)                     |
+| ----------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------- |
+| Tests                         | **873/873 grün, 0 übersprungen, Exit 0**                                                | `python tools/stand.py` (echter Lauf) |
+| Testdateien / headless Module | **103 / 95**                                                                            | `docs/STAND.md`                       |
+| Bau-Module                    | **133** (davon 95 headless)                                                             | `python bauen.py --liste`             |
+| `src/`                        | **132 Dateien / 32.571 Zeilen**                                                         | `docs/STAND.md`                       |
+| Inhalte                       | **76 Tickets, 150 Minis, 55 Injektoren, 52 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten** | `docs/STAND.md`                       |
+| Einzeldatei                   | **3.159.586 Bytes**, SHA256 `53C71182…F33D98D`, byte-gleich, Lizenzblock enthalten      | `docs/STAND.md`                       |
+| Doku-Seiten                   | **50** (49 Dokumente + Übersicht)                                                       | `docs/STAND.md`                       |
+| Fassung / Baukennung          | **2.1.0 / `32f07b3d`**                                                                  | `docs/index.html`                     |
 
 Die Inhalte dieser Runden (Verträge: [`Architektur.md`](Architektur.md) § 17):
 **S3** Generator/Prüfung/Abnahme · **S4** Hilfeleiter und Doku-Ziele · **S5** Lehrtexte,
@@ -843,15 +879,15 @@ nach; **historische Abschnitte** älterer Fassungen bleiben unverändert.
 
 ### Gates (29.10.2026, Endstand)
 
-| Gate | Befehl | Ergebnis |
-|---|---|---|
-| G1 Tests | `node tests/run.js` | **873/873 grün, 0 übersprungen, Exit 0** (103 Testdateien, 95 Module) |
-| G2 Zahlen | `python tools/stand.py --pruefen` | **Exit 0**: `STAND.md` und README-Block stimmen mit der Messung |
-| G7 Doku | `python tools/seite.py --pruefen` | **Exit 0**: 49 Dokumente, 50 HTML-Seiten, 0 tote Verweise |
-| Frische | `python tools/seite.py` + `git diff --exit-code docs/doku` | leer nach dem Bau |
-| Fassung | `python tools/fassung-ziehen.py --pruefen` | **Exit 0**: alle Fassungsstellen konsistent mit 2.1.0 |
-| Bau | `python bauen.py` | 133 Module, Version 2.1.0 |
-| Einzeldatei | `docs/index.html` = `Netzwerk-Labor.html` | **3.159.586 B**, SHA256 `53C71182…F33D98D`, byte-gleich, **Lizenzblock enthalten**, 0 Außenverweise |
+| Gate        | Befehl                                                     | Ergebnis                                                                                            |
+| ----------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| G1 Tests    | `node tests/run.js`                                        | **873/873 grün, 0 übersprungen, Exit 0** (103 Testdateien, 95 Module)                               |
+| G2 Zahlen   | `python tools/stand.py --pruefen`                          | **Exit 0**: `STAND.md` und README-Block stimmen mit der Messung                                     |
+| G7 Doku     | `python tools/seite.py --pruefen`                          | **Exit 0**: 49 Dokumente, 50 HTML-Seiten, 0 tote Verweise                                           |
+| Frische     | `python tools/seite.py` + `git diff --exit-code docs/doku` | leer nach dem Bau                                                                                   |
+| Fassung     | `python tools/fassung-ziehen.py --pruefen`                 | **Exit 0**: alle Fassungsstellen konsistent mit 2.1.0                                               |
+| Bau         | `python bauen.py`                                          | 133 Module, Version 2.1.0                                                                           |
+| Einzeldatei | `docs/index.html` = `Netzwerk-Labor.html`                  | **3.159.586 B**, SHA256 `53C71182…F33D98D`, byte-gleich, **Lizenzblock enthalten**, 0 Außenverweise |
 
 **Nicht geprüft:** Browser, Android-Gerät und Windows-`.exe` — die Gates G5/G6
 (Abnahme, Start im echten Browser) brauchen einen Browser und liefen in dieser Sitzung nicht.
@@ -865,8 +901,8 @@ nach; **historische Abschnitte** älterer Fassungen bleiben unverändert.
 > nachgemessen, soweit die Fassung im Repo noch messbar ist. **Historische Abschnitte wurden
 > nicht verändert und nicht rückdatiert.**
 
-**Warum diese Fassung.** Die Auftragstexte meldeten einen *Zustand* („Kasse ohne Netz") statt
-einer *Störung aus Kundensicht*. Diese Fassung schreibt die Ticket-, Mail- und Rückmeldungstexte
+**Warum diese Fassung.** Die Auftragstexte meldeten einen _Zustand_ („Kasse ohne Netz") statt
+einer _Störung aus Kundensicht_. Diese Fassung schreibt die Ticket-, Mail- und Rückmeldungstexte
 neu und macht den Stil **messbar**, damit er nicht wieder zerfällt.
 
 **Geändert** (gezählt aus `git diff --stat v2.0.4..v2.0.5`, am 26.10.2026):
@@ -928,17 +964,17 @@ stehen** (kein `--force`).
 
 ### Prüfstand
 
-| Prüfung | Ergebnis |
-|---|---|
-| `sh tools/test.sh --rauch` | **Exit 0**; **768/768 grün**, 87 Testdateien, 92 Module, **0 übersprungen** (selbst gemessen) |
-| Rauchtest | **45/45** (Lead) |
-| `tools/ethos.py` · `tools/klassen.py` · `node tools/sim-stand.js` | **GRUEN**, **R4 wieder 514** · **0** · Simulation **unverändert** (ethos selbst nachgemessen) |
-| R12 im echten Browser | `Klasse` **6/6**, `Auftrag` **3/3** (Lead) |
-| `python bauen.py` | **129 Module, 2300 KB**, Version **2.0.4**; `VERSION_CODE` **20005** (Lead) |
-| Fassung | **2.0.4** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft) |
-| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.893.778 B**, SHA256 `C3D3835B4BA4C3ED47DF8B6EBB460F992E872A3E02F5A9CE7631C27CA23C4088`, byte-gleich, **0 Außenverweise** (selbst gemessen) |
-| Android-APK 2.0.4 | **1.185.308 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar** (selbst gemessen) |
-| Online (GitHub-API und Abruf, selbst gemessen) | Tag **`v2.0.4`** gesetzt; Release `v2.0.4` (09.10.2026, 19:56 UTC) mit **zwei** Anhängen (Browser-ZIP, `.html`; die `.exe` kam bei 2.0.2 und 2.0.3 jeweils nach), **keine APK**; die **Live-Seite liefert 2.0.4** und ist **byte-gleich** zum lokalen Bau (2.893.778 B, `C3D3835B…4088`) |
+| Prüfung                                                           | Ergebnis                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sh tools/test.sh --rauch`                                        | **Exit 0**; **768/768 grün**, 87 Testdateien, 92 Module, **0 übersprungen** (selbst gemessen)                                                                                                                                                                                            |
+| Rauchtest                                                         | **45/45** (Lead)                                                                                                                                                                                                                                                                         |
+| `tools/ethos.py` · `tools/klassen.py` · `node tools/sim-stand.js` | **GRUEN**, **R4 wieder 514** · **0** · Simulation **unverändert** (ethos selbst nachgemessen)                                                                                                                                                                                            |
+| R12 im echten Browser                                             | `Klasse` **6/6**, `Auftrag` **3/3** (Lead)                                                                                                                                                                                                                                               |
+| `python bauen.py`                                                 | **129 Module, 2300 KB**, Version **2.0.4**; `VERSION_CODE` **20005** (Lead)                                                                                                                                                                                                              |
+| Fassung                                                           | **2.0.4** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft)                                                                                                                                                                |
+| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html`             | **2.893.778 B**, SHA256 `C3D3835B4BA4C3ED47DF8B6EBB460F992E872A3E02F5A9CE7631C27CA23C4088`, byte-gleich, **0 Außenverweise** (selbst gemessen)                                                                                                                                           |
+| Android-APK 2.0.4                                                 | **1.185.308 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar** (selbst gemessen)                                                                                                                                                                                |
+| Online (GitHub-API und Abruf, selbst gemessen)                    | Tag **`v2.0.4`** gesetzt; Release `v2.0.4` (09.10.2026, 19:56 UTC) mit **zwei** Anhängen (Browser-ZIP, `.html`; die `.exe` kam bei 2.0.2 und 2.0.3 jeweils nach), **keine APK**; die **Live-Seite liefert 2.0.4** und ist **byte-gleich** zum lokalen Bau (2.893.778 B, `C3D3835B…4088`) |
 
 ### Fehler auf dem Weg (ehrlich)
 
@@ -957,6 +993,7 @@ stehen** (kein `--force`).
   Browser belegt, nicht an einem Touchgerät gemessen.
 - **Der CI-Lauf für `v2.0.4` ist nicht abgewartet:** das Release hatte beim Messen **zwei** Anhänge, und die
   **APK** fehlt weiterhin (die zwei Repository-Secrets).
+
 ---
 
 ## 2.0.3 — Der Hilfecode (09.10.2026)
@@ -982,16 +1019,16 @@ stehen** (kein `--force`).
 
 ### Prüfstand
 
-| Prüfung | Ergebnis |
-|---|---|
-| `node tests/run.js` | **761/761 grün**, 85 Testdateien, 92 Module, **0 übersprungen**, Exit 0 (selbst gemessen) |
-| Hilfecode-Round-Trip | **1.015.808** gültige Nutzlasten, **0** Abweichungen; **32.768/32.768** `sitzung = 0` → `{fehler:"fassung"}`; **86/86** Tippfehler erkannt (Lead) |
-| `name` · `note` · `rang` · `punkte` am Eingangsobjekt | ändern den Code **nicht** (Lead) |
-| Fassung | **2.0.3** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft) |
-| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.887.206 B**, SHA256 `07752AF4220453A327FED13D9CCE39861BD97D6A5AA0FE0B33DCEA4CB711E99B`, byte-gleich, **0 Außenverweise** (selbst gemessen) |
-| Rauchtest · R12 im echten Browser | **45/45** · `Klasse` **6/6**, `Auftrag` **3/3**, drei Breiten, vier Gegenproben (Lead) |
-| `tools/klassen.py` · `tools/ethos.py` · `node tools/sim-stand.js` | **0** · **GRUEN** · Simulation **unverändert** (Lead) |
-| Online (GitHub-API, selbst gemessen) | Tags bis **`v2.0.2`**; **`v2.0.3` ist noch nicht getaggt**, und die Live-Seite liefert noch den **2.0.2**-Bau (2.874.964 B, `E913A613…`) |
+| Prüfung                                                           | Ergebnis                                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node tests/run.js`                                               | **761/761 grün**, 85 Testdateien, 92 Module, **0 übersprungen**, Exit 0 (selbst gemessen)                                                         |
+| Hilfecode-Round-Trip                                              | **1.015.808** gültige Nutzlasten, **0** Abweichungen; **32.768/32.768** `sitzung = 0` → `{fehler:"fassung"}`; **86/86** Tippfehler erkannt (Lead) |
+| `name` · `note` · `rang` · `punkte` am Eingangsobjekt             | ändern den Code **nicht** (Lead)                                                                                                                  |
+| Fassung                                                           | **2.0.3** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft)                         |
+| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html`             | **2.887.206 B**, SHA256 `07752AF4220453A327FED13D9CCE39861BD97D6A5AA0FE0B33DCEA4CB711E99B`, byte-gleich, **0 Außenverweise** (selbst gemessen)    |
+| Rauchtest · R12 im echten Browser                                 | **45/45** · `Klasse` **6/6**, `Auftrag` **3/3**, drei Breiten, vier Gegenproben (Lead)                                                            |
+| `tools/klassen.py` · `tools/ethos.py` · `node tools/sim-stand.js` | **0** · **GRUEN** · Simulation **unverändert** (Lead)                                                                                             |
+| Online (GitHub-API, selbst gemessen)                              | Tags bis **`v2.0.2`**; **`v2.0.3` ist noch nicht getaggt**, und die Live-Seite liefert noch den **2.0.2**-Bau (2.874.964 B, `E913A613…`)          |
 
 ### Fehler auf dem Weg (ehrlich)
 
@@ -1005,7 +1042,7 @@ stehen** (kein `--force`).
   umgezogen (die keine R12-Ansicht ist), und „Auftrag" ist wieder bei **3**.
 - **Fünf Anführungszeichen-Unfälle an einem Tag:** jedes Mal `SyntaxError` → `LADEFEHLER` → Exit 2, keine
   Zahl, mehrere Minuten Stillstand. Deshalb läuft das Namenswerkzeug seit 2.0.1 als **Tor vor** dem Testlauf.
-  *Nachtrag:* der Kommentar in `tools/test.sh:29` sagt noch „**dreimal**" — er ist nachzuziehen.
+  _Nachtrag:_ der Kommentar in `tools/test.sh:29` sagt noch „**dreimal**" — er ist nachzuziehen.
 
 ### Nicht geprüft (ehrlich)
 
@@ -1014,6 +1051,7 @@ stehen** (kein `--force`).
 - **Kein Browserbild** dieser Fassung und keine echte Unterrichtsstunde; die R12-Zahlen sind im echten
   Browser gemessen, die Klartext-Zeile der Lehrkraft ist über DOM-Attrappen belegt.
 - **Eine APK für 2.0.3 ist beim Schreiben nicht gebaut** — im Ordner `Programm/` liegt keine.
+
 ---
 
 ## 2.0.2 — Inhalte und Diagnose (09.10.2026)
@@ -1046,18 +1084,18 @@ Verschieben); `v2.0.2` ist die neue.
 
 ### Prüfstand
 
-| Prüfung | Ergebnis |
-|---|---|
-| `node tests/run.js` | **750/750 grün**, 84 Testdateien, 92 Module, **0 übersprungen**, Exit 0 (selbst gemessen) |
-| `python bauen.py` | **129 Module, 2282 KB**, Version **2.0.2** (Lead) — eine Datei kam dazu |
-| Fassung | **2.0.2** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft) |
-| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.874.964 B**, SHA256 `E913A613E8E13680C0A3486BDB20A005FA8B407C37267FCE6780132F724737F3`, byte-gleich, **0 Außenverweise** (Lead; Größe und Hash selbst nachgerechnet) |
-| Android-APK 2.0.2 | **1.177.116 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar** (selbst gemessen) |
-| Menüprobe Web · Android | **45 erfüllt / 0 verletzt** · **49 erfüllt / 0 verletzt** (je 5 von 5 Profilen, selbst gemessen gegen die 2.0.2-Bauten) |
-| Rauchtest · `tools/klassen.py` · `tools/ethos.py` · `node tools/sim-stand.js` | **45/45** · **0** Klassen ohne CSS-Regel · **GRUEN** · Simulation **unverändert** (Lead) |
-| `tools/seite.py --pruefen` | GRÜN, **45 Dokumente** (Lead) |
-| Fassungszug | `tools/fassung-ziehen.py --neu 2.0.2 --setzen` — Trockenlauf und Lauf **0 Fehler**; **`VERSION_CODE` 20003** von Hand (Hausregel: über dem aus `versionName 2.0.2` abgeleiteten 20002) |
-| Online (über die GitHub-API gemessen) | Tags `v2.0.0`, `v2.0.1`, `v2.0.2`; Release **`v2.0.2`** vom 09.10.2026, **17:07 UTC**, mit **drei** Anhängen (Browser-ZIP, **`.exe`**, `.html`) — bei der ersten Messung fehlte die `.exe` noch, der Windows-Job lief nach; die **APK fehlt** (die zwei Secrets). Die Live-Seite ist **2.874.964 B** groß, meldet **2.0.2** und ist **byte-gleich** zum lokalen Bau (selbst nachgerechnet: `E913A613…37F3`) |
+| Prüfung                                                                       | Ergebnis                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node tests/run.js`                                                           | **750/750 grün**, 84 Testdateien, 92 Module, **0 übersprungen**, Exit 0 (selbst gemessen)                                                                                                                                                                                                                                                                                                                   |
+| `python bauen.py`                                                             | **129 Module, 2282 KB**, Version **2.0.2** (Lead) — eine Datei kam dazu                                                                                                                                                                                                                                                                                                                                     |
+| Fassung                                                                       | **2.0.2** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft)                                                                                                                                                                                                                                                                                   |
+| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html`                         | **2.874.964 B**, SHA256 `E913A613E8E13680C0A3486BDB20A005FA8B407C37267FCE6780132F724737F3`, byte-gleich, **0 Außenverweise** (Lead; Größe und Hash selbst nachgerechnet)                                                                                                                                                                                                                                    |
+| Android-APK 2.0.2                                                             | **1.177.116 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar** (selbst gemessen)                                                                                                                                                                                                                                                                                                   |
+| Menüprobe Web · Android                                                       | **45 erfüllt / 0 verletzt** · **49 erfüllt / 0 verletzt** (je 5 von 5 Profilen, selbst gemessen gegen die 2.0.2-Bauten)                                                                                                                                                                                                                                                                                     |
+| Rauchtest · `tools/klassen.py` · `tools/ethos.py` · `node tools/sim-stand.js` | **45/45** · **0** Klassen ohne CSS-Regel · **GRUEN** · Simulation **unverändert** (Lead)                                                                                                                                                                                                                                                                                                                    |
+| `tools/seite.py --pruefen`                                                    | GRÜN, **45 Dokumente** (Lead)                                                                                                                                                                                                                                                                                                                                                                               |
+| Fassungszug                                                                   | `tools/fassung-ziehen.py --neu 2.0.2 --setzen` — Trockenlauf und Lauf **0 Fehler**; **`VERSION_CODE` 20003** von Hand (Hausregel: über dem aus `versionName 2.0.2` abgeleiteten 20002)                                                                                                                                                                                                                      |
+| Online (über die GitHub-API gemessen)                                         | Tags `v2.0.0`, `v2.0.1`, `v2.0.2`; Release **`v2.0.2`** vom 09.10.2026, **17:07 UTC**, mit **drei** Anhängen (Browser-ZIP, **`.exe`**, `.html`) — bei der ersten Messung fehlte die `.exe` noch, der Windows-Job lief nach; die **APK fehlt** (die zwei Secrets). Die Live-Seite ist **2.874.964 B** groß, meldet **2.0.2** und ist **byte-gleich** zum lokalen Bau (selbst nachgerechnet: `E913A613…37F3`) |
 
 ### Nicht geprüft (ehrlich)
 
@@ -1068,6 +1106,7 @@ Verschieben); `v2.0.2` ist die neue.
 - Die APK steht **ohne Prüfsumme** — nur ihre **Größe** ist stabil.
 - Die Zahl „57 Minis auf Niveau E" ist eine **Angabe der Leitung**; die eigene Zählung des Chronisten
   benutzt eine andere Feldlesart und wird hier deshalb **nicht** als Gegenprobe genannt.
+
 ---
 
 ## 2.0.1 — Veröffentlichung des heutigen Standes (09.10.2026)
@@ -1105,13 +1144,13 @@ hängt die APK als **vierten** Anhang an. **`v2.0.0` bleibt unverändert stehen*
 
 ### Prüfstand
 
-| Prüfung | Ergebnis |
-|---|---|
-| `node tests/run.js` | **734/734 grün**, 82 Testdateien, 91 Module, **0 übersprungen**, Exit 0 (selbst gemessen) |
-| `python bauen.py` | **128 Module, 2239 KB**, Version **2.0.1** (Lead) |
-| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.830.266 B**, SHA256 `B048488874AA54C3A97F24CF2D8C462404A4AFC16BABE520F252421E23DBE0DC`, byte-gleich, **0 Außenverweise** (Lead; Größe und Hash selbst nachgerechnet) |
-| Android-APK 2.0.1 | **1.164.828 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar**: derselbe Quellstand ergibt jedes Mal einen anderen Hash (die 2.0.0-APK hatte bei gleicher Größe wieder einen anderen, gemessen `60F4CF99…`) |
-| Fassung in den Erzeugnissen | **2.0.1** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft) |
+| Prüfung                                               | Ergebnis                                                                                                                                                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `node tests/run.js`                                   | **734/734 grün**, 82 Testdateien, 91 Module, **0 übersprungen**, Exit 0 (selbst gemessen)                                                                                                                                            |
+| `python bauen.py`                                     | **128 Module, 2239 KB**, Version **2.0.1** (Lead)                                                                                                                                                                                    |
+| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.830.266 B**, SHA256 `B048488874AA54C3A97F24CF2D8C462404A4AFC16BABE520F252421E23DBE0DC`, byte-gleich, **0 Außenverweise** (Lead; Größe und Hash selbst nachgerechnet)                                                             |
+| Android-APK 2.0.1                                     | **1.164.828 B**, Signatur gültig — **ohne Prüfsumme**, sie ist **nicht reproduzierbar**: derselbe Quellstand ergibt jedes Mal einen anderen Hash (die 2.0.0-APK hatte bei gleicher Größe wieder einen anderen, gemessen `60F4CF99…`) |
+| Fassung in den Erzeugnissen                           | **2.0.1** in `web/index.html`, `docs/index.html`, `Netzwerk-Labor.html`, `android/bau/assets/index.html` (selbst geprüft)                                                                                                            |
 
 ### Nicht geprüft (ehrlich)
 
@@ -1119,6 +1158,7 @@ hängt die APK als **vierten** Anhang an. **`v2.0.0` bleibt unverändert stehen*
   durchläuft, ist hier **nicht gemessen**; die zwei **Secrets** kann nur der Nutzer anlegen.
 - **Die Live-Seite** trug beim Schreiben noch die 2.0.0-Auslieferung; nach dem Push liefert sie 2.0.1.
 - Die APK steht hier **ohne Prüfsumme** — sie ist nicht byte-reproduzierbar, nur ihre **Größe** ist stabil.
+
 ---
 
 ## 2.0.0 — Output-Runde: Trefferflächen, Altlasten und R12 (09.10.2026)
@@ -1135,18 +1175,18 @@ Bezug: `AGENTS.md` (Befehlstabelle) · [`tests/stil-stand.json`](../tests/stil-s
 
 ### Was vorher gemessen war
 
-| Prüfung | Vorher |
-|---|---|
-| `python tools/menueprobe.py --datei web/index.html` | **rot: 36 von 43 Kriterien erfüllt** — 44-px-Trefferflächen in den Editor-Menüs (seit 07.10.2026 in `AGENTS.md` dokumentiert, vorbestehend) |
-| `python tools/menueprobe.py --datei android/bau/assets/index.html` | **rot** — im Lauf der Runde 38/4 mit drei Überdeckungen, später 49/8; Ursache: ein Menü mit `z-index: 40` lag **unter** dem Dock-Blatt (`45`) |
-| `python tools/ethos.py` — R1 · R2 · R3 · R4 | **23** Farb-Literale · **122** Radien ohne Token · **206** Schriftwerte außerhalb der Skala · **539** Abstandswerte außerhalb der Skala |
-| Regel R5 (Dauer nur 1/160/320 ms) | **70** Zeitwerte außerhalb der Skala |
-| Regel R6 (`z-index` nur aus der Leiter) | **11** Deklarationen außerhalb der Leiter |
-| Regel R8 (Bewegung aus: ein zentraler Block) | **5** weitere Bewegungsblöcke |
-| Regel R10 (keine identische Blockdopplung) | **87** doppelte Blöcke |
-| Regel R12 (höchstens 6 Bedienelemente je Ansicht) | **ohne Wirkung**: „0 sichtbare Elemente — eingehalten", also nie wirklich gemessen |
-| `python tools/rauch.py` | **39/39** bei **12 Ansichten** — die zwei neuen Klassenraum-Ansichten fehlten |
-| `src/stil/` | **14 Dateien** im Umfang der Runde (Aufnahme 17:06:43, jede Datei `== HEAD`); Quelle: [Befund – Output-Runde](<entwicklung/Befund – Output-Runde.md>) § 1 |
+| Prüfung                                                            | Vorher                                                                                                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `python tools/menueprobe.py --datei web/index.html`                | **rot: 36 von 43 Kriterien erfüllt** — 44-px-Trefferflächen in den Editor-Menüs (seit 07.10.2026 in `AGENTS.md` dokumentiert, vorbestehend)               |
+| `python tools/menueprobe.py --datei android/bau/assets/index.html` | **rot** — im Lauf der Runde 38/4 mit drei Überdeckungen, später 49/8; Ursache: ein Menü mit `z-index: 40` lag **unter** dem Dock-Blatt (`45`)             |
+| `python tools/ethos.py` — R1 · R2 · R3 · R4                        | **23** Farb-Literale · **122** Radien ohne Token · **206** Schriftwerte außerhalb der Skala · **539** Abstandswerte außerhalb der Skala                   |
+| Regel R5 (Dauer nur 1/160/320 ms)                                  | **70** Zeitwerte außerhalb der Skala                                                                                                                      |
+| Regel R6 (`z-index` nur aus der Leiter)                            | **11** Deklarationen außerhalb der Leiter                                                                                                                 |
+| Regel R8 (Bewegung aus: ein zentraler Block)                       | **5** weitere Bewegungsblöcke                                                                                                                             |
+| Regel R10 (keine identische Blockdopplung)                         | **87** doppelte Blöcke                                                                                                                                    |
+| Regel R12 (höchstens 6 Bedienelemente je Ansicht)                  | **ohne Wirkung**: „0 sichtbare Elemente — eingehalten", also nie wirklich gemessen                                                                        |
+| `python tools/rauch.py`                                            | **39/39** bei **12 Ansichten** — die zwei neuen Klassenraum-Ansichten fehlten                                                                             |
+| `src/stil/`                                                        | **14 Dateien** im Umfang der Runde (Aufnahme 17:06:43, jede Datei `== HEAD`); Quelle: [Befund – Output-Runde](<entwicklung/Befund – Output-Runde.md>) § 1 |
 
 ### Was geändert wurde
 
@@ -1180,24 +1220,24 @@ Bezug: `AGENTS.md` (Befehlstabelle) · [`tests/stil-stand.json`](../tests/stil-s
 
 ### Was danach gemessen ist
 
-| Prüfung | Nachher |
-|---|---|
-| `python tools/menueprobe.py --datei web/index.html` | **GRÜN: 5 von 5 Profilen, 45 Kriterien erfüllt, 0 verletzt** (selbst gemessen) |
-| `python tools/menueprobe.py --datei android/bau/assets/index.html` | **GRÜN: 5 von 5 Profilen, 49 Kriterien erfüllt, 0 verletzt** (selbst gemessen) |
-| `python tools/ethos.py` | **GRUEN** — besser als der Stand: R1 23→22 · R2 122→113 · R3 206→195 · R4 539→514 · R5 70→0 · R6 11→0 · R8 5→0 · R10 87→0 |
-| R12 im Programm (`ethos.r12_js()`) | `klasse` **6/6 ✓**, `Auftrag` **3/3 ✓** — drei Breiten, zwei Zustände, **vier Gegenproben** (Zahl der Leitung) |
-| `python tools/rauch.py` | **45/45** (14 Ansichten × 3 Breiten; Zahl der Leitung, der Aufbau ist im Quelltext nachgezählt) |
-| `sh tools/test.sh` | **725/725 grün**, 81 Testdateien, 91 Module, **0 übersprungen**, Exit 0 (selbst gemessen) |
-| `python tools/klassen.py` · `node tools/sim-stand.js` | **0** Klassen ohne CSS-Regel · Simulation **unverändert** (selbst gemessen) |
-| `python bauen.py` | **128 Module, 2225 KB** → `web/index.html` (Version **2.0.0**) (Zahl der Leitung) |
-| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html` | **2.829.477 B**, SHA256 `C3C51EDA6FBD8DD49F8EC390DEC92BD6C9B2A59A7BEC116FE493CF439056828E`, **0 Außenverweise**, byte-gleich (selbst nachgerechnet) |
-| Android-APK 2.0.0 | **1.160.732 B**, SHA256 `A27751B2924705DDFD7E5CF4FA1A027DC552182D8B8010AEEC56493E49F93733`, Signatur gültig (selbst nachgerechnet) |
+| Prüfung                                                            | Nachher                                                                                                                                             |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `python tools/menueprobe.py --datei web/index.html`                | **GRÜN: 5 von 5 Profilen, 45 Kriterien erfüllt, 0 verletzt** (selbst gemessen)                                                                      |
+| `python tools/menueprobe.py --datei android/bau/assets/index.html` | **GRÜN: 5 von 5 Profilen, 49 Kriterien erfüllt, 0 verletzt** (selbst gemessen)                                                                      |
+| `python tools/ethos.py`                                            | **GRUEN** — besser als der Stand: R1 23→22 · R2 122→113 · R3 206→195 · R4 539→514 · R5 70→0 · R6 11→0 · R8 5→0 · R10 87→0                           |
+| R12 im Programm (`ethos.r12_js()`)                                 | `klasse` **6/6 ✓**, `Auftrag` **3/3 ✓** — drei Breiten, zwei Zustände, **vier Gegenproben** (Zahl der Leitung)                                      |
+| `python tools/rauch.py`                                            | **45/45** (14 Ansichten × 3 Breiten; Zahl der Leitung, der Aufbau ist im Quelltext nachgezählt)                                                     |
+| `sh tools/test.sh`                                                 | **725/725 grün**, 81 Testdateien, 91 Module, **0 übersprungen**, Exit 0 (selbst gemessen)                                                           |
+| `python tools/klassen.py` · `node tools/sim-stand.js`              | **0** Klassen ohne CSS-Regel · Simulation **unverändert** (selbst gemessen)                                                                         |
+| `python bauen.py`                                                  | **128 Module, 2225 KB** → `web/index.html` (Version **2.0.0**) (Zahl der Leitung)                                                                   |
+| Einzeldatei `docs/index.html` = `Netzwerk-Labor.html`              | **2.829.477 B**, SHA256 `C3C51EDA6FBD8DD49F8EC390DEC92BD6C9B2A59A7BEC116FE493CF439056828E`, **0 Außenverweise**, byte-gleich (selbst nachgerechnet) |
+| Android-APK 2.0.0                                                  | **1.160.732 B**, SHA256 `A27751B2924705DDFD7E5CF4FA1A027DC552182D8B8010AEEC56493E49F93733`, Signatur gültig (selbst nachgerechnet)                  |
 
 ### Verworfen — und warum das hier steht
 
 **R8 durch Verschieben lösen — so gemacht wurde es nicht.** Die Absicht war, die fünf Zusatzblöcke in den
 zentralen Reduced-Motion-Block einzulagern; gemessen ist `basis.css` **byte-identisch** geblieben, die
-Blöcke wurden **gelöscht**. *Lehre:* Wer Bewegung entfernt, muss nachsehen, ob sie eine **Rückmeldung**
+Blöcke wurden **gelöscht**. _Lehre:_ Wer Bewegung entfernt, muss nachsehen, ob sie eine **Rückmeldung**
 trug. Genau das ist hier passiert und benannt: `.ger[class*="jc-"] .gb` und `.kabel[class*="jc-"] *` haben
 im ganzen `src/stil/` **keine Regel mehr** — sie waren aber nicht tot: `UI.juice(el,"einrasten")` wird auf
 Kabelelementen gerufen (`src/ui/editor-werkzeuge.js:307,353`, `src/ui/juice.js:11`). Für „Bewegung

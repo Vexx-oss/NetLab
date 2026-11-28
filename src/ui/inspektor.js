@@ -30,6 +30,19 @@ UI.inspektor = (() => {
   const HOST = g => !!g && Modell.HOST[g.typ];
   const cidrZuMaske = t => { const m = /^\/?\s*(\d{1,2})$/.exec(String(t).trim()); return m && +m[1] <= 32 ? IP.maske(+m[1]) : null; };
   const kurzMaske = m => IP.maskeGueltig(m) ? "/" + IP.praefix(m) : "";
+  /* IPv6-Adressen einer Schnittstelle (Architektur § 28.6): Link-Local und global mit Präfix und
+     Herkunft. Dieselbe Quelle wie Konsole und Terminal (Sim.ipv6.adressen) – keine neue Ansicht. */
+  function ip6Karte(g, port){
+    const liste = (typeof Sim !== "undefined" && Sim.ipv6 && typeof Sim.ipv6.adressen === "function") ? (Sim.ipv6.adressen(g) || []).filter(a => a.port === port) : [];
+    if (!liste.length) return null;
+    return h("div", {class: "in-karte"},
+      h("div", {class: "in-zeile zwischen"}, h("b", {}, "IPv6"), h("small", {class: "in-leise"}, "Pilot: ein Link")),
+      h("dl", {class: "in-werte"}, ...liste.flatMap(a => [
+        h("dt", {}, a.art === "link-local" ? "Link-Local" : "Adresse"),
+        h("dd", {class: "mono"}, `${a.adresse}/${a.praefix}`),
+        h("dt", {}, "Herkunft"),
+        h("dd", {}, a.quelle === "auto" ? "automatisch (EUI-64)" : a.quelle)])));
+  }
 
   /* ---------- Reiter je Gerätetyp ---------- */
   function reiterListe(g){
@@ -527,6 +540,7 @@ UI.inspektor = (() => {
           feld(K, {key: pf + ".dns", titel: "DNS-Server", wert: i.dns, art: "ip", pfad: pf + ".dns", modellPfad: pf + ".dns", platz: "optional"})));
         if (IP.gueltig(i.ip) && IP.maskeGueltig(i.maske)) teile.push(hinweis(`Netz: <b class="mono">${IP.cidr(i.ip, i.maske)}</b> · Broadcast <span class="mono">${IP.broadcast(i.ip, i.maske)}</span>`, "klein"));
       }
+      teile.push(ip6Karte(g, p));
       teile.push(schalter(K, {key: pf + ".an", titel: "Netzwerkkarte aktiviert", an: i.an !== false, klein: true, aendern: an => setzen(K, pf + ".an", an, `Netzwerkkarte ${an ? "an" : "aus"}`)}));
       el.append(abschnitt(null, ...teile));
     }
@@ -755,6 +769,7 @@ UI.inspektor = (() => {
           /* Das Gateway gilt für den ganzen Switch (ip default-gateway) – es steht einmal,
              in der ersten Karte, über die volle Breite. */
           i === 0 ? feld(K, {key: "dgw", titel: "Gateway (ip default-gateway)", wert: k.defaultGateway, art: "ip", pfad: "defaultGateway", breit: true}) : null),
+        ip6Karte(g, "Vlan" + v),
         i === 0 ? hinweis("Nur für Erreichbarkeit (Ping, SSH) – Frames leitet er auch ohne sie.", "klein") : null));
     });
     return sek;
@@ -814,6 +829,7 @@ UI.inspektor = (() => {
       teile.push(h("div", {class: "in-raster"},
         feld(K, {key: pf + ".ip", titel: "IP-Adresse", wert: i.ip, art: "ip", pfad: pf + ".ip", modellPfad: pf + ".ip"}),
         feld(K, {key: pf + ".maske", titel: "Maske", wert: i.maske, art: "maske", pfad: pf + ".maske"})));
+      teile.push(ip6Karte(g, name));
       if (fw) teile.push(wahl(K, {key: pf + ".zone", titel: "Zone", wert: i.zone || "", optionen: [["", "keine"], ["innen", "innen"], ["aussen", "außen"], ["dmz", "DMZ"]],
         aendern: v => setzen(K, pf + ".zone", v || null, `${name}: Zone ${v || "keine"}`)}));
       else {

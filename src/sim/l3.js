@@ -12,6 +12,24 @@ Sim.l3 = (() => {
   const sviMac = g => IP.macAus(Sim._hash(g.id + "/svi"));
   const gueltig = (ip, m) => IP.gueltig(ip) && IP.maskeGueltig(m) && IP.hostAdresse(ip, m);
 
+  /* IPv6-Adressen einer Schnittstelle (Architektur § 28.1). Die Link-Local-Adresse entsteht
+     automatisch aus der MAC (EUI-64); eine ausdrücklich konfigurierte hat Vorrang. */
+  function ip6Liste(c, g, port, svi, sub){
+    const r = [];
+    for (const a of Array.isArray(c && c.ip6) ? c.ip6 : []) {
+      const p = IP6.praefixZahl(a && a.praefix);
+      if (!a || !IP6.gueltig(a.adresse) || p === null) continue;
+      r.push({adresse: IP6.normal(a.adresse), praefix: p,
+              art: a.art || (IP6.linkLocal(a.adresse) ? "link-local" : "global"),
+              quelle: a.quelle || "statisch"});
+    }
+    if (!sub && !r.some(a => a.art === "link-local")) {
+      const mac = svi ? sviMac(g) : (g.hw && g.hw.macs ? g.hw.macs[port] : null);
+      if (mac) { const n = IP6.eui64(mac); if (n !== null) r.unshift({adresse: IP6.zuText(n), praefix: 64, art: "link-local", quelle: "auto"}); }
+    }
+    return r;
+  }
+
   /* ---- Schnittstellen ----
      ifc = {geraet, name, port, vlan, nativ, svi, ip, maske, gw, dns, mac, oben, quelle, nat, aclIn, aclOut, helper, zone} */
   function linkOk(L, gid, port){ return !Sim._linkGrund(L, gid, port); }
@@ -20,7 +38,8 @@ Sim.l3 = (() => {
     for (const port of Modell.PORTS[g.typ]) {
       const c = g.running.if[port]; if (!c) continue;
       const i = {geraet: g.id, name: port, port, vlan: null, nativ: false, svi: null, ip: "", maske: "", gw: "", dns: "",
-                 mac: g.hw.macs[port], oben: g.an && c.an !== false && linkOk(L, g.id, port), quelle: "keine", dhcp: !!c.dhcp};
+                 mac: g.hw.macs[port], oben: g.an && c.an !== false && linkOk(L, g.id, port), quelle: "keine", dhcp: !!c.dhcp,
+                 ip6: ip6Liste(c, g, port, false)};
       if (c.dhcp) {
         const l = z.dhcp && z.dhcp[port];
         if (l && (l.apipa || l.bis > L.t)) Object.assign(i, {ip: l.ip, maske: l.maske, gw: l.gw || "", dns: l.dns || "", quelle: l.apipa ? "apipa" : "dhcp"});
@@ -41,7 +60,7 @@ Sim.l3 = (() => {
       r.push({geraet: g.id, name, port, vlan: sub ? (c.vlan == null ? null : +c.vlan) : null, nativ: sub ? !!c.nativ : false, svi: null,
               ip: gueltig(c.ip, c.maske) ? c.ip : "", maske: gueltig(c.ip, c.maske) ? c.maske : "", gw: "", dns: "",
               mac: g.hw.macs[port], oben, quelle: "statisch", nat: c.nat || null, aclIn: c.aclIn || null, aclOut: c.aclOut || null,
-              helper: (c.helper || []).filter(IP.gueltig), sub});
+              helper: (c.helper || []).filter(IP.gueltig), sub, ip6: ip6Liste(c, g, port, false, sub)});
     }
     return r;
   }
@@ -59,7 +78,8 @@ Sim.l3 = (() => {
     for (const [v, c] of Object.entries(g.running.svi || {})) {
       const ok = gueltig(c.ip, c.maske);
       r.push({geraet: g.id, name: "Vlan" + v, port: null, vlan: null, nativ: false, svi: +v, ip: ok ? c.ip : "", maske: ok ? c.maske : "",
-              gw: IP.gueltig(g.running.defaultGateway) ? g.running.defaultGateway : "", dns: "", mac: sviMac(g), oben: sviOben(L, g, v), quelle: "statisch"});
+              gw: IP.gueltig(g.running.defaultGateway) ? g.running.defaultGateway : "", dns: "", mac: sviMac(g), oben: sviOben(L, g, v), quelle: "statisch",
+              ip6: ip6Liste(c, g, null, true)});
     }
     return r;
   }
@@ -68,7 +88,8 @@ Sim.l3 = (() => {
     for (const port of Modell.PORTS[g.typ]) {
       const c = (g.running.if || {})[port] || {}; const ok = gueltig(c.ip, c.maske);
       r.push({geraet: g.id, name: port, port, vlan: null, nativ: false, svi: null, ip: ok ? c.ip : "", maske: ok ? c.maske : "", gw: "", dns: "",
-              mac: g.hw.macs[port], oben: g.an && !c.shutdown && linkOk(L, g.id, port), quelle: "statisch", zone: c.zone || null});
+              mac: g.hw.macs[port], oben: g.an && !c.shutdown && linkOk(L, g.id, port), quelle: "statisch", zone: c.zone || null,
+              ip6: ip6Liste(c, g, port, false)});
     }
     return r;
   }

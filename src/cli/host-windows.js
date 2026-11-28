@@ -36,6 +36,12 @@
              `   Subnetzmaske  . . . . . . . . . . : ${a.maske}`);
     }
     z.push(`   Standardgateway . . . . . . . . . : ${a.gw || ""}`.replace(/\s+$/, ""));
+    /* IPv6-Adressen additiv (Architektur § 28.8): Link-Local entsteht automatisch, globale kommen
+       aus der Konfiguration. Die IPv4-Zeilen oben bleiben unverändert. */
+    const ip6 = (typeof Sim !== "undefined" && Sim.ipv6 && typeof Sim.ipv6.adressen === "function") ? (Sim.ipv6.adressen(g) || []).filter(x => x.port === port) : [];
+    const global6 = ip6.filter(x => x.art !== "link-local"), lokal6 = ip6.filter(x => x.art === "link-local");
+    if (global6.length) z.push(`   IPv6-Adresse. . . . . . . . . . . : ${global6.map(x => `${x.adresse}/${x.praefix}`).join(", ")}`);
+    if (lokal6.length) z.push(`   Verbindungslokale IPv6-Adresse. . : ${lokal6.map(x => `${x.adresse}/${x.praefix}`).join(", ")}`);
     if (alle) {
       const l = H().lease(s, port);
       if (a.quelle === "dhcp" && l && l.server) z.push(`   DHCP-Server . . . . . . . . . . . : ${l.server}`);
@@ -96,17 +102,21 @@
 
   /* ---------- ping, tracert, pathping ---------- */
   function ping(s, args){
-    let anzahl = 4, ziel = null, laenge = 32, endlos = false;
+    let anzahl = 4, ziel = null, laenge = 32, endlos = false, v6 = false, v4 = false;
     for (let i = 0; i < args.length; i++) {
       const a = args[i].toLowerCase();
       if (a === "-n") { const n = parseInt(args[++i], 10); if (!(n >= 1 && n <= 4294967295)) return {ausgabe: "Ungültiger Wert für Option -n.", fehler: true}; anzahl = Math.min(n, 100); }
       else if (a === "-l") { const n = parseInt(args[++i], 10); if (!(n >= 0 && n <= 65500)) return {ausgabe: "Ungültiger Wert für Option -l. Gültiger Bereich: 0 bis 65500.", fehler: true}; laenge = n; }
       else if (a === "-t") endlos = true;
+      else if (a === "-6") v6 = true;
+      else if (a === "-4") v4 = true;
       else if (a === "-w" || a === "-i") i++;
       else if (a[0] === "-" || a[0] === "/") continue;
       else ziel = args[i];
     }
-    if (!ziel) return {ausgabe: "Syntax: ping [-t] [-n Anzahl] [-l Größe] [-4] Zielname\n\nOptionen:\n    -t             Sendet bis zum Abbruch (Strg+C).\n    -n Anzahl      Anzahl der zu sendenden Echoanforderungen (Standard 4).\n    -l Größe       Größe des Sendepuffers.", fehler: true};
+    /* IPv6-Literal oder „-6“ geht über Sim.ping6 (ICMPv6/NDP), nie über Sim.ping (Architektur § 28.5). */
+    if (ziel && !v4 && (v6 || IP6.gueltig(ziel))) return ping6(s, args);
+    if (!ziel) return {ausgabe: "Syntax: ping [-t] [-n Anzahl] [-l Größe] [-4] [-6] Zielname\n\nOptionen:\n    -t             Sendet bis zum Abbruch (Strg+C).\n    -n Anzahl      Anzahl der zu sendenden Echoanforderungen (Standard 4).\n    -l Größe       Größe des Sendepuffers.\n    -4 / -6        Erzwingt IPv4 bzw. IPv6.", fehler: true};
     const sim = h.sim(); if (!sim || typeof sim.ping !== "function") return SIM_FEHLT;
     const n = H().aufloesen(s, ziel);
     if (n.fehlt) return {ausgabe: `Ping-Anforderung konnte Host "${ziel}" nicht finden. Überprüfen Sie den Namen, und versuchen Sie es erneut.`, fehler: true, trace: n.trace,
@@ -137,6 +147,46 @@
     else if (!rtts.length && empfangen) hinweis = "„Zielhost nicht erreichbar“ zählt Windows als „empfangen“ – 0 % Verlust heißt hier also NICHT, dass es klappt.";
     else if (!rtts.length) hinweis = "Keine Antwort. Arbeite dich von innen nach außen vor: eigene Adresse (ipconfig), Gateway pingen, dann weiter.";
     return Object.assign({ausgabe: z.join("\n"), trace, hinweis}, H().pingBefund(r, anzahl), {ziel: n.ip});
+  }
+  /* IPv6-Ping („ping -6“ / „ping6“) über Sim.ping6 – Windows-Wortlaut, je Echo eine Antwort. */
+  function ping6(s, args){
+    let anzahl = 4, laenge = 32, ziel = null;
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i].toLowerCase();
+      if (a === "-n") { const n = parseInt(args[++i], 10); if (!(n >= 1 && n <= 4294967295)) return {ausgabe: "Ungültiger Wert für Option -n.", fehler: true}; anzahl = Math.min(n, 100); }
+      else if (a === "-l") { const n = parseInt(args[++i], 10); if (!(n >= 0 && n <= 65500)) return {ausgabe: "Ungültiger Wert für Option -l. Gültiger Bereich: 0 bis 65500.", fehler: true}; laenge = n; }
+      else if (a === "-6" || a === "-4" || a === "-t") continue;
+      else if (a === "-w" || a === "-i") i++;
+      else if (a[0] === "-" || a[0] === "/") continue;
+      else ziel = args[i];
+    }
+    if (!ziel) return {ausgabe: "Syntax: ping [-6] [-n Anzahl] [-l Größe] Zielname", fehler: true};
+    if (!IP6.gueltig(ziel)) return {ausgabe: `Ping-Anforderung konnte Host "${ziel}" nicht finden. Überprüfen Sie den Namen, und versuchen Sie es erneut.`, fehler: true,
+      befund: `„${ziel}“ ist keine IPv6-Adresse`, ok: false};
+    const sim = h.sim(); if (!sim || typeof sim.ping6 !== "function") return SIM_FEHLT;
+    const ip = IP6.normal(ziel);
+    const z = ["", `Ping wird ausgeführt für ${ip} mit ${laenge} Bytes Daten:`], rtts = [];
+    let versucht = 0, empfangen = 0, letzte = null, grund = null, text = null;
+    for (let i = 1; i <= anzahl; i++) {
+      const r = sim.ping6(s.netz, s.id, ip) || {};
+      versucht++; letzte = r;
+      if (!r.ok) { grund = r.grund; text = r.text; break; }
+      const a = (r.antworten || [])[0] || {}, t = Math.round(a.rtt || 0);
+      rtts.push(t); empfangen++;
+      z.push(`Antwort von ${a.von || ip}: Bytes=${laenge} Zeit${t < 1 ? "<1ms" : "=" + t + "ms"} TTL=${a.ttl != null ? a.ttl : 64}`);
+    }
+    const verloren = versucht - empfangen;
+    z.push("", `Ping-Statistik für ${ip}:`, `    Pakete: Gesendet = ${versucht}, Empfangen = ${empfangen}, Verloren = ${verloren}`, `    (${Math.floor(verloren * 100 / Math.max(1, versucht))}% Verlust),`);
+    if (rtts.length) z.push("Ca. Zeitangaben in Millisek.:",
+      `    Minimum = ${Math.min(...rtts)}ms, Maximum = ${Math.max(...rtts)}ms, Mittelwert = ${Math.round(rtts.reduce((x, y) => x + y, 0) / rtts.length)}ms`);
+    let hinweis = null;
+    if (!empfangen) {
+      z.push(`${grund || "TIMEOUT"}: ${text || "keine Antwort auf den ICMPv6 Echo Request"}`);
+      hinweis = "„NDP_NO_REPLY“ heißt: Niemand hat auf die Neighbor Solicitation geantwortet – die Adresse ist auf diesem Link unbekannt.";
+      return {ausgabe: z.join("\n"), trace: (letzte && letzte.trace) || null, fehler: true, hinweis,
+        befund: `IPv6-Ping: ${grund || "keine Antwort"}`, ok: false, ziel: ip};
+    }
+    return {ausgabe: z.join("\n"), trace: (letzte && letzte.trace) || null, befund: `${empfangen}/${versucht} Antworten (IPv6)`, ok: true, ziel: ip};
   }
   function tracert(s, args){
     const ziel = args.find(a => a[0] !== "-" && a[0] !== "/");
@@ -399,6 +449,7 @@
   const HILFE = ["Befehle in diesem Terminal (Windows-artig, als Administrator):",
     "  ipconfig [/all | /release | /renew | /flushdns | /displaydns]   Adresse, Maske, Gateway, DNS; DHCP neu",
     "  ping [-n Anzahl] [-l Größe] [-t] Ziel        Erreichbarkeit (IP oder Name)",
+    "  ping -6 Ziel  ·  ping6 Ziel                   dasselbe über IPv6 (ICMPv6/NDP)",
     "  tracert Ziel  ·  pathping Ziel               Weg zum Ziel, Router für Router",
     "  nslookup [Name]                               DNS fragen (ohne Name: interaktiv)",
     "  arp -a | -d  ·  getmac  ·  route print       ARP-Cache, MAC-Adresse, Routentabelle",
@@ -420,7 +471,7 @@
       `                                                 [01]: ${a.ip || "–"}`].join("\n");
   }
   const CMD = {
-    ipconfig: (s, a) => ipconfig(s, a), ping: (s, a) => ping(s, a), tracert: (s, a) => tracert(s, a), pathping: (s, a) => pathping(s, a),
+    ipconfig: (s, a) => ipconfig(s, a), ping: (s, a) => ping(s, a), ping6: (s, a) => ping6(s, a), tracert: (s, a) => tracert(s, a), pathping: (s, a) => pathping(s, a),
     arp: (s, a) => arp(s, a), nslookup: (s, a) => nslookup(s, a), getmac: s => getmac(s), route: (s, a) => route(s, a),
     netstat: s => netstat(s), curl: (s, a) => curl(s, a), telnet: (s, a) => telnet(s, a),
     hostname: s => G(s).running.hostname, whoami: () => "labor\\azubi", systeminfo: s => systeminfo(s),

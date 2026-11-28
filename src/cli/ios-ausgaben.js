@@ -68,6 +68,83 @@
     }
     return z.join("\n");
   };
+  /* ---------- IPv6 (Architektur § 28.5) ----------
+     Eine Quelle ist Sim.ipv6.adressen (Link-Local automatisch aus der MAC, globale Adressen aus
+     der Konfiguration). Fehlt die Sim, wird aus der Konfiguration gelesen – nie erfunden. */
+  function ip6Adressen(g){
+    const sim = h.sim && h.sim();
+    if (sim && sim.ipv6 && typeof sim.ipv6.adressen === "function") {
+      try { return sim.ipv6.adressen(g) || []; } catch (e) { /* Rückfall unten */ }
+    }
+    const r = [];
+    const nimm = (port, c, mac) => {
+      for (const a of (Array.isArray(c && c.ip6) ? c.ip6 : [])) {
+        const p = IP6.praefixZahl(a && a.praefix);
+        if (!a || !IP6.gueltig(a.adresse) || p === null) continue;
+        r.push({port, adresse: IP6.normal(a.adresse), praefix: p,
+                art: a.art || (IP6.linkLocal(a.adresse) ? "link-local" : "global"), quelle: a.quelle || "statisch"});
+      }
+      if (mac && !r.some(x => x.port === port && x.art === "link-local")) {
+        const n = IP6.eui64(mac);
+        if (n !== null) r.unshift({port, adresse: IP6.zuText(n), praefix: 64, art: "link-local", quelle: "auto"});
+      }
+    };
+    if (g.typ === "switch") for (const [v, c] of Object.entries((g.running && g.running.svi) || {})) nimm("Vlan" + v, c, null);
+    else for (const [port, c] of Object.entries((g.running && g.running.if) || {})) nimm(port, c, g.hw && g.hw.macs && g.hw.macs[port]);
+    return r;
+  }
+  const ip6Text = a => `${a.adresse}/${a.praefix}`;
+  Z.ipv6IntBrief = s => {
+    const g = G(s), alle = ip6Adressen(g);
+    const z = [links("Interface", 27) + links("Status", 22) + "IPv6-Adresse"];
+    for (const n of h.alleIfs(g)) {
+      const st = C.ifStatus(s.netz, g, n);
+      const liste = alle.filter(a => a.port === n).map(a => ip6Text(a) + (a.art === "link-local" ? " (link-local)" : ""));
+      z.push(links(h.langName(n), 27) + links(st.status, 22) + (liste.length ? liste.join(", ") : "unassigned"));
+    }
+    return z.join("\n");
+  };
+  Z.ipv6Neighbors = s => {
+    const sim = h.sim && h.sim();
+    if (!sim || !sim.ipv6) return {ausgabe: "% Die Simulation ist nicht geladen – ohne sie gibt es keinen NDP-Cache.", fehler: true};
+    const g = G(s), jetzt = uhr(s.netz);
+    const tab = (s.netz.zustand && s.netz.zustand[s.id] && s.netz.zustand[s.id].ndp) || {};
+    const alle = ip6Adressen(g);
+    const ifVon = ip => {
+      const t = alle.filter(a => IP6.imNetz(ip, a.adresse, a.praefix));
+      return t.length === 1 ? t[0].port : "—";
+    };
+    const zeilen = [];
+    for (const [ip, e] of Object.entries(tab)) {
+      if (!e || !IP6.gueltig(ip) || e.bis == null || e.bis <= jetzt) continue;
+      const rest = Math.max(0, Math.round((e.bis - jetzt) / 1000));       /* Eintrag lebt 300 s */
+      zeilen.push({ip: IP6.normal(ip), alter: Math.max(0, Math.floor((300 - rest) / 60)), mac: e.mac || "", port: ifVon(ip)});
+    }
+    zeilen.sort((a, b) => IP6.vergleich(a.ip, b.ip));
+    const z = [links("IPv6-Adresse", 42) + links("Alter (min)", 12) + links("MAC-Adresse", 19) + links("Zustand", 9) + "Schnittstelle"];
+    for (const x of zeilen) z.push(links(x.ip, 42) + rechts(x.alter, 12) + links(IP.macCisco(x.mac), 19) + links("REACH", 9) + h.langName(x.port));
+    return z.join("\n");
+  };
+  Z.ipv6Route = s => {
+    const g = G(s), alle = ip6Adressen(g), eintraege = [], seen = new Set();
+    const ifs = h.alleIfs(g);
+    for (const a of alle) {
+      if (!ifs.includes(a.port) || C.ifStatus(s.netz, g, a.port).protokoll !== "up") continue;
+      const netz = IP6.zuText(IP6.netz(a.adresse, a.praefix));
+      const ck = `${netz}/${a.praefix}`;
+      if (!seen.has(ck)) { seen.add(ck); eintraege.push({code: "C", ziel: ck, aus: a.port}); }
+      const lk = `${a.adresse}/128`;
+      if (!seen.has(lk)) { seen.add(lk); eintraege.push({code: "L", ziel: lk, aus: a.port}); }
+    }
+    eintraege.sort((a, b) => IP6.vergleich(a.ziel.split("/")[0], b.ziel.split("/")[0]) || a.code.localeCompare(b.code));
+    const z = [`IPv6 Routing Table - default - ${eintraege.length} entries`, "Codes: C - Connected, L - Local", ""];
+    if (!eintraege.length) z.push("% Keine IPv6-Route: keine eingeschaltete Schnittstelle mit IPv6-Adresse.");
+    for (const e of eintraege) {
+      z.push(links(e.code, 4) + links(e.ziel, 34) + "[0/0]");
+      z.push(`     via ${h.langName(e.aus)}, ${e.code === "C" ? "directly connected" : "receive"}`);
+    }
+    return z.join("\n");
+  };
   const HW = {Fa: ["Fast Ethernet", 100000, 100, "100Mb/s"], Gi: ["Gigabit Ethernet", 1000000, 10, "1000Mb/s"]};
   function ifDetail(s, g, n){
     const k = h.ifKonfig(g, n), st = C.ifStatus(s.netz, g, n), art = h.ifArt(g, n), mac = IP.macCisco(h.macVon(g, n));
@@ -708,6 +785,12 @@
     if (art === "sub" && k.vlan != null) z.push(` encapsulation dot1Q ${k.vlan}${k.nativ ? " native" : ""}`);
     if (k.ip) z.push(` ip address ${k.ip} ${k.maske}`);
     else if (art !== "sub") z.push(" no ip address");
+    /* Statische IPv6-Adressen (Architektur § 28.1): so schreiben, wie „ipv6 address“ sie annimmt. */
+    for (const a of Array.isArray(k.ip6) ? k.ip6 : []) {
+      if (!a || (a.quelle || "statisch") !== "statisch" || !IP6.gueltig(a.adresse)) continue;
+      const p = IP6.praefixZahl(a.praefix);
+      if (p !== null) z.push(` ipv6 address ${IP6.normal(a.adresse)}/${p}`);
+    }
     if (k.aclIn) z.push(` ip access-group ${k.aclIn} in`);
     if (k.aclOut) z.push(` ip access-group ${k.aclOut} out`);
     for (const x of k.helper || []) z.push(` ip helper-address ${x}`);
@@ -797,6 +880,7 @@
     }
     if (k.domainLookup === false) z.push("no ip domain-lookup", "!");
     if (k.domainName) z.push(`ip domain-name ${k.domainName}`, "!");
+    if (r && k.ipv6 && k.ipv6.unicastRouting) z.push("ipv6 unicast-routing", "!");
     /* D3: ip ssh version 2 kennt der Parser heute nicht – ehrlich als Kommentar statt als Scheinbefehl. */
     if (k.sshSchluessel) z.push("! SSH aktiv – „ip ssh version 2“ folgt in 3.1 (CLI-05)");
     if (!r) {

@@ -20,21 +20,27 @@ function lernmotor() {
 const LM = lernmotor();
 const KOPF = /^\/\*\s*=+[\s\S]*?=+\s*\*\/\s*/;
 
-const SCHICHTEN = [
-  ["kern", ["basis.js", "netz.js"], []], ["@lernmotor", [], []], ["modell", ["geraete.js"], []],
-  ["sim", ["engine.js"], []], ["cli", ["parser.js"], []], ["daten", ["basis.js"], []], ["spiel", ["zustand.js"], []],
-];
+/* Die Schichten stehen in src/module.json – der EINZIGEN Modulquelle (auch bauen.py,
+   tools/sim-stand.js, tools/texte-messen.js und tools/stand.py lesen sie). Geladen werden nur
+   Schichten mit headless=true, in Manifest-Reihenfolge. Geprüft von tools/modul-pruefen.py und
+   tests/modul-manifest.test.js. */
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(SRC, "module.json"), "utf8"));
 function module(){
   const liste = [];
-  for (const [ordner, kopf, schluss] of SCHICHTEN) {
-    if (ordner === "@lernmotor") { liste.push(LM.pfad); continue; }
-    const d = path.join(SRC, ordner); if (!fs.existsSync(d)) continue;
+  for (const s of MANIFEST.schichten) {
+    if (!s.headless) continue;
+    if (s.ordner === "@lernmotor") { liste.push(LM.pfad); continue; }
+    const d = path.join(SRC, s.ordner); if (!fs.existsSync(d)) continue;
+    const kopf = s.kopf || [], schluss = s.schluss || [];
     const alle = fs.readdirSync(d).filter(n => n.endsWith(".js")).sort();
     const reihe = [...kopf.filter(n => alle.includes(n)), ...alle.filter(n => !kopf.includes(n) && !schluss.includes(n)), ...schluss.filter(n => alle.includes(n))];
     for (const n of reihe) liste.push(path.join(d, n));
   }
   return liste;
 }
+/* Dieselbe Liste als Manifestnamen (relativ zu src/) für den Verhaltenstest
+   tests/modul-manifest.test.js: er prüft, dass genau die headless-Schichten geladen wurden. */
+const LABOR_MODULE = module().map(f => f === LM.pfad ? "@lernmotor" : path.relative(SRC, f).split(path.sep).join("/"));
 function inhalt(f) {
   const t = fs.readFileSync(f, "utf8");
   return f === LM.pfad && LM.kopie ? t.replace(KOPF, "") : t;
@@ -47,7 +53,7 @@ function inhalt(f) {
    Die Schichten mit `headless = False` werden weiterhin NICHT automatisch geladen — die UI-Schicht
    braucht `document`, und tests.html enthält sie nicht. */
 const ctx = vm.createContext({console, setTimeout, clearTimeout, Date, Math, JSON, Intl, require, __dirname, __filename});
-const code = [`"use strict"; const LABOR_VERSION = "test";`];
+const code = [`"use strict"; const LABOR_VERSION = "test";`, `const LABOR_MODULE = ${JSON.stringify(LABOR_MODULE)};`];
 for (const f of module()) code.push(`/* ${path.relative(WURZEL, f)} */\n` + inhalt(f));
 code.push(fs.readFileSync(path.join(__dirname, "harness.js"), "utf8"));
 /* Filter: führende Striche werden abgeschnitten, damit `node tests/run.js --klassenraum` dasselbe

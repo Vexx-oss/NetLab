@@ -13,7 +13,10 @@
    (wird nach der Migration aufgerufen; so bleibt die Migration an einer Stelle). */
 const Spiel = {};
 
-Spiel.VERSION = 3;                 /* v:3 (Hilfestellung): train – Migration ergänzt Standardwerte */
+/* Eine Quelle für die Spielstand-Schemaversion: die Zahl steht in kern/basis.js (SPEICHER_SCHEMA_MAX,
+   dort prüft der Frühstart „zu neuer Stand“), hier wird sie nur übernommen. Beide Werte dürfen nicht
+   auseinanderlaufen; tests/stand-migration.test.js hält die Gleichheit über die geladenen Objekte. */
+Spiel.VERSION = SPEICHER_SCHEMA_MAX;   /* v:3 (Hilfestellung): training – Migration ergänzt Standardwerte */
 Spiel.EINSTIEG_TICKET = "salon-01";   /* erstes Ticket des Onboardings (Kabel fehlt) */
 Spiel.KLASSENRAUM = "klassenraum";   /* eigener Speicher-Schluessel der Klassenraum-Sitzungen (Stufe A, Fassung 2; src/spiel/klassenraum.js) */
 Spiel.ergaenzer = {};
@@ -45,11 +48,41 @@ Spiel.leererStand = function(){
   };
 };
 
+/* Schrittweise Migrationen des Spielstands (4.0): Schlüssel = Zielstufe, Wert = der Schritt für genau
+   diese Stufe. Spiel.migrieren wendet ALLE Schritte mit stufe < Spiel.VERSION aufsteigend an, danach
+   die bestehende Normalisierung. Jeder Schritt ist IDEMPOTENT — er ergänzt nur, was fehlt, und
+   überschreibt nie einen brauchbaren Wert. Deshalb darf er auch auf einem Stand laufen, der die Stufe
+   schon trägt (v:3 bleibt v:3). st.v setzt allein migrieren. Vertrag: Architektur § 7.2.
+
+     v:2  Rätsel, Fehlerdex, Tagebuch (§ 9.3)
+     v:3  Trainingsbereich (Hilfestellung)
+*/
+Spiel.MIGRATIONEN = {
+  2(st){
+    if (!st.dex || typeof st.dex !== "object" || Array.isArray(st.dex)) st.dex = {};
+    if (!st.tagesraetsel || typeof st.tagesraetsel !== "object" || Array.isArray(st.tagesraetsel)) st.tagesraetsel = {serie: 0};
+    if (!Array.isArray(st.tagebuch)) st.tagebuch = [];
+    return st;
+  },
+  3(st){
+    if (!st.training || typeof st.training !== "object" || Array.isArray(st.training)) st.training = {je: {}};
+    if (!st.training.je || typeof st.training.je !== "object" || Array.isArray(st.training.je)) st.training.je = {};
+    return st;
+  },
+};
+
 /* Beliebigen (alten, halben, kaputten) Stand in die aktuelle Form bringen. Unbekannte Felder bleiben erhalten. */
 Spiel.migrieren = function(roh){
   const leer = Spiel.leererStand();
   if (!roh || typeof roh !== "object" || Array.isArray(roh)) return leer;
-  const st = Object.assign(leer, tief(roh));
+  let st = Object.assign(leer, tief(roh));
+  /* Schrittweise Migration: alle Stufen unter der aktuellen, aufsteigend. Die Schritte sind idempotent,
+     ein v:3-Stand kommt also unverändert durch; ein v:1-Stand bekommt beide Stufen. */
+  for (const stufe of Object.keys(Spiel.MIGRATIONEN).map(Number).sort((a, b) => a - b)) {
+    if (stufe >= Spiel.VERSION) continue;
+    const weiter = Spiel.MIGRATIONEN[stufe](st);
+    if (weiter && typeof weiter === "object") st = weiter;
+  }
   const zahl = (x, d) => typeof x === "number" && isFinite(x) ? x : d;
   st.v = Math.max(zahl(st.v, 0), Spiel.VERSION);
   st.euro = zahl(st.euro, 0); st.ruf = zahl(st.ruf, 0); st.stufe = Math.max(1, zahl(st.stufe, 1));
@@ -68,7 +101,8 @@ Spiel.migrieren = function(roh){
   if (!st.tag || typeof st.tag !== "object") st.tag = {};
   if (!st.einstieg || typeof st.einstieg !== "object") st.einstieg = {fertig: false, coach: {}};
   st.einstieg.coach ||= {};
-  /* Trainingsbereich (v:3): je Szenario ein kleiner Stand. Alte Stände (v:2 und früher) bekommen ihn leer. */
+  /* Trainingsbereich (v:3): Stufe 3 der Migration ergänzt ihn bereits oben. Diese Prüfung bleibt als
+     Normalisierung stehen – sie repariert auch, was nach den Schritten noch unbrauchbar ist. */
   if (!st.training || typeof st.training !== "object" || Array.isArray(st.training)) st.training = {je: {}};
   if (!st.training.je || typeof st.training.je !== "object" || Array.isArray(st.training.je)) st.training.je = {};
   for (const [id, e] of Object.entries(st.training.je)) {

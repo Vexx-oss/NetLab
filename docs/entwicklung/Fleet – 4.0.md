@@ -48,19 +48,19 @@ Ein Schreiber je Datei. Kein Agent schreibt außerhalb seiner Zone. Commits mach
 
 ## 4 · W0 – Fundament (Checkliste)
 
-- [x] Arbeitskopie `~/Work/NetLab`, Zweig `fleet/4.0`, Baseline messen.
+- [x] Arbeitskopie `~/Work/NetLab`, Zweig `fleet/4.0`, Baseline messen (1.384/1.384 grün, 0 übersprungen, 4.219.830 B, Bau 0,15 s).
 - [x] A4–A6 in `AGENTS.md`, diese Datei.
-- [ ] `netlab_v4_fixed.zip` aus dem Index nehmen, lokal behalten, `.gitignore`.
-- [ ] `src/module.json` als **einzige** Modulquelle; `bauen.py`, `tests/run.js`,
+- [x] `netlab_v4_fixed.zip` aus dem Index nehmen, lokal behalten, `.gitignore`.
+- [x] `src/module.json` als **einzige** Modulquelle; `bauen.py`, `tests/run.js`,
       `tools/sim-stand.js`, `tools/texte-messen.js`, `tools/stand.py` konsumieren sie.
-- [ ] `tools/modul-pruefen.py` + Gate: jede `src/**/*.js` ist genau einmal gelistet.
-- [ ] `tools/statik.py`: verbotene APIs in headless Schichten, keine Netzwerk-APIs,
-      Dateigrößen-Budget, `console.log` in `src/`, tote Dateien.
-- [ ] `tools/gate.sh`: Tests, Build, Sim-Referenz, Klassen, Ethos, Stand, Modul, Statik.
-- [ ] Spielstand: eine Schemaversion (`kern/schema.js`), schrittweise Migrationen,
+- [x] `tools/modul-pruefen.py` + Gate: jede `src/**/*.js` ist genau einmal gelistet (150 Dateien, grün).
+- [x] `tools/statik.py`: verbotene APIs in headless Schichten, keine Netzwerk-APIs,
+      Dateigrößen-Budget, `console.log` in `src/`, tote Dateien (grün, 2 dokumentierte Ausnahmen).
+- [ ] `tools/gate.sh`: Tests, Build, Sim-Referenz, Klassen, Ethos, Stand, Modul, Statik (in Arbeit).
+- [x] Spielstand: eine Schemaversion (`SPEICHER_SCHEMA_MAX` in `kern/basis.js`), schrittweise Migrationen,
       Fixtures v1–v3, Test „v_n → aktuell“.
-- [ ] Verträge: IPv6, Multicast, OSPF, STP, Prüfung, Lernfeld-Mapping, Classroom-Codec v2.
-- [ ] Linux-Browser-Gate (Chromium headless via CDP) zusätzlich zu Windows-Edge.
+- [x] Vertrag IPv6-Pilot (`docs/Architektur.md` § 28); Multicast/OSPF/STP/Prüfung folgen.
+- [ ] Linux-Browser-Gate (Chromium headless via CDP) zusätzlich zu Windows-Edge (in Arbeit).
 - [ ] `docs/STAND.md` nach jedem Merge über `stand.py`, nie von Hand.
 
 ## 5 · Gates (nach jedem Merge)
@@ -109,7 +109,22 @@ Ticket → CLI → Sim → Ziel prüft, plus einen Screenshot der Oberfläche.
 | 9   | Browser-Gates nur Windows                | `.github/CI-GATES-3.0.md:47`                                             | W0    |
 | 10  | Keine Typen/Lint                         | kein `package.json`                                                      | W3    |
 
-## 8 · Abbruchkriterien
+## 8 · Messwerte W0 (28.11.2026, selbst gemessen)
+
+| Größe           |                      Vorher |                   Nach W0 |
+| --------------- | --------------------------: | ------------------------: |
+| Tests           |                 1.384/1.384 |           **1.410/1.410** |
+| Testdateien     |                         174 |                       178 |
+| headless Module |                         100 |                       102 |
+| Bau-Module      |                         149 |                       151 |
+| src/            | 148 Dateien / 43.278 Zeilen |              150 / 43.715 |
+| Zip im Index    |                     11,8 MB |        0 (lokal behalten) |
+| Modulquellen    |                           5 | **1** (`src/module.json`) |
+
+Der IPv6-Kern ist mit 14 fokussierten Tests belegt (Adressen + Pilot). Die Konsole/Inspektor
+folgen im selben Zweig; die Zahlen werden am Ende erneut über `stand.py` gezogen, nie von Hand.
+
+## 9 · Abbruchkriterien
 
 - Tests rot, die nicht innerhalb einer Sitzung erklärt und behoben werden können → Merge zurückstellen.
 - Ein Feature ist nur über die Konsole erreichbar → nicht fertig.

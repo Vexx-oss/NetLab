@@ -1,6 +1,6 @@
 ﻿"""Netzwerk-Labor bauen: Module aus src/ -> web/index.html (für das Desktop-Programm).
 
-Reihenfolge der Skripte: Schicht für Schicht (SCHICHTEN). Innerhalb einer Schicht zuerst die
+Reihenfolge der Skripte: Schicht für Schicht (src/module.json). Innerhalb einer Schicht zuerst die
 genannten Kopfdateien, dann alle übrigen *.js alphabetisch, zuletzt die genannten Schlussdateien.
 Eine neue Datei in einem Schichtordner ist damit automatisch dabei. Regel dafür: Auf oberster Ebene
 hängen Dateien nur Funktionen an ihren Namensraum (Sim, CLI, …) und rufen keine anderen Dateien auf.
@@ -33,18 +33,31 @@ LERNMOTOR_KOPIE = HIER / "fremd" / "lernmotor.js"
 LERNMOTOR_QUELLE = HIER.parent / "FISI-Spielhalle" / "src" / "lernmotor.js"
 VERSION = "3.1.0"
 
-# (Ordner, Kopfdateien, Schlussdateien, headless)
-SCHICHTEN = [
-    ("kern", ["basis.js", "netz.js"], [], True),
-    ("@lernmotor", [], [], True),
-    ("modell", ["geraete.js"], [], True),
-    ("sim", ["engine.js"], [], True),
-    ("cli", ["parser.js"], [], True),
-    ("daten", ["basis.js"], [], True),
-    ("spiel", ["zustand.js"], [], True),
-    ("plattform", ["plattform.js"], [], False),
-    ("ui", ["dom.js"], ["app.js", "start.js"], False),
-]
+# EINE Quelle fuer die Modulliste: src/module.json. bauen.py, tests/run.js, tools/sim-stand.js,
+# tools/texte-messen.js und tools/stand.py lesen sie; eine neue Schicht oder Kopfdatei wird dort
+# eingetragen, nicht hier. Geprueft von tools/modul-pruefen.py und tests/modul-manifest.test.js.
+MODULE_JSON = SRC / "module.json"
+
+
+def lade_schichten():
+    """Schichten aus src/module.json als (Ordner, Kopfdateien, Schlussdateien, headless)."""
+    try:
+        daten = json.loads(MODULE_JSON.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"FEHLER: {MODULE_JSON} fehlt — sie ist die einzige Modulquelle.")
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"FEHLER: {MODULE_JSON} ist kein gueltiges JSON ({e}).")
+    if daten.get("fassung") != 1:
+        raise SystemExit(f"FEHLER: {MODULE_JSON} hat Fassung {daten.get('fassung')!r}, erwartet 1.")
+    schichten = []
+    for s in daten.get("schichten") or []:
+        schichten.append((s["ordner"], list(s.get("kopf") or []), list(s.get("schluss") or []), bool(s["headless"])))
+    if not schichten:
+        raise SystemExit(f"FEHLER: {MODULE_JSON} enthaelt keine Schichten.")
+    return schichten
+
+
+SCHICHTEN = lade_schichten()
 
 
 def module():

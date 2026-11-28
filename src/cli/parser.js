@@ -183,6 +183,14 @@ const CLI = (() => {
       const z = +T[i].text; return z < node.min || z > node.max ? null : {n: 1, wert: z};
     },
     ip: (s, T, i) => { const w = ipWert(T[i].text); return w ? {n: 1, wert: w} : null; },
+    /* IPv6-Adresse MIT Präfix, z. B. 2001:db8:1::10/64 (Architektur § 28.1/§ 28.5).
+       Ohne „/“ keine Adresse: der Pilot verlangt die Präfixlänge ausdrücklich. */
+    ip6: (s, T, i) => {
+      const m = /^([^/\s]+)\/(\d{1,3})$/.exec(T[i].text);
+      if (!m || !IP6.gueltig(m[1])) return null;
+      const p = IP6.praefixZahl(m[2]);
+      return p === null ? null : {n: 1, wert: {adresse: IP6.normal(m[1]), praefix: p}};
+    },
     rest: (s, T, i, node, ctx) => ({n: T.length - i, wert: ctx.zeile.slice(T[i].pos).replace(/\s+$/, "")}),
     if: ifParam,
     ifbereich: (s, T, i, node, ctx) => {

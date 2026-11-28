@@ -34,6 +34,26 @@
     const ok = aktiv && oben && !!a.ip;
     return {ausgabe: z.join("\n"), befund: !aktiv ? "eth0 ist abgeschaltet (DOWN)" : !oben ? "eth0: NO-CARRIER – kein Link" : a.ip ? `eth0 ${a.ip}/${praefix(a.maske)}${a.quelle === "apipa" ? " (APIPA)" : ""}` : "eth0 ohne IPv4-Adresse", ok};
   }
+  /* IPv6-Adressen dieses Rechners (Architektur § 28.1): Quelle ist Sim.ipv6.adressen – dieselben
+     Daten, die der Inspektor zeigt. Additiv zu ipAddr(); die IPv4-Ausgabe bleibt unverändert. */
+  function ip6Adressen(s){
+    const sim = h.sim();
+    if (!sim || !sim.ipv6 || typeof sim.ipv6.adressen !== "function") return [];
+    try { return (sim.ipv6.adressen(G(s)) || []).filter(a => a.port === "eth0"); } catch (e) { return []; }
+  }
+  function ipAddr6(s){
+    const k = G(s).running.if.eth0 || {}, aktiv = k.an !== false, liste = ip6Adressen(s);
+    const z = ["1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN qdisc noqueue",
+      "    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00",
+      "    inet6 ::1/128 scope host", "       valid_lft forever preferred_lft forever",
+      `2: eth0: <BROADCAST,MULTICAST,${aktiv ? "UP,LOWER_UP" : "NO-CARRIER,UP"}> mtu 1500 state ${aktiv ? "UP" : "DOWN"} qdisc fq_codel`,
+      `    link/ether ${mac(s)} brd ff:ff:ff:ff:ff:ff`];
+    for (const a of liste) z.push(`    inet6 ${a.adresse}/${a.praefix} scope ${a.art === "link-local" ? "link" : "global"}`,
+      "       valid_lft forever preferred_lft forever");
+    const global = liste.filter(a => a.art !== "link-local");
+    return {ausgabe: z.join("\n"), befund: !aktiv ? "eth0 ist abgeschaltet (DOWN)" : global.length ? `eth0 ${global.map(a => `${a.adresse}/${a.praefix}`).join(", ")} (IPv6)` : "eth0 ohne globale IPv6-Adresse",
+      ok: aktiv && global.length > 0};
+  }
   function ipLink(s){
     const k = G(s).running.if.eth0 || {}, oben = H().linkOben(s), aktiv = k.an !== false;
     return ["1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000", "    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00",
@@ -49,9 +69,19 @@
     return {ausgabe: z.join("\n"), befund: a.gw ? `default via ${a.gw}` : "keine Default-Route", ok: !!a.gw};
   }
   function ip(s, args, root){
-    const w = args.map(x => x.toLowerCase()), obj = w[0] || "", rest = w.slice(1);
+    const v6 = args.some(x => x === "-6"), v4 = args.some(x => x === "-4");
+    const w = args.map(x => x.toLowerCase()).filter(x => x !== "-6" && x !== "-4");
+    const obj = w[0] || "", rest = w.slice(1);
     const ist = (x, ...l) => l.some(v => v.startsWith(x) && x.length >= 1);
     if (!obj || obj === "help") return "Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }\n       OBJECT := { address | route | link }";
+    /* „ip -6 …“ zeigt IPv6 (Architektur § 28.8). Nur die Anzeige ist gebaut; Ändern bleibt IPv4. */
+    if (v6) {
+      if (!ist(obj, "address", "addr", "a")) return {ausgabe: "(ip -6: im IPv6-Piloten ist nur „ip -6 addr“ gebaut – kein IPv6-Routing.)", fehler: true};
+      const cmd = rest[0] || "show";
+      if (["show", "list", "ls"].includes(cmd) || cmd === "s") return ipAddr6(s);
+      return {ausgabe: "RTNETLINK answers: Operation not supported\n(IPv6-Adressen am Host setzt der Pilot nicht – IPv6-Konfiguration geht über IOS „ipv6 address …“.)", fehler: true};
+    }
+    if (v4) { /* -4 ist die Standardfamilie: dieselbe IPv4-Ausgabe wie ohne Schalter */ }
     if (ist(obj, "address", "addr", "a")) {
       const cmd = rest[0] || "show";
       if (["show", "list", "ls"].includes(cmd) || cmd === "s") return ipAddr(s);
@@ -103,12 +133,16 @@
 
   /* ---------- ping, traceroute ---------- */
   function ping(s, args){
-    let anzahl = null, ziel = null;
+    let anzahl = null, ziel = null, v6 = false;
     for (let i = 0; i < args.length; i++) {
+      if (args[i] === "-6") { v6 = true; continue; }
+      if (args[i] === "-4") continue;
       if (args[i] === "-c") { const n = parseInt(args[++i], 10); if (!(n >= 1)) return {ausgabe: `ping: invalid argument: '${args[i] || ""}'`, fehler: true}; anzahl = Math.min(n, 100); }
       else if (args[i] === "-W" || args[i] === "-i" || args[i] === "-s") i++;
       else if (args[i][0] !== "-") ziel = args[i];
     }
+    /* IPv6 geht über Sim.ping6 (ICMPv6/NDP), nie über Sim.ping (Architektur § 28.5). */
+    if (v6 || (ziel && IP6.gueltig(ziel))) return ping6(s, args);
     if (!ziel) return {ausgabe: "ping: usage error: Destination address required", fehler: true};
     const sim = h.sim(); if (!sim || typeof sim.ping !== "function") return SIM_FEHLT;
     const n = H().aufloesen(s, ziel);
@@ -131,6 +165,41 @@
     if (rtts.length) { const avg = rtts.reduce((x, y) => x + y, 0) / rtts.length; z.push(`rtt min/avg/max/mdev = ${Math.min(...rtts).toFixed(3)}/${avg.toFixed(3)}/${Math.max(...rtts).toFixed(3)}/0.050 ms`); }
     if (!anzahl) z.push("(Im Labor nach 4 Paketen beendet – ohne „-c“ pingt Linux, bis du Strg+C drückst.)");
     return Object.assign({ausgabe: z.join("\n"), trace: r.trace || null, fehler: !empfangen}, H().pingBefund(r, k), {ziel: n.ip});
+  }
+  /* IPv6-Ping über Sim.ping6: NDP löst die MAC, dann ICMPv6 Echo. Ausgabe wie ping, nur „inet6“. */
+  function ping6(s, args){
+    let anzahl = null, ziel = null;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === "-6" || args[i] === "-4") continue;
+      if (args[i] === "-c") { const n = parseInt(args[++i], 10); if (!(n >= 1)) return {ausgabe: `ping6: invalid argument: '${args[i] || ""}'`, fehler: true}; anzahl = Math.min(n, 100); }
+      else if (args[i] === "-W" || args[i] === "-i" || args[i] === "-s") i++;
+      else if (args[i][0] !== "-") ziel = args[i];
+    }
+    if (!ziel) return {ausgabe: "ping6: usage error: Destination address required", fehler: true};
+    if (!IP6.gueltig(ziel)) return {ausgabe: `ping6: ${ziel}: Name or service not known`, fehler: true, befund: `„${ziel}“ ist keine IPv6-Adresse`, ok: false};
+    const sim = h.sim(); if (!sim || typeof sim.ping6 !== "function") return SIM_FEHLT;
+    const ip = IP6.normal(ziel), k = anzahl || 4;
+    const z = [`PING ${ip}(${ip}) 56 data bytes`], rtts = [];
+    let versucht = 0, empfangen = 0, letzte = null, grund = null, text = null;
+    for (let i = 1; i <= k; i++) {
+      const r = sim.ping6(s.netz, s.id, ip) || {};
+      versucht++; letzte = r;
+      if (!r.ok) { grund = r.grund; text = r.text; break; }
+      const a = (r.antworten || [])[0] || {}, t = Math.max(0.1, a.rtt || 0.5);
+      rtts.push(t); empfangen++;
+      z.push(`64 bytes from ${a.von || ip}: icmp_seq=${i} ttl=${a.ttl != null ? a.ttl : 64} time=${t.toFixed(2)} ms`);
+    }
+    z.push("", `--- ${ip} ping statistics ---`,
+      `${versucht} packets transmitted, ${empfangen} received, ${Math.round((versucht - empfangen) * 100 / versucht)}% packet loss, time ${Math.max(0, versucht - 1) * 1001}ms`);
+    if (rtts.length) {
+      const avg = rtts.reduce((x, y) => x + y, 0) / rtts.length;
+      z.push(`rtt min/avg/max/mdev = ${Math.min(...rtts).toFixed(3)}/${avg.toFixed(3)}/${Math.max(...rtts).toFixed(3)}/0.050 ms`);
+    }
+    if (!empfangen) {
+      z.push(`${grund || "TIMEOUT"}: ${text || "keine Antwort auf den ICMPv6 Echo Request"}`);
+      return {ausgabe: z.join("\n"), trace: (letzte && letzte.trace) || null, fehler: true, befund: `IPv6-Ping: ${grund || "keine Antwort"}`, ok: false, ziel: ip};
+    }
+    return {ausgabe: z.join("\n"), trace: (letzte && letzte.trace) || null, befund: `${empfangen}/${versucht} Antworten (IPv6)`, ok: true, ziel: ip};
   }
   function traceroute(s, args){
     const ziel = args.find(a => a[0] !== "-");
@@ -269,10 +338,12 @@
 
   const HILFE = ["Befehle in dieser Shell (Linux-ähnlich; Ändern nur mit sudo):",
     "  ip a  ·  ip r  ·  ip link                   Adresse, Routen (Default-Route = Gateway), Link",
+    "  ip -6 addr                                IPv6-Adressen (Link-Local und global)",
     "  sudo ip addr add IP/PRÄFIX dev eth0       Adresse setzen   (sudo ip addr flush dev eth0: entfernen)",
     "  sudo ip route add default via GATEWAY     Gateway setzen   (… replace / del default)",
     "  sudo ip link set eth0 up|down             Schnittstelle an/aus",
     "  ping -c 4 Ziel  ·  traceroute Ziel         Erreichbarkeit, Weg",
+    "  ping6 Ziel  ·  ping -6 Ziel                 Erreichbarkeit über IPv6 (ICMPv6/NDP)",
     "  dig Name  ·  nslookup Name  ·  host Name   DNS fragen",
     "  cat /etc/resolv.conf  ·  cat /etc/hosts    eingetragener DNS-Server, lokale Namen",
     "  ss -tulpn                                  lauschende Dienste",
@@ -285,6 +356,7 @@
       case "ip": return ip(s, args, root);
       case "ifconfig": return {ausgabe: "-bash: ifconfig: command not found", fehler: true, tipp: "ifconfig ist veraltet und oft nicht installiert – heute heißt es „ip a“."};
       case "ping": return ping(s, args);
+      case "ping6": return ping6(s, args);
       case "traceroute": case "tracepath": return traceroute(s, args);
       case "dig": return dig(s, args);
       case "nslookup": return nslookup(s, args);
@@ -321,7 +393,7 @@
       if (w.includes("--help") || w.includes("-h")) return HILFE;
       return befehl(s, w, root) || {unbekannt: true};
     },
-    _namen: () => ["ip", "ping", "traceroute", "dig", "nslookup", "host", "ss", "curl", "systemctl", "tcpdump", "cat", "hostnamectl", "hostname", "whoami", "clear", "help", "sudo", "exit"],
+    _namen: () => ["ip", "ping", "ping6", "traceroute", "dig", "nslookup", "host", "ss", "curl", "systemctl", "tcpdump", "cat", "hostnamectl", "hostname", "whoami", "clear", "help", "sudo", "exit"],
     _optionen(s, z){
       const o = /^(\s*(?:sudo\s+)?ip\s+)(\S*)$/i.exec(z);
       if (o) return {vor: o[1], kand: ["address", "route", "link"].filter(x => x.startsWith(o[2].toLowerCase()))};

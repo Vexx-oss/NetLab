@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet – 4.0 „Prüfungsreif“ · Netzwerk-Labor</title>
+<meta name="description" content="NetLab von einem sehr guten IPv4-Störungssimulator zu einem prüfungsreifen Lernlabor machen:.">
+<style>
+:root{--bg:#ffffff;--panel:#f5f7fa;--linie:#d7dde5;--text:#16202c;--leise:#5b6b7d;--akzent:#0b6ea8;--code:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111823;--panel:#18212e;--linie:#2b3949;--text:#e6ecf5;--leise:#9fb0c4;--akzent:#63b8e8;--code:#1d2735}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--akzent)}
+.dk-kopf,.dk-fuss{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--linie)}
+.dk-fuss{border-bottom:0;border-top:1px solid var(--linie);color:var(--leise);font-size:14px;margin-top:32px}
+.dk-marke{font-weight:700;text-decoration:none;color:var(--text)}
+.dk-kopf a,.dk-fuss a{text-decoration:none}
+.dk-kopf a:hover,.dk-fuss a:hover{text-decoration:underline}
+.dk-innen{max-width:60rem;margin:0 auto;padding:24px 20px 0}
+.dk-toc{background:var(--panel);border:1px solid var(--linie);border-radius:10px;padding:12px 16px;margin:0 0 24px}
+.dk-toc p{margin:0 0 8px;font-weight:700;font-size:14px;color:var(--leise)}
+.dk-toc ul{margin:0;padding-left:20px}
+.dk-toc li{margin:2px 0}
+.dk-toc a{text-decoration:none}
+.dk-toc a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:24px 0 8px}
+h1{margin-top:0;font-size:30px}
+h2{font-size:24px;border-bottom:1px solid var(--linie);padding-bottom:6px}
+h3{font-size:19px}
+h4,h5,h6{font-size:16px}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:24px}
+li{margin:4px 0}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--linie);border-radius:10px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:14px}
+blockquote{margin:0 0 12px;padding:4px 16px;border-left:4px solid var(--akzent);background:var(--panel);border-radius:0 10px 10px 0}
+blockquote p:last-child{margin-bottom:0}
+hr{border:0;border-top:1px solid var(--linie);margin:24px 0}
+.dk-tabelle{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--linie);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+img{max-width:100%;height:auto}
+.dk-tot{border-bottom:1px dotted var(--leise);color:var(--leise);cursor:help}
+.dk-liste{display:grid;gap:12px;margin:16px 0 24px;padding:0;list-style:none}
+.dk-liste li{margin:0}
+.dk-karte{display:block;border:1px solid var(--linie);border-radius:10px;padding:12px 16px;background:var(--panel);text-decoration:none;color:var(--text)}
+.dk-karte:hover{border-color:var(--akzent)}
+.dk-karte b{display:block;margin-bottom:4px}
+.dk-karte span{color:var(--leise);font-size:14px}
+.dk-hinweis{color:var(--leise);font-size:14px}
+</style>
+</head>
+<body>
+<header class="dk-kopf">
+<a class="dk-marke" href="../index.html">Netzwerk-Labor · Doku</a>
+<span class="dk-hinweis">Fleet – 4.0 „Prüfungsreif“</span>
+<a href="../../index.html">Zum Spiel</a>
+<a href="https://vexx-oss.github.io/NetLab/">Online</a>
+</header>
+<main class="dk-innen">
+<nav class="dk-toc" aria-label="Inhalt">
+<p>Inhalt</p>
+<ul>
+<li><a href="#1-ziel">1 · Ziel</a></li>
+<li><a href="#2-rollen-und-schreibzonen">2 · Rollen und Schreibzonen</a></li>
+<li><a href="#3-wellen">3 · Wellen</a></li>
+<li><a href="#4-w0-fundament-checkliste">4 · W0 – Fundament (Checkliste)</a></li>
+<li><a href="#5-gates-nach-jedem-merge">5 · Gates (nach jedem Merge)</a></li>
+<li><a href="#6-definition-of-done-je-feature">6 · Definition of Done je Feature</a></li>
+<li><a href="#7-bekannte-schulden-stand-28-11-2026">7 · Bekannte Schulden (Stand 28.11.2026)</a></li>
+<li><a href="#8-messwerte-w0-28-11-2026-selbst-gemessen">8 · Messwerte W0 (28.11.2026, selbst gemessen)</a></li>
+<li><a href="#9-abbruchkriterien">9 · Abbruchkriterien</a></li>
+</ul>
+</nav><h1 id="fleet-4-0-prufungsreif">Fleet – 4.0 „Prüfungsreif“</h1>
+<blockquote>
+<p><strong>Status:</strong> W0 läuft (28.11.2026). Verbindliche Arbeitsgrundlage für die Sitzung, die Fassung 4.0.0 baut. Ergänzt <a href="../AGENTS.html"><code>AGENTS.md</code></a> um die Ausnahmen A4–A6; alles dort Genannte bleibt gültig. Der Plan stammt aus der Analyse vom 28.11.2026 (Simulation/CCNA, FISI-Curriculum, Didaktik, Codeaudit).</p>
+</blockquote>
+<h2 id="1-ziel">1 · Ziel</h2>
+<p>NetLab von einem sehr guten IPv4-Störungssimulator zu einem <strong>prüfungsreifen Lernlabor</strong> machen:</p>
+<ul><li><strong>CCNA 200-301:</strong> gewichtete Abdeckung von 40–45 % auf ≥ 80 % (IPv6, OSPF, STP/RSTP, EtherChannel, WLAN-Lite, FHRP, Betriebsdienste, Automation-Lite).</li><li><strong>FISI AP1/AP2:</strong> Lernfeld-Mapping LF1–12, AP1 90 min, AP2 2×90 min + WiSo 60 min, Projektmappe (Lastenheft → Doku → Präsentation → Fachgespräch).</li><li><strong>Didaktik:</strong> kein Mastery-Reset, Hilfe an eigenen Versuch gekoppelt, Selbsterklärung, Adaptivität je Fertigkeit, Interleaving.</li><li><strong>Qualität:</strong> ein Modul-Manifest, schrittweise Spielstand-Migration, statische Gates, Linux-Browser-Gate, A11y-Fixes, Budget für Größe und Startzeit.</li></ul>
+<p><strong>Nicht in 4.0:</strong> vollständige IOS-Parität, BGP/MPLS, echte Cisco-Images, Server/Cloud-Backend, KI-Tutor mit externer API, Grafik-Overhaul, Aufteilen der God-Module.</p>
+<h2 id="2-rollen-und-schreibzonen">2 · Rollen und Schreibzonen</h2>
+<p>Ein Schreiber je Datei. Kein Agent schreibt außerhalb seiner Zone. Commits macht nur der Integrator.</p>
+<div class="dk-tabelle"><table><thead><tr><th>Rolle</th><th>Auftrag</th><th>Schreibzone</th></tr></thead><tbody><tr><td><strong>Integrator</strong></td><td>Merge-Queue, Gates, <code>stand.py</code>, Release</td><td><code>bauen.py</code>, <code>src/module.json</code>, Git, <code>docs/STAND.md</code>, <code>README.md</code></td></tr><tr><td><strong>Architekt</strong></td><td>Verträge zuerst (IPv6, OSPF, STP, Multicast, Prüfung, State v4)</td><td><code>docs/Architektur.md</code>, <code>docs/entwicklung/**</code></td></tr><tr><td><strong>Squad A „Adressen“</strong></td><td>IPv6 dual-stack, NDP/SLAAC, DHCPv6, ACL6</td><td><code>src/kern/netz6.js</code>, <code>src/sim/ipv6*.js</code>, <code>src/cli/ipv6*.js</code>, <code>src/daten/tickets-ipv6.js</code>, <code>src/daten/wiki-ipv6.js</code></td></tr><tr><td><strong>Squad B „Wege“</strong></td><td>OSPFv2, Routenwahl, FHRP</td><td><code>src/sim/ospf.js</code>, <code>src/sim/fhrp.js</code>, <code>src/cli/ospf*.js</code>, <code>src/daten/tickets-ospf.js</code></td></tr><tr><td><strong>Squad C „Schleifen“</strong></td><td>STP/RSTP, EtherChannel/LACP, Loop-Labs</td><td><code>src/sim/stp.js</code>, <code>src/sim/lag.js</code>, <code>src/sim/switch.js</code>, <code>src/cli/stp*.js</code></td></tr><tr><td><strong>Squad D „Prüfung“</strong></td><td>AP1/AP2, WiSo, Projektmappe, Fachgespräch</td><td><code>src/spiel/pruefung*.js</code>, <code>src/ui/pruefung*.js</code>, <code>src/daten/pruefung*.js</code></td></tr><tr><td><strong>Squad E „Betrieb“</strong></td><td>Serverrollen, Monitoring, Backup, ITIL, Schutzbedarf</td><td><code>src/daten/betrieb*.js</code>, <code>src/spiel/betrieb*.js</code>, <code>src/ui/betrieb*.js</code></td></tr><tr><td><strong>Squad F „Klasse“</strong></td><td>Lernfeld-Mapping, Lernpfad, Classroom C, Arbeitsblätter</td><td><code>src/spiel/lehrplan*.js</code>, <code>src/spiel/klassenraum*.js</code>, <code>src/ui/klassenraum.js</code>, <code>docs/Lehrkraft*.md</code></td></tr><tr><td><strong>Squad G „Härte“</strong></td><td>A11y, Performance, State, Tests, CI</td><td><code>src/stil/**</code>, <code>tests/**</code>, <code>tools/**</code>, <code>.github/**</code></td></tr><tr><td><strong>Wächter</strong></td><td>CCNA-Fachprüfer, FISI-Lehrer, Bug-Hunter, A11y-Audit</td><td>nur lesen</td></tr></tbody></table></div>
+<h2 id="3-wellen">3 · Wellen</h2>
+<div class="dk-tabelle"><table><thead><tr><th>Welle</th><th>Dauer</th><th>Aktiv</th><th>Ergebnis</th></tr></thead><tbody><tr><td><strong>W0 Fundament</strong></td><td>1–2 Tage</td><td>Integrator, Architekt, G</td><td>Manifest, Migration, Gates, Hygiene, Verträge</td></tr><tr><td><strong>W1 CCNA-Kern</strong></td><td>6–8 Tage</td><td>A, B, C, G, Doku</td><td>IPv6, OSPF, STP/EtherChannel spielbar</td></tr><tr><td><strong>W2 FISI-Prüfung</strong></td><td>6–8 Tage</td><td>D, E, F, G</td><td>AP1/AP2/WiSo/Projekt, Betrieb, Lernpfad</td></tr><tr><td><strong>W3 Härtung</strong></td><td>4–5 Tage</td><td>Wächter, Integrator, G</td><td>Bugfixes, A11y, RC 4.0.0</td></tr></tbody></table></div>
+<h2 id="4-w0-fundament-checkliste">4 · W0 – Fundament (Checkliste)</h2>
+<ul><li>[x] Arbeitskopie <code>~/Work/NetLab</code>, Zweig <code>fleet/4.0</code>, Baseline messen (1.384/1.384 grün, 0 übersprungen, 4.219.830 B, Bau 0,15 s).</li><li>[x] A4–A6 in <code>AGENTS.md</code>, diese Datei.</li><li>[x] <code>netlab_v4_fixed.zip</code> aus dem Index nehmen, lokal behalten, <code>.gitignore</code>.</li><li>[x] <code>src/module.json</code> als <strong>einzige</strong> Modulquelle; <code>bauen.py</code>, <code>tests/run.js</code>, <code>tools/sim-stand.js</code>, <code>tools/texte-messen.js</code>, <code>tools/stand.py</code> konsumieren sie.</li><li>[x] <code>tools/modul-pruefen.py</code> + Gate: jede <code>src/**/*.js</code> ist genau einmal gelistet (150 Dateien, grün).</li><li>[x] <code>tools/statik.py</code>: verbotene APIs in headless Schichten, keine Netzwerk-APIs, Dateigrößen-Budget, <code>console.log</code> in <code>src/</code>, tote Dateien (grün, 2 dokumentierte Ausnahmen).</li><li>[ ] <code>tools/gate.sh</code>: Tests, Build, Sim-Referenz, Klassen, Ethos, Stand, Modul, Statik (in Arbeit).</li><li>[x] Spielstand: eine Schemaversion (<code>SPEICHER_SCHEMA_MAX</code> in <code>kern/basis.js</code>), schrittweise Migrationen, Fixtures v1–v3, Test „v_n → aktuell“.</li><li>[x] Vertrag IPv6-Pilot (<code>docs/Architektur.md</code> § 28); Multicast/OSPF/STP/Prüfung folgen.</li><li>[ ] Linux-Browser-Gate (Chromium headless via CDP) zusätzlich zu Windows-Edge (in Arbeit).</li><li>[ ] <code>docs/STAND.md</code> nach jedem Merge über <code>stand.py</code>, nie von Hand.</li></ul>
+<h2 id="5-gates-nach-jedem-merge">5 · Gates (nach jedem Merge)</h2>
+<pre><code class="sprache-bash">sh tools/test.sh                 # N/N grün, 0 übersprungen
+node tools/sim-stand.js          # deterministisch
+python tools/klassen.py          # 0 Klassen ohne CSS
+python tools/ethos.py            # keine Regel schlechter
+python tools/stand.py --pruefen  # 0 Abweichung
+python bauen.py &amp;&amp; python tools/einfach.py
+python tools/abnahme.py
+python tools/modul-pruefen.py
+python tools/statik.py</code></pre>
+<p><strong>Budgets:</strong> Einzeldatei &lt; 6,5 MB · Start &lt; 2,5 s · ein Sim-Lauf &lt; 50 ms · Testsuite &lt; 4 min · 0 JS-Fehler in 5 Kernansichten · 0 A11y-Verstöße.</p>
+<h2 id="6-definition-of-done-je-feature">6 · Definition of Done je Feature</h2>
+<ol><li>Vertrag in <code>docs/Architektur.md</code>.</li><li>Datenmodell + Migration (alte Stände bleiben spielbar).</li><li>Sim-Verhalten + neue <code>Sim.GRUENDE</code>.</li><li>CLI-Befehle + <code>show</code>.</li><li>UI erreichbar (nicht nur Konsole).</li><li>Inhalt: Ticket/Training/Wiki + Quelle.</li><li>Tests: Unit + Golden Trace + End-to-End.</li><li><code>STAND</code>, Screenshot, CHANGELOG aktualisiert.</li></ol>
+<p><strong>Wirkung vor Grün:</strong> Jedes Feature braucht einen Nachweis, der den Weg Ticket → CLI → Sim → Ziel prüft, plus einen Screenshot der Oberfläche.</p>
+<h2 id="7-bekannte-schulden-stand-28-11-2026">7 · Bekannte Schulden (Stand 28.11.2026)</h2>
+<div class="dk-tabelle"><table><thead><tr><th>#</th><th>Schuld</th><th>Beleg</th><th>Welle</th></tr></thead><tbody><tr><td>1</td><td>Modulliste 5×</td><td><code>bauen.py</code>, <code>run.js</code>, <code>stand.py</code>, <code>sim-stand.js</code>, <code>texte-messen.js</code></td><td>W0</td></tr><tr><td>2</td><td>Schemaversion 2×, Migration monolithisch</td><td><code>kern/basis.js:145</code>, <code>spiel/zustand.js:16,49-97</code></td><td>W0</td></tr><tr><td>3</td><td>Determinismus 3× kopiert</td><td><code>kern/basis.js:42</code>, <code>spiel/subnetz.js:64</code>, <code>ui/subnetz-werkzeuge.js:850</code></td><td>W0</td></tr><tr><td>4</td><td>Test-Isolation fehlt, 86 Quelltext-Leser</td><td><code>tests/run.js:49-70</code></td><td>W3</td></tr><tr><td>5</td><td>Monkey-Patches statt Hooks</td><td>5 Stellen</td><td>W3</td></tr><tr><td>6</td><td>Overlay 4×</td><td><code>app.js</code>, <code>spiel.js</code>, <code>hub.js</code>, <code>uebergabe.js</code></td><td>W3</td></tr><tr><td>7</td><td><code>store</code> klont den ganzen Stand</td><td><code>kern/basis.js:74-75</code></td><td>W3</td></tr><tr><td>8</td><td>Zip 11,8 MB im Index</td><td><code>git ls-files</code></td><td>W0</td></tr><tr><td>9</td><td>Browser-Gates nur Windows</td><td><code>.github/CI-GATES-3.0.md:47</code></td><td>W0</td></tr><tr><td>10</td><td>Keine Typen/Lint</td><td>kein <code>package.json</code></td><td>W3</td></tr></tbody></table></div>
+<h2 id="8-messwerte-w0-28-11-2026-selbst-gemessen">8 · Messwerte W0 (28.11.2026, selbst gemessen)</h2>
+<div class="dk-tabelle"><table><thead><tr><th>Größe</th><th style="text-align:right">Vorher</th><th style="text-align:right">Nach W0</th></tr></thead><tbody><tr><td>Tests</td><td style="text-align:right">1.384/1.384</td><td style="text-align:right"><strong>1.410/1.410</strong></td></tr><tr><td>Testdateien</td><td style="text-align:right">174</td><td style="text-align:right">178</td></tr><tr><td>headless Module</td><td style="text-align:right">100</td><td style="text-align:right">102</td></tr><tr><td>Bau-Module</td><td style="text-align:right">149</td><td style="text-align:right">151</td></tr><tr><td>src/</td><td style="text-align:right">148 Dateien / 43.278 Zeilen</td><td style="text-align:right">150 / 43.715</td></tr><tr><td>Zip im Index</td><td style="text-align:right">11,8 MB</td><td style="text-align:right">0 (lokal behalten)</td></tr><tr><td>Modulquellen</td><td style="text-align:right">5</td><td style="text-align:right"><strong>1</strong> (<code>src/module.json</code>)</td></tr></tbody></table></div>
+<p>Der IPv6-Kern ist mit 14 fokussierten Tests belegt (Adressen + Pilot). Die Konsole/Inspektor folgen im selben Zweig; die Zahlen werden am Ende erneut über <code>stand.py</code> gezogen, nie von Hand.</p>
+<h2 id="9-abbruchkriterien">9 · Abbruchkriterien</h2>
+<ul><li>Tests rot, die nicht innerhalb einer Sitzung erklärt und behoben werden können → Merge zurückstellen.</li><li>Ein Feature ist nur über die Konsole erreichbar → nicht fertig.</li><li>Alte Spielstände werden still verworfen → sofortiger Stopp, Migration reparieren.</li><li>Einzeldatei &gt; 6,5 MB oder Start &gt; 2,5 s → Inhalt kürzen, nicht Budget erhöhen.</li><li>Zwei Agenten schreiben dieselbe Datei → Integrator stoppt, Zone neu schneiden.</li><li>Push, Tag oder Release ohne ausdrückliche Zustimmung → verboten.</li></ul>
+</main>
+<footer class="dk-fuss">
+<span>Netzwerk-Labor · Doku aus dem Repositorium erzeugt (<code>tools/seite.py</code>)</span>
+<a href="../index.html">Übersicht</a>
+<a href="../../index.html">Zum Spiel</a>
+</footer>
+</body>
+</html>

@@ -67,6 +67,12 @@ Sim.GRUENDE = {
   DHCP_CONFLICT:         {titel: "Adresskonflikt im Pool",          skill: "lab.dhcp",    schicht: 7},
   DNS_FAIL:          {titel: "Name nicht auflösbar",                skill: "lab.dns",     schicht: 7},
   DNS_NO_SERVER:     {titel: "Kein DNS-Server erreichbar",          skill: "lab.dns",     schicht: 7},
+  /* IPv6-Pilot (Architektur § 28.4). Nur diese fünf; Routing/ACL6/DHCPv6 folgen später. */
+  IPV6_DISABLED:     {titel: "IPv6 ist ausgeschaltet",              skill: "lab.ipv6",    schicht: 3},
+  NO_IP6:            {titel: "Keine IPv6-Adresse",                  skill: "lab.ipv6",    schicht: 3},
+  NDP_NO_REPLY:      {titel: "Keine NDP-Antwort",                   skill: "lab.ipv6",    schicht: 3},
+  RA_MISSING:        {titel: "Kein Router Advertisement",           skill: "lab.ipv6",    schicht: 3},
+  NO_IP6_ROUTE:      {titel: "Keine IPv6-Route",                    skill: "lab.ipv6",    schicht: 3},
 };
 
 /* ---------- Lauf und Warteschlange ---------- */
@@ -102,6 +108,9 @@ Sim._warte = function(L, bisAbs){ Sim._ablauf(L, bisAbs); if (!L.abbruch && bisA
 Sim._proto = function(f){
   if (!f) return null;
   if (f.app && f.app.proto) return f.app.proto;
+  if (f.ndp) return "NDP";
+  if (f.icmp6) return "ICMPv6";
+  if (f.ip6) return "IPv6";
   if (f.arp) return "ARP";
   if (f.ip) return f.ip.proto;
   return null;
@@ -134,7 +143,13 @@ Sim._trace = function(L, ok, zusammenfassung){
 
 /* ---------- Frames ---------- */
 Sim._frame = function(t){
-  return {eth: t.eth || null, arp: t.arp || null, ip: t.ip || null, icmp: t.icmp || null, udp: t.udp || null, tcp: t.tcp || null, app: t.app || null};
+  /* IPv6-Felder sind optional und werden nur gesetzt, wenn vorhanden: der IPv4-Trace behält
+     exakt seine sieben Schlüssel (Vertrag § 5.2, Test sim-gruende). */
+  const f = {eth: t.eth || null, arp: t.arp || null, ip: t.ip || null, icmp: t.icmp || null, udp: t.udp || null, tcp: t.tcp || null, app: t.app || null};
+  if (t.ip6) f.ip6 = t.ip6;
+  if (t.icmp6) f.icmp6 = t.icmp6;
+  if (t.ndp) f.ndp = t.ndp;
+  return f;
 };
 Sim._kopie = f => tief(f);
 
@@ -208,6 +223,9 @@ Sim._sendeText = function(L, gid, port, f, gegen){
 /* Kurzbeschreibung eines Frames für Texte */
 Sim._kurz = function(f){
   if (!f) return "einen Frame";
+  if (f.ndp) return f.ndp.typ === "ns" ? `eine NDP-Anfrage „Wer ist ${f.ndp.target}?“` : `eine NDP-Antwort „${f.ndp.target} ist an ${f.eth ? f.eth.src : "?"}“`;
+  if (f.icmp6) return f.icmp6.typ === 128 ? "einen ICMPv6 Echo Request (Ping6)" : f.icmp6.typ === 129 ? "einen ICMPv6 Echo Reply" : "ein ICMPv6-Paket";
+  if (f.ip6) return `ein IPv6-Paket an ${f.ip6.dst}`;
   if (f.arp) return f.arp.op === "request" ? `eine ARP-Anfrage „Wer hat ${f.arp.targetIp}?“` : `eine ARP-Antwort „${f.arp.senderIp} ist ${f.arp.senderMac}“`;
   if (f.app && f.app.info) return `„${f.app.info}“`;
   if (f.icmp) return {"echo-request": "einen Echo Request (Ping)", "echo-reply": "einen Echo Reply", unreachable: "ein ICMP „Destination unreachable“", "time-exceeded": "ein ICMP „Time exceeded“"}[f.icmp.typ] || "ein ICMP-Paket";
@@ -217,6 +235,13 @@ Sim._kurz = function(f){
 };
 Sim._empfangen = function(L, gid, port, frame){
   const g = Sim._g(L, gid); if (!g || !g.an || L.abbruch) return;
+  if (frame.ip6) {
+    /* Switches leiten IPv6 wie jeden Ethernet-Frame weiter (MAC-Lernen, VLAN, Fluten).
+       Endgeräte/Router/SVIs bekommen den Frame an ihren IPv6-Stapel. */
+    if (g.typ === "switch") { Sim.switch.empfangen(L, g, port, frame); return; }
+    if (Sim.ipv6) Sim.ipv6.empfangen(L, g, port, frame);
+    return;
+  }
   const m = Sim[Sim._modul(g.typ)];
   if (m && m.empfangen) m.empfangen(L, g, port, frame);
 };

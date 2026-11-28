@@ -26,11 +26,9 @@ const HIER = path.resolve(__dirname, "..");
 const STD = path.join(HIER, "tests", "sim-stand.json");
 
 /* Module genau wie tests/run.js in einen gemeinsamen Kontext laden – sonst fehlen Querverweise (Sim, Modell, IP).
-   Die Reihenfolge je Schicht ist dieselbe wie dort (Kopfdateien zuerst). */
-const SCHICHTEN = [
-  ["kern", ["basis.js", "netz.js"]], ["@lernmotor", []], ["modell", ["geraete.js"]],
-  ["sim", ["engine.js"]], ["cli", ["parser.js"]], ["daten", ["basis.js"]], ["spiel", ["zustand.js"]],
-];
+   Die Schichten und die Reihenfolge je Schicht stehen in src/module.json (einzige Modulquelle, wie bauen.py
+   und tests/run.js); geladen werden nur Schichten mit headless=true. */
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(HIER, "src", "module.json"), "utf8"));
 
 /* Lernmotor: Quelle daneben hat Vorrang, sonst die Kopie im Repositorium (wie in bauen.py und
    tests/run.js). Ohne den Rückfall liefe dieser Vergleich in einem frischen Klon ins Leere. */
@@ -49,12 +47,14 @@ function inhalt(f) {
 
 function moduleListe() {
   const liste = [];
-  for (const [ordner, kopf] of SCHICHTEN) {
-    if (ordner === "@lernmotor") { liste.push(LM.pfad); continue; }
-    const d = path.join(HIER, "src", ordner);
+  for (const s of MANIFEST.schichten) {
+    if (!s.headless) continue;
+    if (s.ordner === "@lernmotor") { liste.push(LM.pfad); continue; }
+    const d = path.join(HIER, "src", s.ordner);
     if (!fs.existsSync(d)) continue;
+    const kopf = s.kopf || [], schluss = s.schluss || [];
     const alle = fs.readdirSync(d).filter((n) => n.endsWith(".js")).sort();
-    const reihe = [...kopf.filter((n) => alle.includes(n)), ...alle.filter((n) => !kopf.includes(n))];
+    const reihe = [...kopf.filter((n) => alle.includes(n)), ...alle.filter((n) => !kopf.includes(n) && !schluss.includes(n)), ...schluss.filter((n) => alle.includes(n))];
     for (const n of reihe) liste.push(path.join(d, n));
   }
   return liste;

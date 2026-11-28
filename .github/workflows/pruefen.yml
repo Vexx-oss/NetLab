@@ -49,6 +49,17 @@ jobs:
       - name: Tests (headless, Node)
         run: sh tools/test.sh
 
+      # Statische Gates (Fleet 4.0, W0): Offline-Versprechen (keine Netzwerk-APIs),
+      # Determinismus in sim/ und cli/, kein DOM in den Headless-Schichten, Dateibudget,
+      # Marker und die Modulquelle. Reines Python, Sekunden; meldet Datei:Zeile.
+      - name: Statische Gates (src/)
+        run: python tools/statik.py
+
+      # Jede .js unter src/ muss in src/module.json stehen (genau einmal). Das Manifest
+      # ist die einzige Modulquelle für bauen.py, tests/run.js und die Messwerkzeuge.
+      - name: Modul-Manifest prüfen
+        run: python tools/modul-pruefen.py
+
       - name: Klassen im JS gegen Regeln im CSS
         run: python tools/klassen.py
 

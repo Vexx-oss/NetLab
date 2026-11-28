@@ -380,20 +380,21 @@
     /* «…» im Satz ist ein Befehl aus dem Wiki; nur solche Tokens werden gegen die Listen geprüft. */
     const BEFEHLKOPF = /^(show|ipv6|spanning-tree|ping|traceroute|tracert|ip|no|switchport|enable|configure|copy|write|erase|delete|reload|ipconfig|arp|netsh|route|nslookup|dig|ss|systemctl|telnet|curl|shutdown|interface|pathping)\b/i;
     const SONDERFAELLE = [
-      {name: "IPv6 ist Nachschlagen, nicht Konfiguration", muster: /Labor rechnet mit IPv4|IPv6 steht hier zum Nachschlagen/i,
+      {name: "IPv6-Pilot: Adresse ja, Routing nein", muster: /Labor kennt kein IPv6-Routing|Labor simuliert keine Router Advertisements/i,
        pruefe: () => {
-         const cliDateien = fs.readdirSync(path.join(WURZEL, "src", "cli")).filter(n => n.endsWith(".js"));
-         const ipv6 = cliDateien.filter(n => /ipv6/i.test(quelle("src/cli/" + n)));
-         erwarte.gleich(ipv6, [], "IPv6-Befehle in src/cli (Wiki sagt: nur Nachschlagen)");
-       }},
-      {name: "IPv6-Befehle werden abgewiesen", muster: /weist beide (Nachschlage-)?Befehle ab|keine IPv6-Konfiguration/i,
-       pruefe: () => {
-         const n = netzMitAllen(), s = sitzungIn(n, "r1", "config");
+         const n = DATEN.beispiele.salon();
+         Modell.setzen(n, "kasse", "if.eth0.ip6", [{adresse: "2001:db8:1::10", praefix: 64}]);
+         Modell.setzen(n, "drucker", "if.eth0.ip6", [{adresse: "2001:db8:1::20", praefix: 64}]);
+         const ok = Sim.ping6(n, "kasse", "2001:db8:1::20");
+         erwarte.wahr(ok.ok, "IPv6 auf einem Link: " + ok.text);
+         const fern = Sim.ping6(n, "kasse", "2001:db8:2::20");
+         erwarte.gleich(fern.grund, "NO_IP6_ROUTE", "fremdes Präfix wird nicht geroutet");
+         const s = sitzungIn(n, "r1", "config");
          const a = CLI.eingabe(s, "ipv6 unicast-routing");
-         erwarte.wahr(UNBEKANNT.test(String(a.ausgabe || "")) || !!a.fehler, "Router weist ipv6 unicast-routing ab");
-         const sw = sitzungIn(netzMitAllen(), "pc1", "host");
-         const b = CLI.eingabe(sw, "netsh interface ipv6 show neighbors");
-         erwarte.wahr(!!b.fehler || /nicht gefunden/i.test(String(b.ausgabe || "")), "Windows weist netsh interface ipv6 ab");
+         erwarte.falsch(!!a.fehler, "ipv6 unicast-routing wird angenommen");
+         CLI.eingabe(s, "interface g0/0");
+         const auto = CLI.eingabe(s, "ipv6 address autoconfig");
+         erwarte.wahr(!!auto.fehler && /nicht gebaut/i.test(String(auto.ausgabe || "")), "SLAAC ist nicht gebaut");
        }},
       {name: "show ip arp listet nur aufgelöste Einträge", muster: /Labor listet nur aufgelöste Einträge|Incomplete.*echte IOS-Hardware/i,
        pruefe: () => {

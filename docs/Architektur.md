@@ -1749,3 +1749,124 @@ auto-Teil der Suite; R12/44-px-Grenzen und der Detektor bleiben unverändert.
 
 **Nicht gemessen (3.1.0, ehrlich).** R12-Neumessung und Sicht erst im 3.1-Gate; APK/SHA256SUMS bleiben
 ohne Android-Keystore-Secrets rot (BAU-02). Geräte-/Screenreader-Test weiterhin offen.
+
+## 28 · Fassung 4.0 — IPv6-Pilot (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** Der CCNA-Blueprint verlangt IPv6 (Network Fundamentals 20 %, IP Services 10 %);
+FISI AP1 fragt Adressierung und NDP. Heute ist IPv6 nur Text/Wiki/Mini, ausdrücklich **nicht**
+paketweise simuliert (§ 17.1). Dieser Vertrag öffnet die Simulation — zuerst als **Pilot auf
+einem Link**, danach Routing/ACL/DHCPv6.
+
+**Geltung.** Abschnitt 28 gilt ab dem IPv6-Piloten. Die alte Grenze in § 17.1 („nicht paketweise
+simuliert") gilt für den **Piloten** als aufgehoben, für Routing/ACL/DHCPv6 bis zu deren Vertrag
+weiter. Jede Wiki-/Lehrtext-Aussage, die „nicht simuliert" behauptet, wird im selben Commit
+korrigiert.
+
+### 28.1 Adressmodell (JSON-sicher, additiv)
+
+Je Schnittstelle ein Feld `ip6` (Array, Standard `[]`):
+
+```js
+ip6: [
+  { adresse: "fe80::21a:2bff:fe3c:4d01", praefix: 64, art: "link-local", quelle: "auto" },
+  { adresse: "2001:db8:10::10",           praefix: 64, art: "global",     quelle: "statisch" }
+]
+```
+
+- `art`: `"link-local"` | `"global"` | `"multicast"` (nur lesend erzeugt).
+- `quelle`: `"statisch"` (Konsole) | `"auto"` (SLAAC/EUI-64) | `"dhcpv6"` (später).
+- Router/Switch erhalten `ipv6: { unicastRouting: false }`; Router zusätzlich
+  `ra: { an: false, praefix: null, gueltigSek: 1800 }`.
+- Hosts erhalten `ip6auto: false` (SLAAC nur, wenn per Konsole/RA eingeschaltet).
+- Alte Spielstände bleiben gültig: fehlende Felder werden **nicht** migriert, sondern beim
+  Lesen als Standard behandelt (wie `os` in § 4). Ein Schema-Bump ist für den Piloten nicht nötig.
+
+### 28.2 Adresshelfer `IP6` (neu, `src/kern/netz6.js`)
+
+Rechnen mit `BigInt`, Ausgabe nach RFC 5952 (kleingeschrieben, längste Nullfolge einmal `::`,
+keine führenden Nullen). Pflicht-API:
+
+`zuBigInt(s)`, `zuText(n)`, `gueltig(s)`, `praefixZahl(s)`, `netz(adresse, praefix)`,
+`gleich(a,b)`, `imNetz(adresse, netz, praefix)`, `linkLocal(s)`, `multicast(s)`,
+`solicitedNode(adresse)`, `eui64(mac, praefix)`, `normal(s)`.
+
+`IP6` ist **kein** Ersatz für `IP` (IPv4 bleibt unverändert). Kein `Math.random`, keine Uhr.
+
+### 28.3 Frame und Trace
+
+`Sim._frame` erhält drei additive Felder: `ip6`, `icmp6`, `ndp`. `Sim._proto` liefert
+`"IPv6"`, `"ICMPv6"`, `"NDP"`. Ethernet-Typ `"IPv6"`; Multicast-MAC `33:33:…` aus der
+Zieladresse. `Sim._kurz` beschreibt die Pakete in einem Satz.
+
+**Pilotumfang (paketweise):**
+
+| Baustein | Verhalten |
+|---|---|
+| ICMPv6 Echo | `ping6` Host↔Host, Hop Limit 64, Echo Request/Reply, RTT aus virtueller Zeit |
+| NDP NS/NA | Auflösung Link-Local/Global auf demselben Link; NS an `ff02::1:ffXX:XXXX`; NA unicast |
+| RS/RA | Router sendet RA (Präfix, M/O-Flags), Host lernt Präfix und Default-Router |
+| SLAAC | Host bildet Globaladresse per EUI-64 aus RA-Präfix; DAD im Piloten **vereinfacht** (ein NS, keine Konfliktbehandlung) |
+| Link-Local | jede IPv6-Schnittstelle hat automatisch `fe80::/64` (EUI-64), auch ohne Konfiguration |
+
+**Nicht im Piloten:** IPv6-Routing über Router, ACL6, DHCPv6, Prefix-Delegation, Multicast-
+Gruppenverwaltung, Fragmentierung, Extension-Header. Diese folgen in 4.0 Welle 1b mit eigenem
+Vertragsnachtrag.
+
+### 28.4 Gründe und Texte
+
+Neue `Sim.GRUENDE` (Schicht 3, Skill `lab.ipv6`):
+
+| Grund | Text (Kurzform) |
+|---|---|
+| `IPV6_DISABLED` | An der Schnittstelle ist IPv6 nicht eingeschaltet. |
+| `NO_IP6` | Die Schnittstelle hat keine IPv6-Adresse. |
+| `NDP_NO_REPLY` | Keine NDP-Antwort (Neighbor Solicitation unbeantwortet). |
+| `RA_MISSING` | Kein Router Advertisement — SLAAC kann kein Präfix lernen. |
+| `NO_IP6_ROUTE` | Keine IPv6-Route (erst ab Routing-Nachtrag). |
+
+Jeder Grund braucht einen Lehrtext E/AP1/AP2, einen Fehlertext und mindestens einen Test.
+`tests/sim-stand.json` wird **bewusst** um ein IPv6-Szenario erweitert; die Abweichung wird im
+CHANGELOG benannt.
+
+### 28.5 Konsole
+
+| Befehl | Modus | Wirkung |
+|---|---|---|
+| `ipv6 unicast-routing` | config | Router darf IPv6 weiterleiten (Pilot: nur Flag + `show`) |
+| `ipv6 address <adresse>/<praefix>` | config-if | statische Globaladresse |
+| `ipv6 address autoconfig` | config-if | SLAAC einschalten |
+| `no ipv6 address …` | config-if | Adresse entfernen |
+| `show ipv6 interface brief` | exec | Adressen, Status, Link-Local |
+| `show ipv6 neighbors` | exec | NDP-Cache |
+| `show ipv6 route` | exec | Routen (Pilot: `C`, `L`, `S`) |
+| `ping ipv6 <adresse>` | Host-Terminal | Echo über IPv6 |
+
+Die Konsole bleibt deutsch/englisch gemischt wie im Bestand; Fehlermeldungen folgen dem
+IOS-Muster (`% Invalid input detected at '^' marker.`).
+
+### 28.6 Oberfläche und Inhalt
+
+- Inspektor zeigt IPv6-Adressen mit Präfix und Herkunft (`statisch`, `SLAAC`, `link-local`).
+- Der Flugschreiber zeigt NDP/ICMPv6 als eigene Protokollfarbe mit Beschriftung (nie Farbe allein).
+- Ein Ticket „IPv6-Adresse fehlt" (Salon/Büro), 6 Minis, 1 Wiki-Seite, 1 Lehrtext je Niveau,
+  1 Hilfe, 1 Injektor. Kein Training im Piloten (die Simulation deckt nur den Link ab).
+- Das Ticket ist klassenraum-adressierbar (Codec v2 folgt; bis dahin über die bestehende Tabelle,
+  sofern ein freier Index vorhanden ist).
+
+### 28.7 Tests (Beweis, kein Augenschein)
+
+1. `tests/ipv6-adressen.test.js`: RFC-5952-Fälle, `::`, `::1`, eingebettete IPv4, EUI-64,
+   Solicited-Node, Grenzen (`/0`, `/128`, ungültige Präfixe).
+2. `tests/ipv6-pilot.test.js`: Zwei Hosts an einem Switch; Ping6 erzeugt NS → NA → Echo
+   Request → Echo Reply; ohne Adresse `NO_IP6`; ohne Nachbar `NDP_NO_REPLY`.
+3. `tests/cli-ipv6.test.js`: `ipv6 address`, `show ipv6 interface brief`, `show ipv6 neighbors`,
+   `ping ipv6`, `no ipv6 address`; Roundtrip `running-config`.
+4. `tests/wirkung-ipv6.test.js`: Ticket → Konsole → Simulation → Ziel erfüllt (Wirkung vor Grün).
+
+### 28.8 Grenzen (ehrlich)
+
+- Der Pilot simuliert **einen Link**, kein IPv6-Routing. Ein Ticket, das Routing verlangt, ist
+  erst nach dem Nachtrag zulässig.
+- DAD ist vereinfacht; ein echter Adresskonflikt wird im Piloten nicht erkannt.
+- SLAAC nutzt EUI-64, keine Privacy Extensions (RFC 4941).
+- Die Windows-/Linux-Terminals zeigen IPv6 nur, soweit der Pilot es kann; `ip -6` ist additiv.

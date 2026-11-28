@@ -194,6 +194,11 @@ CLI.baeumeBauen = function(){
         S("statistics", "Translation statistics", "Zähler, innen/außen-Schnittstellen, Regeln", s => Z().natStatistik(s))]}),
       S("route", "IP routing table", "Routingtabelle", s => Z().ipRoute(s)),
     ]}),
+    W("ipv6", "IPv6 information", "IPv6 (Pilot: ein Link)", {nur: s => istRouter(s) || istSwitch(s), k: [
+      W("interface", "IPv6 interface status and configuration", "IPv6-Schnittstellen", {k: [
+        S("brief", "Brief summary of IPv6 status and configuration", "Kurzübersicht: Status und IPv6-Adressen", s => Z().ipv6IntBrief(s))]}),
+      S("neighbors", "IPv6 neighbors", "NDP-Cache (füllt sich erst mit einer Simulation)", s => Z().ipv6Neighbors(s)),
+      S("route", "IPv6 routing table", "IPv6-Routen (Pilot: nur C und L)", s => Z().ipv6Route(s))]}),
     W("mac", "MAC configuration", "MAC-Adressen", {nur: istSwitch, k: [
       S("address-table", "MAC forwarding table", "MAC-Tabelle: welche MAC an welchem Port", s => Z().macTabelle(s), {cr: true, k: [
         S("dynamic", "dynamic entry type", "nur gelernte Einträge", s => Z().macTabelle(s, true)),
@@ -594,6 +599,8 @@ CLI.baeumeBauen = function(){
                     P("IF", "if", "aus", "", "", {arten: ["phys", "sub"], cr: true, k: [IPN("nh", "Forwarding router's address", "Next Hop", {cr: true, k: [AD]}), AD]})];
           }})]})]}),
     ]}),
+    W("ipv6", "IPv6 configuration subcommands", "IPv6 (Pilot: ein Link, kein Routing)", {nur: istRouter, k: [
+      W("unicast-routing", "Enable unicast routing", "IPv6 weiterleiten (Pilot: nur Flag und show)", {f: ipv6Routing})]}),
     W("crypto", "Encryption module", "Schlüssel (für SSH)", {nein: false, k: [W("key", "Long term key operations", "RSA-Schlüssel", {k: [
       W("generate", "Generate new keys", "neu erzeugen", {k: [W("rsa", "Generate RSA keys", "RSA-Schlüsselpaar – schaltet SSH ein", {cr: true, f: crypto, k: [
         W("general-keys", "Generate a general purpose RSA key pair", "Mehrzweck-Schlüssel", {cr: true, f: crypto, k: [
@@ -654,6 +661,40 @@ CLI.baeumeBauen = function(){
       h.setzen(s, pf + ".ip", a.ip); h.setzen(s, pf + ".maske", a.maske); return "";
     });
   }
+  /* ---------- IPv6 (Architektur § 28.5) ----------
+     Der Pilot kennt eine statische Adresse je Schnittstelle und das Flag für Router. SLAAC/RA,
+     IPv6-Routing, ACL6 und DHCPv6 sind NICHT gebaut und werden ehrlich abgelehnt statt vorgetäuscht. */
+  function ipv6Routing(s, a){ h.setzen(s, "ipv6.unicastRouting", !a.no); return ""; }
+  function ipv6Adresse(s, a){
+    return jedeIf(s, (n, pf, k) => {
+      const liste = Array.isArray(k.ip6) ? k.ip6.slice() : [];
+      /* „no ipv6 address“ ohne Adresse: alle statischen entfernen. Die Link-Local-Adresse entsteht
+         automatisch aus der MAC (Sim.l3/Sim.ipv6) und steht nicht im Feld. */
+      if (a.no && !a.ip6) {
+        const rest = liste.filter(x => (x.quelle || "statisch") !== "statisch");
+        if (rest.length === liste.length) return fehler(`% Keine statische IPv6-Adresse auf ${h.langName(n)}.`);
+        h.setzen(s, pf + ".ip6", rest); return "";
+      }
+      if (!a.ip6) return fehler("% Incomplete command.");
+      const adresse = a.ip6.adresse, praefix = a.ip6.praefix;
+      if (a.no) {
+        const rest = liste.filter(x => !(IP6.gleich(x.adresse, adresse) && IP6.praefixZahl(x.praefix) === praefix));
+        if (rest.length === liste.length) return fehler(`% ${adresse}/${praefix} ist auf ${h.langName(n)} nicht konfiguriert.`,
+          "„show ipv6 interface brief“ zeigt die Adressen dieser Schnittstelle.");
+        h.setzen(s, pf + ".ip6", rest); return "";
+      }
+      /* Doppelte Adresse: IOS-ähnliche Meldung, die vorhandene Konfiguration bleibt unverändert. */
+      if (liste.some(x => IP6.gleich(x.adresse, adresse)))
+        return fehler(`% ${adresse}/${praefix} is a duplicate address.`,
+          "Diese Adresse steht schon auf dieser Schnittstelle. Erst „no ipv6 address …“, dann neu setzen.");
+      h.setzen(s, pf + ".ip6", [...liste, {adresse, praefix,
+        art: IP6.linkLocal(adresse) ? "link-local" : "global", quelle: "statisch"}]);
+      return "";
+    });
+  }
+  /* RA/SLAAC gehören nicht in den Piloten – der Befehl darf nicht als Erfolg durchgehen. */
+  const ipv6Auto = () => fehler("% „ipv6 address autoconfig“ ist im IPv6-Piloten nicht gebaut (RA/SLAAC folgt).",
+    "Statisch geht es schon: „ipv6 address 2001:db8:1::10/64“.");
   function accessGroup(s, a){
     const feld = a.in ? "aclIn" : a.out ? "aclOut" : null;
     if (!feld) return fehler("% Incomplete command.");
@@ -772,6 +813,10 @@ CLI.baeumeBauen = function(){
         W("inside", "Inside interface for address translation", "innen (privates Netz)", {n: "natRolle", v: "inside", f: natRolle}),
         W("outside", "Outside interface for address translation", "außen (Richtung Internet)", {n: "natRolle", v: "outside", f: natRolle})]}),
     ]}),
+    W("ipv6", "IPv6 interface subcommands", "IPv6-Adressen dieser Schnittstelle", {nur: nurL3, k: [
+      W("address", "Configure IPv6 address on interface", "statische IPv6-Adresse mit Präfix setzen bzw. entfernen", {noCr: true, f: ipv6Adresse, k: [
+        P("X:X::X:X/P", "ip6", "ip6", "IPv6 address (e.g. 2001:db8::1/64)", "Adresse mit Präfix, z. B. 2001:db8:1::10/64"),
+        W("autoconfig", "Obtain address using autoconfiguration", "SLAAC einschalten (im Piloten nicht gebaut)", {f: ipv6Auto})]})]}),
     noN(() => ifb.k),
     W("shutdown", "Shutdown the selected interface", "Schnittstelle abschalten (no shutdown = einschalten)", {f: shut}),
     W("switchport", "Set switching mode characteristics", "Einstellungen des Switch-Ports", {nur: nurPort, k: [

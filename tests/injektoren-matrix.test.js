@@ -147,6 +147,11 @@ gruppe("Injektoren: Matrix S7", () => {
     "NATIVE_MISMATCH": "SIM-02: Der Grund wird als WARNUNG geloggt (src/sim/switch.js, warnung:true) und ist per Vertrag § 5.2 keine Ursache – er bricht kein Ziel. Ein Injektor darauf wäre ein Schein-Fall.",
     "DHCP_LEASE_EXPIRED": "Der Lease-Ablauf ist eine Zeitfolge (Sim.vergehen); das Handticket buero-sicherheit-5 zeigt ihn bereits. Ein Injektor müsste Zeit im Injektor steuern und würde die 55-Injektor-Zusage samt W4-Dex/Fehlerdex-Tests verändern – als namentliche Ausnahme geführt.",
     "DHCP_SNOOPING_BLOCKED": "Der Grund erscheint im Trace der Snooping-Diagnose (src/sim/switch.js als verwerfendes Ereignis), als Zielgrund meldet die Simulation aber DHCP_NO_OFFER – ein Injektor mit diesem Grund als erstem Zielgrund wäre ein Schein-Fall.",
+    "IPV6_DISABLED": "IPv6-Pilot (§ 28.4): Der Grund gehört zum IPv6-Stapel und wird erst mit dem IPv6-Handticket/Injektor belegt; im Piloten gibt es noch keinen Injektor.",
+    "NO_IP6": "IPv6-Pilot (§ 28.4): Adressierung wird im Piloten über den eigenen IPv6-Test geprüft; ein Handticket folgt mit der IPv6-Welle.",
+    "NDP_NO_REPLY": "IPv6-Pilot (§ 28.4): Der Nachbar-Ausfall wird im IPv6-Pilot-Test ausgelöst; ein Injektor folgt mit der IPv6-Welle.",
+    "RA_MISSING": "IPv6-Pilot (§ 28.4): Router Advertisement ist im Piloten nur als Grund vorgesehen; SLAAC/RA-Injektor folgt mit der IPv6-Welle.",
+    "NO_IP6_ROUTE": "IPv6-Pilot (§ 28.4): IPv6-Routing ist im Piloten ausdrücklich nicht gebaut; der Grund wird im Pilot-Test geprüft, ein Injektor folgt mit dem Routing-Nachtrag."
   };
 
   pruefe("WIS-05: Grundcodes ohne Injektor sind namentlich begründet – neue Lücke wird rot", () => {
@@ -162,7 +167,7 @@ gruppe("Injektoren: Matrix S7", () => {
       if (genutzt.has(code)) f.push(code + ": inzwischen von einem Injektor belegt – Ausnahme entfernen");
     }
     erwarte.gleich(f, []);
-    erwarte.gleich(codes.length, 34, "Sim.GRUENDE bleibt bei 34 Gründen (kein neuer Grund in dieser Runde)");
+    erwarte.gleich(codes.length, 39, "Sim.GRUENDE: 34 alte + 5 IPv6-Gründe (§ 28.4)");
     /* Der Kern der NATIVE-MISMATCH-Ausnahme wird an der Quelle belegt, nicht behauptet. */
     const quelleSwitch = fs.readFileSync(path.join(__dirname, "..", "src", "sim", "switch.js"), "utf8");
     erwarte.passt(quelleSwitch, /NATIVE_MISMATCH[^\n]*warnung:\s*true/, "NATIVE_MISMATCH wird als Warnung geloggt (SIM-02)");

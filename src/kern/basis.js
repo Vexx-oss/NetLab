@@ -139,10 +139,11 @@ const store = {
    ersten Schreiben (das ihn sonst endgültig überschriebe) wird der Rohwert unter dem eigenen Schlüssel
    "netzwerk-labor-beschaedigt" aufbewahrt; die Meldung nennt diese Sicherung, der Speicher startet leer.
    Geprüft werden JSON, Struktur (jeder Schlüssel ein Objekt, kein Array, kein "labor":42) und die
-   Schemaversion des Spielstands (labor.v > 3 = zu neu; v:3 ist der Stand aus §7.2, die Migration alter
-   Stände macht spiel/zustand.js). */
+   Schemaversion des Spielstands (labor.v > SPEICHER_SCHEMA_MAX = zu neu; der aktuelle Stand ist v:3
+   aus §7.2, die Migration alter Stände macht spiel/zustand.js). */
 const SPEICHER_SICHERUNG = "netzwerk-labor-beschaedigt";
-const SPEICHER_SCHEMA_MAX = 3;      /* Spielstand-Schemaversion §7.2; NICHT die Programmfassung */
+const SPEICHER_SCHEMA_MAX = 3;      /* EINZIGE Quelle der Spielstand-Schemaversion (§7.2); spiel/zustand.js
+                                       übernimmt sie als Spiel.VERSION; NICHT die Programmfassung */
 function speicherStrukturOK(daten){
   if (!daten || typeof daten !== "object" || Array.isArray(daten)) return false;
   for (const wert of Object.values(daten)) {

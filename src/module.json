@@ -1,0 +1,14 @@
+{
+  "fassung": 1,
+  "schichten": [
+    {"ordner": "kern", "kopf": ["basis.js", "netz.js"], "schluss": [], "headless": true},
+    {"ordner": "@lernmotor", "kopf": [], "schluss": [], "headless": true},
+    {"ordner": "modell", "kopf": ["geraete.js"], "schluss": [], "headless": true},
+    {"ordner": "sim", "kopf": ["engine.js"], "schluss": [], "headless": true},
+    {"ordner": "cli", "kopf": ["parser.js"], "schluss": [], "headless": true},
+    {"ordner": "daten", "kopf": ["basis.js"], "schluss": [], "headless": true},
+    {"ordner": "spiel", "kopf": ["zustand.js"], "schluss": [], "headless": true},
+    {"ordner": "plattform", "kopf": ["plattform.js"], "schluss": [], "headless": false},
+    {"ordner": "ui", "kopf": ["dom.js"], "schluss": ["app.js", "start.js"], "headless": false}
+  ]
+}

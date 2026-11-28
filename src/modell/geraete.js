@@ -32,10 +32,10 @@ const Modell = (() => {
     return g.os === "linux" || g.os === "windows" ? g.os : OS_STANDARD[g.typ] || "windows";
   }
 
-  function hostIf(){ return {an: true, dhcp: false, ip: "", maske: "", gw: "", dns: ""}; }
+  function hostIf(){ return {an: true, dhcp: false, ip: "", maske: "", gw: "", dns: "", ip6: [], ip6auto: false}; }
   function switchPort(){ return {modus: "access", accessVlan: 1, trunkErlaubt: "all", nativeVlan: 1, shutdown: false, beschreibung: "", portSecurity: null}; }
-  function routerIf(){ return {ip: "", maske: "", shutdown: true, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: []}; }
-  function subIf(vlan){ return {vlan: vlan == null ? null : +vlan, nativ: false, ip: "", maske: "", shutdown: false, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: []}; }
+  function routerIf(){ return {ip: "", maske: "", shutdown: true, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: [], ip6: []}; }
+  function subIf(vlan){ return {vlan: vlan == null ? null : +vlan, nativ: false, ip: "", maske: "", shutdown: false, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: [], ip6: []}; }
 
   function werkszustand(typ, name){
     const hn = name || NAMEN[typ];
@@ -54,21 +54,22 @@ const Modell = (() => {
       case "switch": {
         const ports = {}; for (const p of PORTS.switch) ports[p] = switchPort();
         /* snooping: DHCP-Snooping (Architektur § 10.1). Vertraute Ports sind die Richtung zum Server. */
-        return {hostname: hn, enableSecret: null, banner: "", ports, svi: {"1": {ip: "", maske: "", shutdown: true}}, defaultGateway: "",
+        return {hostname: hn, enableSecret: null, banner: "", ports, svi: {"1": {ip: "", maske: "", shutdown: true, ip6: []}}, defaultGateway: "",
                 snooping: {an: false, vertraut: []}};
       }
       case "router": {
         const ifs = {}; for (const p of PORTS.router) ifs[p] = routerIf();
         /* dhcp.an: IOS hat den DHCP-Dienst standardmäßig an – fehlendes `an` gilt als an (alte Spielstände). */
         return {hostname: hn, enableSecret: null, banner: "", if: ifs, routen: [], acls: {}, nat: {statisch: [], dynamisch: []},
-                dhcp: {an: true, ausgeschlossen: [], pools: []}};
+                dhcp: {an: true, ausgeschlossen: [], pools: []},
+                ipv6: {unicastRouting: false}, ra: {an: false, praefix: null}};
       }
       case "firewall": {
-        const ifs = {}; for (const p of PORTS.firewall) ifs[p] = {ip: "", maske: "", zone: null, shutdown: false};
+        const ifs = {}; for (const p of PORTS.firewall) ifs[p] = {ip: "", maske: "", zone: null, shutdown: false, ip6: []};
         return {hostname: hn, if: ifs, routen: [], regeln: [], nat: {quellNat: [], weiterleitung: []}};
       }
       case "internet": {
-        const ifs = {}; for (const p of PORTS.internet) ifs[p] = {ip: "", maske: ""};
+        const ifs = {}; for (const p of PORTS.internet) ifs[p] = {ip: "", maske: "", ip6: []};
         return {hostname: "Internet", if: ifs, routen: [], server: [
           {name: "www.beispiel.de", ip: "198.51.100.10", dienste: ["http", "https"]},
           {name: "dns.beispiel.de", ip: "198.51.100.53", dienste: ["dns"]},

@@ -7,15 +7,18 @@
    Lädt die Datenschichten genau wie tests/run.js in EINEN Kontext (sonst fehlen Querverweise). */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const W = path.resolve(__dirname, ".."), SRC = path.join(W, "src");
-const SCH = [["kern", ["basis.js", "netz.js"]], ["@lernmotor", []], ["modell", ["geraete.js"]],
-             ["sim", ["engine.js"]], ["cli", ["parser.js"]], ["daten", ["basis.js"]], ["spiel", ["zustand.js"]]];
+/* Die Schichten stehen in src/module.json (einzige Modulquelle, wie bauen.py und tests/run.js);
+   geladen werden nur Schichten mit headless=true, in Manifest-Reihenfolge. */
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(SRC, "module.json"), "utf8"));
 const LM = [path.resolve(W, "..", "FISI-Spielhalle", "src", "lernmotor.js"), path.join(W, "fremd", "lernmotor.js")].find(f => fs.existsSync(f));
 const KOPF = /^\/\*\s*=+[\s\S]*?=+\s*\*\/\s*/;
 const code = ['"use strict"; const LABOR_VERSION = "messen";'];
-for (const [ordner, kopf] of SCH) {
-  if (ordner === "@lernmotor") { let t = fs.readFileSync(LM, "utf8"); if (LM.includes("fremd")) t = t.replace(KOPF, ""); code.push(t); continue; }
-  const d = path.join(SRC, ordner), alle = fs.readdirSync(d).filter(n => n.endsWith(".js")).sort();
-  for (const n of [...kopf.filter(x => alle.includes(x)), ...alle.filter(x => !kopf.includes(x))]) code.push(fs.readFileSync(path.join(d, n), "utf8"));
+for (const s of MANIFEST.schichten) {
+  if (!s.headless) continue;
+  if (s.ordner === "@lernmotor") { let t = fs.readFileSync(LM, "utf8"); if (LM.includes("fremd")) t = t.replace(KOPF, ""); code.push(t); continue; }
+  const kopf = s.kopf || [], schluss = s.schluss || [];
+  const d = path.join(SRC, s.ordner), alle = fs.readdirSync(d).filter(n => n.endsWith(".js")).sort();
+  for (const n of [...kopf.filter(x => alle.includes(x)), ...alle.filter(x => !kopf.includes(x) && !schluss.includes(x)), ...schluss.filter(x => alle.includes(x))]) code.push(fs.readFileSync(path.join(d, n), "utf8"));
 }
 code.push("globalThis.DATEN = DATEN; globalThis.Spiel = typeof Spiel !== 'undefined' ? Spiel : null;" +
           "globalThis.Zufall = typeof Zufall !== 'undefined' ? Zufall : null;");

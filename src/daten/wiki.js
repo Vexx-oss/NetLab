@@ -67,7 +67,7 @@ Object.assign(DATEN.wiki, {
         "<tr><td>::1</td><td>Loopback, das Gegenstück zu 127.0.0.1</td></tr>" +
         "<tr><td>::</td><td>„noch keine Adresse“</td></tr></table>" +
         "<p>Eine Subnetzmaske gibt es nicht mehr: Die Präfixlänge steht direkt an der Adresse, zum Beispiel <code>2001:db8:aa00:1::1/64</code>. Einen <b>Broadcast</b> kennt IPv6 nicht, Multicast übernimmt seine Rolle. Für Dokumentation und Beispiele ist 2001:db8::/32 reserviert – diese Adressen gehören niemandem und gehören in kein echtes Netz.</p>" +
-        "<p>Ein Gerät hat meist mehrere Adressen gleichzeitig: eine Link-Local und mindestens eine globale. Kommt kein Router Advertisement an, bleibt nur die Link-Local übrig – das IPv6-Gegenstück zur APIPA-Adresse. Dieses Labor rechnet mit IPv4; IPv6 steht hier zum Nachschlagen.</p>"},
+        "<p>Ein Gerät hat meist mehrere Adressen gleichzeitig: eine Link-Local und mindestens eine globale. Kommt kein Router Advertisement an, bleibt nur die Link-Local übrig – das IPv6-Gegenstück zur APIPA-Adresse. <b>Im Labor (ab 4.0):</b> IPv6 geht auf einem Link – statische Adresse, NDP und Ping6. IPv6-Routing, SLAAC/RA und DHCPv6 sind noch nicht gebaut.</p>"},
     ],
     merksatz: "Jede Adresse nur einmal vergeben; im Regelfall nie die Netz-ID und nie den Broadcast – Ausnahme /31 nach RFC 3021 (zwei nutzbare Adressen), /32 ist eine Einzeladresse.",
     pruefungstipp: "Private Bereiche sicher können; 172.16.0.0/12 ist die häufigste Falle (nur 172.16 bis 172.31). In IPv6 gibt es keine Maske, nur die Präfixlänge.",
@@ -143,7 +143,7 @@ Object.assign(DATEN.wiki, {
         "<tr><td>Neighbor Advertisement</td><td>136</td><td>„Ich“ – die Antwort mit der MAC-Adresse</td></tr></table>" +
         "<p>Gefragt wird über die Multicast-Adresse <code>ff02::1:ffXX:XXXX</code>, gebildet aus den letzten 24 Bit der gesuchten Adresse (Solicited-Node). Auf Ethernet wird daraus die MAC <code>33:33:ff:XX:XX:XX</code> – nur die zuständigen Geräte hören mit, nicht das ganze Netz.</p>" +
         "<p>Vor der ersten Benutzung prüft jeder Rechner seine eigene Adresse per <b>Duplicate Address Detection</b>: eine Neighbor Solicitation an sich selbst. Antwortet jemand, ist die Adresse doppelt vergeben. Nachsehen: <code>show ipv6 neighbors</code> (IOS), <code>netsh interface ipv6 show neighbors</code> (Windows).</p>" +
-        "<p><b>Echte Geräte, nicht das Labor:</b> Dieses Labor rechnet mit IPv4; IPv6 steht hier zum Nachschlagen. Es kennt keine IPv6-Konfiguration und weist beide Nachschlage-Befehle ab – auf echter IOS-Hardware und echtem Windows liefern sie die Nachbartabelle.</p>"},
+        "<p><b>Im Labor (ab 4.0):</b> <code>show ipv6 neighbors</code> füllt sich nach einem Ping6; die Nachbartabelle ist echt. <code>netsh interface ipv6 show neighbors</code> ist im Windows-Terminal noch nicht nachgebaut.</p>"},
     ],
     merksatz: "Request an alle (Broadcast), Reply an einen (Unicast).",
     pruefungstipp: "Liegt das Ziel in einem anderen Netz, fragt ARP nach der MAC des Gateways. Das ist die häufigste Prüfungsfalle zu ARP. In IPv6 übernimmt NDP diese Aufgabe mit ICMPv6.",
@@ -236,7 +236,7 @@ Object.assign(DATEN.wiki, {
         "<tr><td>2001:db8:aa00:00ff::/64</td><td>Reserve, zum Beispiel für Server</td></tr></table>" +
         "<p>Ein /64 hat 64 Hostbits; die Netz-ID liest man aus den ersten vier Blöcken, statt sie auszurechnen. Sonderadressen wie Netz-ID und Broadcast gibt es nicht – jedes Präfix stellt seine Adressen den Geräten zur Verfügung, die letzten 64 Bit sind die Interface-ID. Nur die Interface-ID aus lauter Nullen ist als Subnet-Router-Anycast reserviert (RFC 4291) und wird keinem Gerät gegeben.</p>" +
         "<p><b>Rezept:</b> Standort-Präfix (/48) vom Provider oder aus dem Unique-Local-Bereich nehmen, VLANs nummerieren (VLAN 10 wird Netz 000a), je VLAN ein /64 vergeben, die Router-Advertisements daraus speisen und die Vergabe dokumentieren.</p>" +
-        "<p>Ein LAN-Präfix, das nicht /64 lang ist – kürzer wie /48 oder länger wie /80 – bricht SLAAC und einzelne Dienste; deshalb bleibt /64 die Regel. Dieses Labor rechnet mit IPv4; IPv6 steht hier zum Nachschlagen.</p>"},
+        "<p>Ein LAN-Präfix, das nicht /64 lang ist – kürzer wie /48 oder länger wie /80 – bricht SLAAC und einzelne Dienste; deshalb bleibt /64 die Regel. <b>Im Labor (ab 4.0):</b> Adressen lassen sich auf einem Link setzen und prüfen; die Präfixplanung bleibt Kopfarbeit.</p>"},
     ],
     merksatz: "Blockgröße = 256 − Maske; Netz-ID auf dem Pfahl davor, Broadcast kurz vor dem nächsten.",
     pruefungstipp: "Rechenweg hinschreiben (Präfix, Maske, Block, Netz, Broadcast, Hosts). Bei VLSM den Restbereich nennen, das gibt Zusatzpunkte. In IPv6: /48 je Standort, /64 je LAN.",
@@ -266,8 +266,8 @@ Object.assign(DATEN.wiki, {
         "<tr><td>DHCPv6 ohne Adresse</td><td>Setzt er nur das O-Flag, kommt die Adresse aus SLAAC und DHCPv6 liefert Zusatzangaben wie den DNS-Server</td></tr></table>" +
         "<p>DHCPv6 nutzt UDP 546 am Client und UDP 547 am Server. Statt Discover, Offer, Request, Acknowledge heißen die Nachrichten Solicit, Advertise, Request, Reply.</p>" +
         "<pre>R1(config)# ipv6 unicast-routing\nR1(config)# interface g0/0\nR1(config-if)# ipv6 address 2001:db8:aa00:1::1/64\nR1(config-if)# no shutdown</pre>" +
-        "<p><b>Echtes IOS, nicht das Labor:</b> <code>ipv6 unicast-routing</code> und <code>ipv6 address</code> gehören auf echte Router; das Labor kennt keine IPv6-Konfiguration und weist beide Befehle ab.</p>" +
-        "<p>Ohne <b>ipv6 unicast-routing</b> verschickt ein Router keine Router Advertisements, dann bleibt den Clients nur die Link-Local-Adresse. Am Provider holt sich ein Router sein Präfix per <b>DHCPv6-Prefix-Delegation</b>. Dieses Labor rechnet mit IPv4; IPv6 steht hier zum Nachschlagen.</p>"},
+        "<p><b>Im Labor (ab 4.0):</b> <code>ipv6 address</code> und <code>ipv6 unicast-routing</code> nimmt die Konsole an. Das Labor <b>routet</b> IPv6 aber noch nicht, und Router Advertisements, SLAAC und DHCPv6 sind nicht gebaut – die Zeilen oben sind echtes IOS.</p>" +
+        "<p>Ohne <b>ipv6 unicast-routing</b> verschickt ein Router keine Router Advertisements, dann bleibt den Clients nur die Link-Local-Adresse. Am Provider holt sich ein Router sein Präfix per <b>DHCPv6-Prefix-Delegation</b>. Beides ist im Labor noch nicht nachgebaut.</p>"},
     ],
     merksatz: "169.254.x.x heißt: DHCP hat nicht geantwortet. Kabel, VLAN, Dienst und Relay prüfen.",
     pruefungstipp: "DORA in der richtigen Reihenfolge, Ports 67/68 und die Bedeutung von APIPA sind Dauerbrenner. In IPv6: SLAAC aus dem Router Advertisement, DHCPv6 nur bei gesetztem M- oder O-Flag.",
@@ -807,9 +807,10 @@ Object.assign(DATEN.wiki, {
         "<tr><td>Standardroute</td><td>::/0 → fe80::1</td><td>alles, was nicht lokal ist</td></tr>" +
         "<tr><td>Präfixroute</td><td>2001:db8:aa01::/48 → fe80::2</td><td>Standort oder Kunde</td></tr>" +
         "<tr><td>Direkt verbunden</td><td>2001:db8:aa00:1::/64</td><td>am eigenen Link, ohne Next Hop</td></tr></table>"},
-      {titel: "Im Labor: Adressierung üben, nicht Pakete", html:
-        "<p><b>Ehrliche Grenze:</b> Dieses Labor rechnet und simuliert mit IPv4. Es verschickt keine IPv6-Pakete, zeigt keine NDP-Nachrichten und vergibt keine IPv6-Adressen per Router Advertisement. IPv6 wird hier <b>inhaltlich</b> geübt: Adressen lesen und kürzen, Präfixe planen, Adresstypen unterscheiden, Fehlkonfigurationen beurteilen – nicht paketweise ausführen.</p>" +
-        "<p>Für die Praxis heißt das: Rechne ein /48 in /64-Netze, prüfe die Kürzung einer Adresse und entscheide, welche Adresse auf einen Link gehört. Wer ein IPv6-Paket im Detail sehen will, braucht ein echtes Gerät oder einen Paketmitschnitt.</p>"},
+      {titel: "Im Labor: IPv6 auf einem Link", html:
+        "<p><b>Was das Labor kann (ab 4.0):</b> IPv6 auf <b>einem Link</b> – statische Adresse mit <code>ipv6 address 2001:db8:1::1/64</code>, Link-Local automatisch per EUI-64, NDP (Neighbor Solicitation/Advertisement), <code>ping6</code> und <code>show ipv6 neighbors</code>. <code>show ipv6 route</code> zeigt die direkt verbundenen Netze (<code>C</code>) und die lokalen Adressen (<code>L</code>).</p>" +
+        "<pre>R1(config)# interface g0/0\nR1(config-if)# ipv6 address 2001:db8:1::1/64\nR1# show ipv6 interface brief</pre>" +
+        "<p><b>Ehrliche Grenze:</b> Das Labor kennt kein IPv6-Routing. Ein Paket verlässt den Link nicht; über Router hinweg wird IPv6 nicht paketweise simuliert. Für ein fremdes Präfix meldet die Simulation <code>NO_IP6_ROUTE</code>. Das Labor simuliert keine Router Advertisements und kein DHCPv6; ACL6 und Privacy Extensions sind ebenfalls nicht gebaut. Wer diese Pakete im Detail sehen will, braucht ein echtes Gerät oder einen Paketmitschnitt.</p>"},
     ],
     merksatz: "128 Bit, Präfix statt Maske, kein Broadcast – und Link-Local bleibt auf dem Link.",
     pruefungstipp: "Adressen kürzen und wieder ausschreiben üben; /48 → /64 rechnen; die Typen global, link-local, multicast und loopback auseinanderhalten. In Prüfungsaufgaben wird häufig nach der Anzahl der Subnetze aus einem /48 gefragt.",

@@ -1,0 +1,494 @@
+{
+  "v": 3,
+  "euro": 61.25,
+  "ruf": 9,
+  "stufe": 3,
+  "kunden": {
+    "salon": {
+      "vertrag": true,
+      "ampel": "gruen",
+      "seit": "2026-09-14",
+      "sterne": [
+        4,
+        5,
+        5
+      ]
+    },
+    "praxis": {
+      "vertrag": true,
+      "ampel": "gruen",
+      "seit": "2026-10-02",
+      "sterne": [
+        3,
+        4
+      ]
+    }
+  },
+  "postfach": [
+    {
+      "iid": "i7",
+      "ticketId": "salon-03",
+      "seed": 4127,
+      "netz": {
+        "v": 1,
+        "geraete": {
+          "r1": {
+            "id": "r1",
+            "typ": "router",
+            "skin": null,
+            "name": "R1",
+            "x": 340,
+            "y": 180,
+            "an": true,
+            "hw": {
+              "macs": {
+                "Gi0/0": "02:00:a8:93:f3:73",
+                "Gi0/1": "02:00:23:6b:fa:a8",
+                "Gi0/2": "02:00:9e:e1:d2:9d"
+              }
+            },
+            "running": {
+              "hostname": "R1",
+              "enableSecret": null,
+              "banner": "",
+              "if": {
+                "Gi0/0": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/1": {
+                  "ip": "192.168.10.1",
+                  "maske": "255.255.255.0",
+                  "shutdown": false,
+                  "beschreibung": "LAN Salon",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/2": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                }
+              },
+              "routen": [],
+              "acls": {},
+              "nat": {
+                "statisch": [],
+                "dynamisch": []
+              },
+              "dhcp": {
+                "an": true,
+                "ausgeschlossen": [],
+                "pools": []
+              }
+            },
+            "startup": null,
+            "flash": {}
+          },
+          "pc1": {
+            "id": "pc1",
+            "typ": "pc",
+            "skin": null,
+            "name": "Kasse",
+            "x": 130,
+            "y": 210,
+            "an": true,
+            "hw": {
+              "macs": {
+                "eth0": "02:00:a8:c0:01:fe"
+              }
+            },
+            "running": {
+              "hostname": "Kasse",
+              "if": {
+                "eth0": {
+                  "an": true,
+                  "dhcp": false,
+                  "ip": "192.168.10.11",
+                  "maske": "255.255.255.0",
+                  "gw": "192.168.10.1",
+                  "dns": ""
+                }
+              },
+              "dienste": {}
+            },
+            "startup": null,
+            "flash": {}
+          }
+        },
+        "kabel": [
+          {
+            "id": "k1",
+            "a": {
+              "geraet": "pc1",
+              "port": "eth0"
+            },
+            "b": {
+              "geraet": "r1",
+              "port": "Gi0/1"
+            }
+          }
+        ],
+        "zustand": {
+          "_uhr": 0,
+          "pc1": {
+            "arp": {}
+          },
+          "r1": {
+            "arp": {}
+          }
+        }
+      },
+      "hilfeStufe": 3,
+      "hilfen": [
+        {
+          "stufe": 1,
+          "skill": "lab.vlan",
+          "frei": true,
+          "t": 1795170600000
+        },
+        {
+          "stufe": 2,
+          "skill": "lab.vlan",
+          "frei": true,
+          "t": 1795170690000
+        },
+        {
+          "stufe": 3,
+          "skill": "lab.vlan",
+          "frei": false,
+          "t": 1795170780000
+        }
+      ],
+      "start": 1795170600000,
+      "frist": null,
+      "quelle": "postfach",
+      "kunde": "salon",
+      "gelesen": true,
+      "ab": null,
+      "zeitMs": 42000,
+      "basis": null,
+      "gen": null,
+      "leiter": {
+        "geraet": "r1"
+      },
+      "fortschritt": {
+        "schritte": 3
+      }
+    },
+    {
+      "iid": "i8",
+      "ticketId": "praxis-02",
+      "seed": 5033,
+      "netz": {
+        "v": 1,
+        "geraete": {
+          "r1": {
+            "id": "r1",
+            "typ": "router",
+            "skin": null,
+            "name": "R1",
+            "x": 340,
+            "y": 180,
+            "an": true,
+            "hw": {
+              "macs": {
+                "Gi0/0": "02:00:a8:93:f3:73",
+                "Gi0/1": "02:00:23:6b:fa:a8",
+                "Gi0/2": "02:00:9e:e1:d2:9d"
+              }
+            },
+            "running": {
+              "hostname": "R1",
+              "enableSecret": null,
+              "banner": "",
+              "if": {
+                "Gi0/0": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/1": {
+                  "ip": "192.168.10.1",
+                  "maske": "255.255.255.0",
+                  "shutdown": false,
+                  "beschreibung": "LAN Salon",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/2": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                }
+              },
+              "routen": [],
+              "acls": {},
+              "nat": {
+                "statisch": [],
+                "dynamisch": []
+              },
+              "dhcp": {
+                "an": true,
+                "ausgeschlossen": [],
+                "pools": []
+              }
+            },
+            "startup": null,
+            "flash": {}
+          },
+          "pc1": {
+            "id": "pc1",
+            "typ": "pc",
+            "skin": null,
+            "name": "Kasse",
+            "x": 130,
+            "y": 210,
+            "an": true,
+            "hw": {
+              "macs": {
+                "eth0": "02:00:a8:c0:01:fe"
+              }
+            },
+            "running": {
+              "hostname": "Kasse",
+              "if": {
+                "eth0": {
+                  "an": true,
+                  "dhcp": false,
+                  "ip": "192.168.10.11",
+                  "maske": "255.255.255.0",
+                  "gw": "192.168.10.1",
+                  "dns": ""
+                }
+              },
+              "dienste": {}
+            },
+            "startup": null,
+            "flash": {}
+          }
+        },
+        "kabel": [
+          {
+            "id": "k1",
+            "a": {
+              "geraet": "pc1",
+              "port": "eth0"
+            },
+            "b": {
+              "geraet": "r1",
+              "port": "Gi0/1"
+            }
+          }
+        ],
+        "zustand": {
+          "_uhr": 0,
+          "pc1": {
+            "arp": {}
+          },
+          "r1": {
+            "arp": {}
+          }
+        }
+      },
+      "hilfeStufe": 1,
+      "hilfen": [
+        {
+          "stufe": 1,
+          "skill": "lab.dhcp",
+          "frei": true,
+          "t": 1795170900000
+        }
+      ],
+      "start": 1795170840000,
+      "frist": null,
+      "quelle": "wiederholung",
+      "kunde": "praxis",
+      "gelesen": true,
+      "ab": null,
+      "zeitMs": 9000,
+      "basis": null,
+      "gen": null,
+      "leiter": {},
+      "fortschritt": {
+        "schritte": 0
+      }
+    }
+  ],
+  "aktiv": "i7",
+  "erledigt": [
+    {
+      "id": "salon-00",
+      "sterne": 3,
+      "tag": "2026-09-14",
+      "hilfe": 0,
+      "quelle": "postfach"
+    },
+    {
+      "id": "salon-01",
+      "sterne": 4,
+      "tag": "2026-10-02",
+      "hilfe": 1,
+      "quelle": "postfach"
+    },
+    {
+      "id": "salon-02",
+      "sterne": 5,
+      "tag": "2026-11-19",
+      "hilfe": 2,
+      "quelle": "postfach"
+    }
+  ],
+  "playbooks": {
+    "slots": 2,
+    "aktiv": [
+      "lab.gateway",
+      "lab.vlan"
+    ]
+  },
+  "tag": {
+    "tag": "2026-11-20",
+    "bereitschaft": [
+      "salon-03"
+    ],
+    "abschlussGezeigt": false
+  },
+  "zuletzt": 1795170960000,
+  "naechsteIid": 9,
+  "buch": [
+    {
+      "t": 1789371000000,
+      "euro": 20,
+      "ruf": 1,
+      "grund": "salon-00 abgeschlossen"
+    },
+    {
+      "t": 1795170600000,
+      "euro": 22.5,
+      "ruf": 4,
+      "grund": "salon-02 abgeschlossen"
+    }
+  ],
+  "einstieg": {
+    "fertig": true,
+    "coach": {
+      "postfach": true,
+      "labor": true,
+      "training": true
+    },
+    "begruessung": "umsehen",
+    "abschluss": true
+  },
+  "angebot": [
+    "salon-03",
+    "praxis-02"
+  ],
+  "dex": {
+    "kabel-falsch": {
+      "gesehen": 4,
+      "verstanden": 3
+    },
+    "vlan-falsch": {
+      "gesehen": 2,
+      "verstanden": 1
+    }
+  },
+  "tagesraetsel": {
+    "serie": 6,
+    "2026-11-18": {
+      "nr": 13,
+      "niveau": "E",
+      "sterne": 5,
+      "sek": 71,
+      "hilfe": 0,
+      "versuche": 1,
+      "ziele": 2,
+      "zeile": "Gateway richtig gesetzt"
+    }
+  },
+  "tagebuch": [
+    {
+      "t": 1794988800000,
+      "art": "sitzung",
+      "bis": 1795079700000
+    },
+    {
+      "t": 1795079700000,
+      "art": "auftrag-ende",
+      "id": "salon-01",
+      "form": "stoerung",
+      "quelle": "postfach",
+      "niveau": "E",
+      "sek": 620,
+      "sterne": 4,
+      "hilfe": 1,
+      "versuche": 1,
+      "weiter": false
+    },
+    {
+      "t": 1795170600000,
+      "art": "auftrag-ende",
+      "id": "salon-02",
+      "form": "stoerung",
+      "quelle": "postfach",
+      "niveau": "E",
+      "sek": 480,
+      "sterne": 5,
+      "hilfe": 2,
+      "versuche": 2,
+      "weiter": true
+    }
+  ],
+  "training": {
+    "je": {
+      "tr-kabel": {
+        "versucht": 2,
+        "bestanden": 1,
+        "bestes": 5
+      },
+      "tr-gateway": {
+        "versucht": 1,
+        "bestanden": 1,
+        "bestes": 4
+      }
+    }
+  },
+  "fremd": {
+    "x": 3,
+    "tief": {
+      "a": [
+        1,
+        2,
+        3
+      ],
+      "b": {
+        "c": "d"
+      }
+    }
+  }
+}

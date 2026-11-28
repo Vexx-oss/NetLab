@@ -1,0 +1,206 @@
+{
+  "v": 1,
+  "euro": 18.5,
+  "ruf": 2,
+  "stufe": 1,
+  "kunden": {
+    "salon": {
+      "vertrag": true,
+      "ampel": "gruen",
+      "seit": "2026-09-14"
+    }
+  },
+  "postfach": [
+    {
+      "iid": "i1",
+      "ticketId": "salon-01",
+      "seed": 1041,
+      "netz": {
+        "v": 1,
+        "geraete": {
+          "r1": {
+            "id": "r1",
+            "typ": "router",
+            "skin": null,
+            "name": "R1",
+            "x": 340,
+            "y": 180,
+            "an": true,
+            "hw": {
+              "macs": {
+                "Gi0/0": "02:00:a8:93:f3:73",
+                "Gi0/1": "02:00:23:6b:fa:a8",
+                "Gi0/2": "02:00:9e:e1:d2:9d"
+              }
+            },
+            "running": {
+              "hostname": "R1",
+              "enableSecret": null,
+              "banner": "",
+              "if": {
+                "Gi0/0": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/1": {
+                  "ip": "192.168.10.1",
+                  "maske": "255.255.255.0",
+                  "shutdown": false,
+                  "beschreibung": "LAN Salon",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                },
+                "Gi0/2": {
+                  "ip": "",
+                  "maske": "",
+                  "shutdown": true,
+                  "beschreibung": "",
+                  "nat": null,
+                  "aclIn": null,
+                  "aclOut": null,
+                  "helper": []
+                }
+              },
+              "routen": [],
+              "acls": {},
+              "nat": {
+                "statisch": [],
+                "dynamisch": []
+              },
+              "dhcp": {
+                "an": true,
+                "ausgeschlossen": [],
+                "pools": []
+              }
+            },
+            "startup": null,
+            "flash": {}
+          },
+          "pc1": {
+            "id": "pc1",
+            "typ": "pc",
+            "skin": null,
+            "name": "Kasse",
+            "x": 130,
+            "y": 210,
+            "an": true,
+            "hw": {
+              "macs": {
+                "eth0": "02:00:a8:c0:01:fe"
+              }
+            },
+            "running": {
+              "hostname": "Kasse",
+              "if": {
+                "eth0": {
+                  "an": true,
+                  "dhcp": false,
+                  "ip": "192.168.10.11",
+                  "maske": "255.255.255.0",
+                  "gw": "192.168.10.1",
+                  "dns": ""
+                }
+              },
+              "dienste": {}
+            },
+            "startup": null,
+            "flash": {}
+          }
+        },
+        "kabel": [
+          {
+            "id": "k1",
+            "a": {
+              "geraet": "pc1",
+              "port": "eth0"
+            },
+            "b": {
+              "geraet": "r1",
+              "port": "Gi0/1"
+            }
+          }
+        ],
+        "zustand": {
+          "_uhr": 0,
+          "pc1": {
+            "arp": {}
+          },
+          "r1": {
+            "arp": {}
+          }
+        }
+      },
+      "hilfeStufe": 1,
+      "hilfen": [
+        {
+          "stufe": 1,
+          "skill": "lab.gateway",
+          "frei": false,
+          "t": 1789371720000
+        }
+      ],
+      "start": 1789371000000,
+      "frist": null,
+      "quelle": "postfach",
+      "kunde": "salon",
+      "gelesen": true,
+      "ab": null,
+      "zeitMs": 0,
+      "basis": null,
+      "gen": null,
+      "leiter": {},
+      "fortschritt": {
+        "schritte": 0
+      }
+    }
+  ],
+  "aktiv": null,
+  "erledigt": [
+    {
+      "id": "salon-00",
+      "sterne": 3,
+      "tag": "2026-09-14",
+      "hilfe": 0,
+      "quelle": "postfach"
+    }
+  ],
+  "playbooks": {
+    "slots": 1,
+    "aktiv": []
+  },
+  "tag": {
+    "tag": "2026-09-14",
+    "bereitschaft": [],
+    "abschlussGezeigt": true
+  },
+  "zuletzt": 1789373100000,
+  "naechsteIid": 2,
+  "buch": [
+    {
+      "t": 1789371000000,
+      "euro": 20,
+      "ruf": 1,
+      "grund": "salon-00 abgeschlossen"
+    }
+  ],
+  "einstieg": {
+    "fertig": true,
+    "coach": {
+      "postfach": true
+    }
+  },
+  "angebot": [
+    "salon-01"
+  ],
+  "fremd": {
+    "x": 1
+  }
+}

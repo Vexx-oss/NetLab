@@ -163,6 +163,7 @@ Sim.switch = (() => {
 
   /* ---- SVI: der Switch als Endgerät in einem VLAN ---- */
   function anSvi(L, g, ifc, f){
+    if (f.ip6) return Sim.ipv6.empfangenSvi(L, g, ifc, f);
     if (f.arp) return L3().arpEmpfangen(L, g, ifc, f);
     if (!f.ip) return;
     const bc = f.ip.dst === "255.255.255.255" || (IP.istBroadcast(f.ip.dst, ifc.maske) && IP.gleichesNetz(f.ip.dst, ifc.ip, ifc.maske));
