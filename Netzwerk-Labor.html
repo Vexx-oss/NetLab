@@ -11535,7 +11535,7 @@ html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile)
 <script>
 "use strict";
 const LABOR_VERSION = "3.1.0";
-const LABOR_BAU = "81b5f496";
+const LABOR_BAU = "d1146b0c";
 /* ---- kern/basis.js ---- */
 "use strict";
 /* ---------- Kern: Speicher, Zeit, Ereignisse, Zufall ----------
@@ -14898,6 +14898,7 @@ Sim.ospf = (() => {
         `${g.name} erhält ein OSPF-Hello von ${n.routerId} (${f.ip.src}), Area ${x.area}, Priorität ${n.prioritaet}.`);
       if (n.state === "Init") {
         n.state = "2-Way";
+        Sim._log(L, "info", g.id, port, f, `${g.name}: Nachbar ${n.routerId} geht von Init auf 2-Way (beide sehen sich).`, {proto: "OSPF"});
         hello(L, g, x, sender);                               /* Antwort-Hello, damit beide „2-Way“ erreichen */
         dbdSenden(L, g, n);
       }
@@ -14911,7 +14912,7 @@ Sim.ospf = (() => {
     }
     if (f.ospf.typ === "dbd") {
       n.state = "Exchange";
-      Sim._log(L, "empfangen", g.id, port, f, `${g.name} erhält eine Datenbankbeschreibung (DBD) von ${n.routerId}.`);
+      Sim._log(L, "empfangen", g.id, port, f, `${g.name} erhält eine Datenbankbeschreibung (DBD) von ${n.routerId}. Nachbar ${n.routerId}: ExStart → Exchange.`);
       dbdSenden(L, g, n);
       lsrSenden(L, g, n, (f.ospf.lsas || []).map(l => l.key));
       return;
@@ -14919,7 +14920,7 @@ Sim.ospf = (() => {
     if (f.ospf.typ === "lsr") {
       const keys = (f.ospf.keys || []).filter(k => z.lsdb[k]);
       n.state = "Loading";
-      Sim._log(L, "empfangen", g.id, port, f, `${g.name} soll ${(f.ospf.keys || []).length} LSA an ${n.routerId} schicken (LSR).`);
+      Sim._log(L, "empfangen", g.id, port, f, `${g.name} soll ${(f.ospf.keys || []).length} LSA an ${n.routerId} schicken (LSR). Nachbar ${n.routerId}: Exchange → Loading.`);
       lsuSenden(L, g, n, keys);
       return;
     }
@@ -14932,6 +14933,7 @@ Sim.ospf = (() => {
       }
       Sim._log(L, "lernen", g.id, port, f, `${g.name} übernimmt ${neu} LSA von ${n.routerId} in die LSDB (${Object.keys(z.lsdb).length} Einträge).`);
       n.state = "Full";
+      Sim._log(L, "info", g.id, port, f, `${g.name}: Nachbar ${n.routerId} ist FULL – die LSDB ist abgeglichen.`, {proto: "OSPF"});
       ackSenden(L, g, n, (f.ospf.lsas || []).map(l => lsaKey(l)));
       drWahl(L, g, n.ifcName);
       return;
@@ -15487,12 +15489,657 @@ Sim.router = (() => {
   return {empfangen, ip, lokal, keineRoute, ipSenden, haken, aclPruefen, regelPasst, regelText, natRaus, natRein, routerPools, H};
 })();
 
+/* ---- sim/stp.js ---- */
+"use strict";
+/* ---------- Simulation: Spanning Tree und EtherChannel (Architektur § 30) ----------
+   PVST+ und Rapid-PVST vereinfacht, pro VLAN; Root-Wahl nach Priorität und MAC, Root-Port,
+   Designated-Port, Alternate (blockiert), Zustände Blocking/Listening/Learning/Forwarding mit
+   Forward-Delay über die virtuelle Zeit. Kein MST, kein UplinkFast/BackboneFast, kein Loop Guard,
+   kein PVST+-Interop mit echter Cisco-Hardware.
+
+   Datenform (Vertrag § 30.1):
+     switch.running.stp = {modus:"pvst"|"rapid-pvst", prioritäten:{"1":32768}}
+     switch.running.ports[p].stp = {portfast, bpduguard, rootguard, cost, priority}
+     switch.running.channels = [{id:"Po1", ports:[...], modus:"active"|"passive"|"on"}]
+   Laufzeit (nicht im Spielstand): netz.zustand[id].stp = {sig, rootId, bridgeId, vlans, ports, ...}
+
+   Vereinfachungen, die ehrlich so heißen:
+   · Der Startzustand gilt als konvergiert; Zustandswechsel nach einer Topologieänderung laufen
+     über Listening/Learning/Forwarding (PVST 2×15 s, RSTP 1 s).
+   · Ein BPDU wird je Neuberechnung und Port gesendet, nicht in einem echten 2-s-Takt. Im Frame
+     stehen die Timer (Hello 2 s, Max Age 20 s, Forward Delay 15 s).
+   · Eine ausgefallene Leitung wird sofort erkannt (Link-Zustand), nicht erst nach Max Age.
+   · Root Guard blockiert den Port, über den ein besserer Switch die Wurzel werden würde. */
+
+Sim.stp = (() => {
+  const HELLO = 2000, MAX_AGE = 20000, FORWARD_DELAY = 15000, RSTP_DELAY = 1000;
+  const PRIO_STD = 32768;
+  const KOSTEN_FA = 19, KOSTEN_GI = 4;
+  const BPDU_ZIEL = "01:80:c2:00:00:00";
+
+  /* ---------- Konfiguration lesen (fehlende Felder = STP aus, alte Spielstände bleiben gültig) ---------- */
+  function stpVon(g){
+    const s = g && g.running && g.running.stp;
+    if (!s || (s.modus !== "pvst" && s.modus !== "rapid-pvst")) return null;
+    return s;
+  }
+  const aktiv = g => !!stpVon(g);
+  const istSwitch = g => !!g && g.typ === "switch";
+  const portStp = (g, port) => (g && g.running && g.running.ports && g.running.ports[port] && g.running.ports[port].stp) || {};
+  const vlanDa = (g, v) => !!(g.flash && g.flash.vlans && g.flash.vlans[String(v)]);
+  const vlanZahl = v => +v || 1;
+
+  function vlanListe(e){
+    if (Array.isArray(e)) return e.map(Number);
+    const r = [];
+    for (const teil of String(e == null ? "all" : e).split(",")) {
+      const m = /^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(teil); if (!m) continue;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for (let v = a; v <= b && v - a < 4096; v++) r.push(v);
+    }
+    return r;
+  }
+  function traegtVlan(g, port, v){
+    const pc = g.running.ports && g.running.ports[port]; if (!pc) return false;
+    if (pc.modus === "trunk") {
+      const e = pc.trunkErlaubt;
+      if (e == null || e === "all" || e === "") return true;
+      if (e === "none") return false;
+      return (Array.isArray(e) ? e.map(Number) : vlanListe(e)).includes(+v);
+    }
+    return vlanZahl(pc.accessVlan) === +v;
+  }
+
+  /* ---------- Bridge-ID: Priorität + VLAN (sys-id-ext), Gleichstand über die MAC ---------- */
+  function basisPrio(g, vlan){
+    const p = (stpVon(g) && stpVon(g).prioritäten) || {};
+    const w = p[String(vlan)];
+    return w == null || w === "" ? PRIO_STD : Math.max(0, Math.min(61440, (+w || 0)));
+  }
+  function bridgesMac(g){
+    const m = (g && g.hw && g.hw.macs) || {};
+    return String(m.svi || m["Fa0/1"] || m["Gi0/1"] || "00:00:00:00:00:00").toLowerCase();
+  }
+  function macZahl(mac){
+    const h = String(mac || "").replace(/[^0-9a-f]/gi, "").slice(0, 12);
+    return h.length === 12 ? parseInt(h, 16) : 0;
+  }
+  function bridgePrio(g, vlan){ return basisPrio(g, vlan) + vlanZahl(vlan); }
+  function bridgeId(g, vlan){ return `${bridgePrio(g, vlan)}.${bridgesMac(g)}`; }
+  function bidVergleich(a, b){ return bridgePrio(a.g, a.vlan) - bridgePrio(b.g, b.vlan) || macZahl(bridgesMac(a.g)) - macZahl(bridgesMac(b.g)); }
+  function bridgeKleiner(a, b){ return bidVergleich(a, b) < 0; }
+  const naeher = (a, b) => a.dist !== b.dist ? a.dist < b.dist : (bridgePrio(a.g, a.vlan) - bridgePrio(b.g, b.vlan) || macZahl(bridgesMac(a.g)) - macZahl(bridgesMac(b.g))) < 0;
+
+  /* ---------- EtherChannel ---------- */
+  function kanalVon(g, port){
+    const cs = g && g.running && g.running.channels;
+    if (!Array.isArray(cs)) return null;
+    return cs.find(c => c && Array.isArray(c.ports) && c.ports.includes(port)) || null;
+  }
+  function logisch(g, port){
+    const c = kanalVon(g, port);
+    return c ? c.id : port;
+  }
+  function kanalMitgliederUp(netz, g, c){
+    return (c.ports || []).filter(p => Modell.portStatus(netz, g.id, p).status === "oben");
+  }
+  function kanalUp(netz, g, c){
+    if (!c) return false;
+    const up = kanalMitgliederUp(netz, g, c);
+    if (!up.length) return false;
+    if (c.modus === "on") return true;                       /* on erzwingt das Bündel */
+    for (const p of up) {
+      const k = Modell.kabelAn(netz, g.id, p); if (!k) continue;
+      const gg = netz.geraete[k.gegen.geraet]; if (!gg || gg.typ !== "switch") continue;
+      const cc = kanalVon(gg, k.gegen.port); if (!cc) continue;
+      if (c.modus === "active" && (cc.modus === "active" || cc.modus === "passive")) return true;
+      if (c.modus === "passive" && cc.modus === "active") return true;
+    }
+    return false;
+  }
+  function kanalZustand(netz, g){
+    const cs = (g.running && g.running.channels) || [];
+    return cs.map(c => {
+      const up = kanalUp(netz, g, c);
+      const mit = (c.ports || []).map(p => {
+        const st = Modell.portStatus(netz, g.id, p);
+        const k = Modell.kabelAn(netz, g.id, p);
+        const gg = k ? netz.geraete[k.gegen.geraet] : null;
+        const cc = gg && gg.typ === "switch" ? kanalVon(gg, k.gegen.port) : null;
+        return {port: p, oben: st.status === "oben", remote: cc ? cc.modus : null,
+                status: st.status === "oben" && up ? "P" : st.status === "oben" ? "I" : "D"};
+      });
+      return {id: c.id, modus: c.modus || "on", up, ports: mit};
+    });
+  }
+
+  /* ---------- Portkosten und Port-ID ---------- */
+  function portKosten(g, lk){
+    const c = (g.running.channels || []).find(x => x.id === lk);
+    const liste = c ? c.ports : [lk];
+    let best = null;
+    for (const p of liste) {
+      const ps = portStp(g, p);
+      const k = ps.cost != null && +ps.cost > 0 ? +ps.cost : (/^Fa/.test(p) ? KOSTEN_FA : KOSTEN_GI);
+      if (best == null || k < best) best = k;
+    }
+    return best == null ? KOSTEN_GI : best;
+  }
+  function portId(g, lk){
+    const c = (g.running.channels || []).find(x => x.id === lk);
+    const p = c ? c.ports[0] : lk;
+    const prio = (+(portStp(g, p).priority) || 128) & 0xff;
+    const idx = Math.max(1, Modell.PORTS.switch.indexOf(p) + 1);
+    return `${prio}.${idx}`;
+  }
+
+  /* ---------- Signatur: ändert sich Topologie oder Konfiguration, wird neu gerechnet ---------- */
+  function signatur(netz){
+    const teile = [];
+    for (const id of Object.keys(netz.geraete || {}).sort()) {
+      const g = netz.geraete[id];
+      if (!g || g.typ !== "switch") continue;
+      const z = (netz.zustand && netz.zustand[id]) || {};
+      const ports = Object.keys(g.running.ports || {}).sort().map(p => {
+        const pc = g.running.ports[p] || {};
+        return [p, pc.modus, pc.accessVlan, pc.trunkErlaubt, pc.nativeVlan, !!pc.shutdown, pc.stp || null,
+                z.errdisabled && z.errdisabled[p] ? 1 : 0];
+      });
+      teile.push([id, !!g.an, g.running.stp || null, ports,
+        (g.running.channels || []).map(c => [c.id, (c.ports || []).slice(), c.modus]),
+        Object.keys((g.flash && g.flash.vlans) || {}).sort(), bridgesMac(g)]);
+    }
+    for (const k of netz.kabel || []) teile.push([k.id, k.a.geraet, k.a.port, k.b.geraet, k.b.port, Modell.linkOben(netz, k).oben ? 1 : 0]);
+    return JSON.stringify(teile);
+  }
+
+  /* ---------- BPDU Guard (vor der Wahl: ein Switch am Endgeräteport schaltet ihn ab) ---------- */
+  function bpduGuardAnwenden(L){
+    const netz = L.netz;
+    for (const g of Object.values(netz.geraete || {})) {
+      if (!istSwitch(g) || !aktiv(g)) continue;
+      const z = Sim._z(L, g.id);
+      for (const port of Object.keys(g.running.ports || {})) {
+        const ps = portStp(g, port);
+        if (!ps.portfast || !ps.bpduguard) continue;
+        if (z.errdisabled && z.errdisabled[port]) continue;
+        const k = Modell.kabelAn(netz, g.id, port); if (!k) continue;
+        if (!Modell.linkOben(netz, k.kabel).oben) continue;
+        const gg = netz.geraete[k.gegen.geraet];
+        if (!gg || gg.typ !== "switch" || !aktiv(gg)) continue;
+        z.errdisabled ||= {}; z.errdisabled[port] = true;
+        Modell.macsVergessen(netz, g.id, port); Sim._cacheNeu(L);
+        Sim._log(L, "verwerfen", g.id, port, null,
+          `${g.name} ${port}: BPDU Guard ist auf einem PortFast-Port aktiv und es kommt eine BPDU vom Switch ${gg.name} herein. Der Port wird abgeschaltet (err-disabled).`,
+          {grund: "BPDU_GUARD", proto: "STP"});
+      }
+    }
+  }
+
+  /* ---------- Graph je VLAN ---------- */
+  function kantenBauen(netz, nodes, vlan){
+    const kanten = [], gesehen = new Set();
+    for (const k of netz.kabel || []) {
+      const ga = netz.geraete[k.a.geraet], gb = netz.geraete[k.b.geraet];
+      if (!ga || !gb || ga.typ !== "switch" || gb.typ !== "switch") continue;
+      if (!nodes.includes(ga) || !nodes.includes(gb)) continue;
+      if (!Modell.linkOben(netz, k).oben) continue;
+      if (!traegtVlan(ga, k.a.port, vlan) || !traegtVlan(gb, k.b.port, vlan)) continue;
+      const ca = kanalVon(ga, k.a.port), cb = kanalVon(gb, k.b.port);
+      if (ca && !kanalUp(netz, ga, ca)) continue;
+      if (cb && !kanalUp(netz, gb, cb)) continue;
+      const la = ca ? ca.id : k.a.port, lb = cb ? cb.id : k.b.port;
+      const key = [ga.id, la, gb.id, lb].sort().join("|");
+      if (gesehen.has(key)) continue;                        /* ein Bündel zählt als EIN Link */
+      gesehen.add(key);
+      kanten.push({a: ga.id, b: gb.id, pa: k.a.port, pb: k.b.port, la, lb,
+                   costA: portKosten(ga, la), costB: portKosten(gb, lb), key});
+    }
+    return kanten;
+  }
+  function komponenten(nodes, kanten){
+    const adj = {};
+    for (const g of nodes) adj[g.id] = [];
+    for (const e of kanten) { if (adj[e.a] && adj[e.b]) { adj[e.a].push(e); adj[e.b].push(e); } }
+    const gesehen = new Set(), comps = [];
+    for (const g of nodes) {
+      if (gesehen.has(g.id)) continue;
+      const stapel = [g.id], liste = [];
+      while (stapel.length) {
+        const id = stapel.pop(); if (gesehen.has(id)) continue;
+        gesehen.add(id); liste.push(id);
+        for (const e of adj[id] || []) { const n = e.a === id ? e.b : e.a; if (!gesehen.has(n)) stapel.push(n); }
+      }
+      comps.push(liste);
+    }
+    return comps;
+  }
+  /* Dijkstra vom Wurzel-Switch nach außen. Kosten einer Kante = Kosten des Ports, über den der
+     Frame den NEUEN Switch verlässt (Empfangsseite). Gleichstand: kleinere Bridge-ID des Vaters,
+     dann kleinere Port-ID. */
+  function wahl(netz, comp, kanten, rootId, vlan){
+    const gVon = id => netz.geraete[id];
+    const dist = {}, vor = {};
+    for (const id of comp) { dist[id] = Infinity; vor[id] = null; }
+    dist[rootId] = 0;
+    const offen = new Set(comp);
+    while (offen.size) {
+      let u = null;
+      for (const id of offen) if (u == null || dist[id] < dist[u]) u = id;
+      if (u == null || dist[u] === Infinity) break;
+      offen.delete(u);
+      for (const e of kanten) {
+        let v = null, kosten = 0;
+        if (e.a === u && offen.has(e.b)) { v = e.b; kosten = e.costB; }
+        else if (e.b === u && offen.has(e.a)) { v = e.a; kosten = e.costA; }
+        if (v == null) continue;
+        const nd = dist[u] + kosten;
+        const alt = vor[v];
+        let besser = nd < dist[v];
+        if (!besser && nd === dist[v] && alt) {
+          const bu = {g: gVon(u), vlan, dist: 0}, bv = {g: gVon(alt.von), vlan, dist: 0};
+          if (naeher(bu, bv)) besser = true;
+          else if (!naeher(bv, bu)) {
+            const neuPort = e.a === u ? e.la : e.lb, altPort = alt.port;
+            const rang = x => { const i = Modell.PORTS.switch.indexOf(x); return i < 0 ? 999 : i; };
+            if (rang(neuPort) < rang(altPort)) besser = true;
+          }
+        }
+        if (besser) {
+          dist[v] = nd;
+          vor[v] = {edge: e, von: u, port: e.a === u ? e.la : e.lb, phys: e.a === u ? e.pa : e.pb};
+        }
+      }
+    }
+    return {dist, vor};
+  }
+
+  function rootguardAuf(netz, g, lk){
+    const c = (g.running.channels || []).find(x => x.id === lk);
+    const liste = c ? c.ports : [lk];
+    return liste.some(p => !!portStp(g, p).rootguard);
+  }
+
+  function baueVlan(L, g, vlan, sig, alt, kanten, rollen, rootId, dist, vor, guard){
+    const jetzt = L.t;
+    const modus = stpVon(g).modus;
+    const ports = {};
+    const teile = new Map();
+    for (const p of Object.keys(g.running.ports || {})) {
+      const c = kanalVon(g, p), lk = c ? c.id : p;
+      let e = teile.get(lk);
+      if (!e) { e = {lk, c, phys: [p]}; teile.set(lk, e); } else e.phys.push(p);
+    }
+    for (const e of teile.values()) {
+      const c = e.c;
+      const up = c ? kanalUp(L.netz, g, c) && e.phys.some(p => Modell.portStatus(L.netz, g.id, p).status === "oben")
+                   : Modell.portStatus(L.netz, g.id, e.lk).status === "oben";
+      const traegt = e.phys.some(p => traegtVlan(g, p, vlan));
+      const gesperrt = guard && guard.has(`${g.id}|${e.lk}|${vlan}`);
+      let rolle = "disabled", ziel = "disabled", schutz = null;
+      if (up && traegt) {
+        const r = rollen[e.lk];
+        if (gesperrt) { rolle = "alternate"; ziel = "blocking"; schutz = "root"; }
+        else if (r) { rolle = r.rolle; ziel = r.ziel; }
+        else { rolle = "designated"; ziel = "forwarding"; }   /* Port zu einem Endgerät */
+      }
+      const altP = alt && alt.vlans && alt.vlans[String(vlan)] && alt.vlans[String(vlan)].ports
+        ? alt.vlans[String(vlan)].ports[e.lk] : null;
+      const sofort = !alt || !alt.vlans || !alt.vlans[String(vlan)];
+      let seit = jetzt;
+      if (altP) {
+        if (altP.rolle === rolle && altP.ziel === ziel) seit = altP.seit != null ? altP.seit : jetzt;
+      }
+      const eintrag = {rolle, ziel, seit, sofort: sofort || false,
+                       cost: portKosten(g, e.lk), portId: portId(g, e.lk)};
+      if (schutz) eintrag.schutz = schutz;
+      if (altP && altP.rolle === rolle && altP.ziel === ziel) eintrag.sofort = !!altP.sofort;
+      ports[e.lk] = eintrag;
+    }
+    return {vlan: +vlan, modus, rootId, bridgeId: bridgeId(g, vlan), rootCost: dist[g.id] == null ? 0 : dist[g.id],
+            istRoot: rootId === bridgeId(g, vlan), rootPort: vor[g.id] ? vor[g.id].port : null,
+            hello: HELLO, maxAge: MAX_AGE, forwardDelay: modus === "rapid-pvst" ? RSTP_DELAY : FORWARD_DELAY, ports};
+  }
+
+  function neuRechnen(L, sig){
+    const netz = L.netz, jetzt = L.t;
+    const switches = Object.values(netz.geraete || {}).filter(g => g.typ === "switch");
+    const alt = {};
+    for (const g of switches) alt[g.id] = (Sim._z(L, g.id).stp || null);
+    const alleVlan = [...new Set(switches.flatMap(g => Object.keys((g.flash && g.flash.vlans) || {}).map(Number)))].sort((a, b) => a - b);
+    const ergebnis = {};
+    for (const g of switches) ergebnis[g.id] = {};
+
+    for (const vlan of alleVlan) {
+      const nodes = switches.filter(g => aktiv(g) && vlanDa(g, vlan));
+      if (!nodes.length) continue;
+      let kanten = kantenBauen(netz, nodes, vlan);
+      /* Root Guard: der Port, über den ein besserer Switch die Wurzel würde, wird blockiert. */
+      const guardWeg = new Set(), guardBlockiert = new Set();
+      for (let runde = 0; runde < 12; runde++) {
+        let geschnitten = false;
+        for (const comp of komponenten(nodes, kanten)) {
+          const ids = comp.map(id => netz.geraete[id]);
+          const root = ids.slice().sort((a, b) => bidVergleich({g: a, vlan}, {g: b, vlan}))[0];
+          const {dist, vor} = wahl(netz, comp, kanten, root.id, vlan);
+          for (const id of comp) {
+            if (id === root.id) continue;
+            const v = vor[id]; if (!v) continue;
+            const g = netz.geraete[id];
+            if (!rootguardAuf(netz, g, v.port)) continue;
+            kanten = kanten.filter(e => e !== v.edge);
+            geschnitten = true;
+            guardBlockiert.add(`${id}|${v.port}|${vlan}`);
+            const key = `${id}|${v.port}|${vlan}`;
+            if (!guardWeg.has(key) && L) {
+              guardWeg.add(key);
+              Sim._log(L, "verwerfen", id, v.phys, null,
+                `${g.name} ${v.phys}: Root Guard – die BPDU von ${netz.geraete[v.von] ? netz.geraete[v.von].name : v.von} bietet eine bessere Wurzel (${bridgeId(netz.geraete[v.von], vlan)}). Der Port wird blockiert (root-inconsistent), damit dieser Switch nicht die Wurzel übernimmt.`,
+                {grund: "STP_ROOT_MISMATCH", proto: "STP"});
+            }
+            break;
+          }
+          if (geschnitten) break;
+        }
+        if (!geschnitten) break;
+      }
+
+      const comps = komponenten(nodes, kanten);
+      for (const comp of comps) {
+        const ids = comp.map(id => netz.geraete[id]);
+        const root = ids.slice().sort((a, b) => bidVergleich({g: a, vlan}, {g: b, vlan}))[0];
+        const {dist, vor} = wahl(netz, comp, kanten, root.id, vlan);
+        const rollen = {};
+        const setzeRolle = (id, lk, wert) => { (rollen[id] ||= {})[lk] = wert; };
+        for (const e of kanten) {
+          if (!comp.includes(e.a) || !comp.includes(e.b)) continue;
+          const A = {id: e.a, dist: dist[e.a], g: netz.geraete[e.a], vlan};
+          const B = {id: e.b, dist: dist[e.b], g: netz.geraete[e.b], vlan};
+          const aNah = naeher(A, B) || (!naeher(B, A) && bridgeKleiner({g: A.g, vlan}, {g: B.g, vlan}));
+          const desg = aNah ? "a" : "b";
+          if (desg === "a") {
+            setzeRolle(e.a, e.la, {rolle: "designated", ziel: "forwarding"});
+            const istRootPort = vor[e.b] && vor[e.b].edge === e;
+            setzeRolle(e.b, e.lb, istRootPort ? {rolle: "root", ziel: "forwarding"} : {rolle: "alternate", ziel: "blocking"});
+          } else {
+            setzeRolle(e.b, e.lb, {rolle: "designated", ziel: "forwarding"});
+            const istRootPort = vor[e.a] && vor[e.a].edge === e;
+            setzeRolle(e.a, e.la, istRootPort ? {rolle: "root", ziel: "forwarding"} : {rolle: "alternate", ziel: "blocking"});
+          }
+        }
+        for (const id of comp) {
+          const g = netz.geraete[id];
+          ergebnis[id][String(vlan)] = baueVlan(L, g, vlan, sig, alt[id], kanten, rollen[id] || {}, bridgeId(root, vlan), dist, vor, guardBlockiert);
+        }
+      }
+    }
+
+    for (const g of switches) {
+      const z = Sim._z(L, g.id);
+      if (!aktiv(g)) { delete z.stp; continue; }
+      const vlans = ergebnis[g.id] || {};
+      const erst = vlans["1"] || Object.values(vlans)[0] || null;
+      z.stp = {sig: signatur(netz), modus: stpVon(g).modus, vlans,
+               rootId: erst ? erst.rootId : bridgeId(g, 1), bridgeId: erst ? erst.bridgeId : bridgeId(g, 1),
+               rootCost: erst ? erst.rootCost : 0, rootPort: erst ? erst.rootPort : null,
+               ports: erst ? erst.ports : {}};
+    }
+    /* Topologieänderung melden: ein Switch, der einen weiterleitenden Port verliert, schickt eine TCN. */
+    const tcn = [];
+    for (const g of switches) {
+      const a = alt[g.id];
+      if (!aktiv(g) || !a || !a.vlans) continue;
+      for (const v of Object.keys(ergebnis[g.id] || {})) {
+        const altV = a.vlans[v], neuV = ergebnis[g.id][v];
+        if (!altV || !neuV) continue;
+        const verloren = Object.entries(altV.ports).some(([lk, p]) => p.ziel === "forwarding" && (!neuV.ports[lk] || neuV.ports[lk].ziel !== "forwarding"));
+        if (verloren) tcn.push({id: g.id, vlan: +v});
+      }
+    }
+    bpduSenden(L, switches);
+    tcnSenden(L, tcn);
+  }
+
+  function tcnSenden(L, liste){
+    if (!L || !liste || !liste.length) return;
+    for (const x of liste) {
+      const g = L.netz.geraete[x.id]; if (!g || !aktiv(g)) continue;
+      const z = Sim._z(L, g.id).stp; if (!z) continue;
+      const st = z.vlans[String(x.vlan)]; if (!st || st.istRoot) continue;
+      let lk = st.rootPort;
+      if (!lk) {
+        const e = Object.entries(st.ports).find(([, p]) => p.rolle === "designated" && p.ziel === "forwarding");
+        lk = e ? e[0] : null;
+      }
+      if (!lk) continue;
+      const c = (g.running.channels || []).find(y => y.id === lk);
+      const phys = c ? (kanalMitgliederUp(L.netz, g, c)[0] || null) : (Modell.portStatus(L.netz, g.id, lk).status === "oben" ? lk : null);
+      if (!phys) continue;
+      const k = Modell.kabelAn(L.netz, g.id, phys); if (!k) continue;
+      const gg = L.netz.geraete[k.gegen.geraet];
+      if (!gg || gg.typ !== "switch" || !aktiv(gg)) continue;
+      const pc = g.running.ports[phys];
+      const f = Sim._frame({
+        eth: {src: (g.hw.macs && g.hw.macs[phys]) || bridgesMac(g), dst: BPDU_ZIEL, typ: "STP",
+              vlan: pc && pc.modus === "trunk" && x.vlan !== (+pc.nativeVlan || 1) ? x.vlan : null},
+        bpdu: {typ: "tcn", rootId: st.rootId, bridgeId: st.bridgeId, cost: st.rootCost,
+               portId: (st.ports[lk] || {}).portId || "", timers: {hello: HELLO / 1000, maxAge: MAX_AGE / 1000, forwardDelay: FORWARD_DELAY / 1000}},
+      });
+      Sim._senden(L, g.id, phys, f, `${g.name} meldet eine Topologieänderung (TCN) an ${gg.name} – ein Port hat den Forwarding-Zustand verloren.`);
+    }
+  }
+
+  /* ---------- BPDUs: senden (nie als Daten weiterleiten) ---------- */
+  function bpduSenden(L, switches){
+    if (!L || L.stpBpdu) return;
+    L.stpBpdu = true;
+    for (const g of switches) {
+      if (!aktiv(g)) continue;
+      const z = Sim._z(L, g.id).stp; if (!z) continue;
+      for (const [vkey, st] of Object.entries(z.vlans)) {
+        const vlan = +vkey;
+        /* Ein BPDU je Port und VLAN-repräsentativem Durchlauf; Designated-Ports sprechen. */
+        const gesendet = new Set();
+        for (const [lk, p] of Object.entries(st.ports)) {
+          if (p.rolle !== "designated") continue;
+          const c = (g.running.channels || []).find(x => x.id === lk);
+          const phys = c ? (kanalMitgliederUp(L.netz, g, c)[0] || null) : (Modell.portStatus(L.netz, g.id, lk).status === "oben" ? lk : null);
+          if (!phys || gesendet.has(phys)) continue;
+          const k = Modell.kabelAn(L.netz, g.id, phys); if (!k) continue;
+          const gg = L.netz.geraete[k.gegen.geraet];
+          if (!gg || gg.typ !== "switch" || !aktiv(gg)) continue;
+          gesendet.add(phys);
+          const pc = g.running.ports[phys];
+          const typ = z.modus === "rapid-pvst" ? "rstp" : "config";
+          const f = Sim._frame({
+            eth: {src: (g.hw.macs && g.hw.macs[phys]) || bridgesMac(g), dst: BPDU_ZIEL, typ: "STP",
+                  vlan: pc && pc.modus === "trunk" && vlan !== (+pc.nativeVlan || 1) ? vlan : null},
+            bpdu: {typ, rootId: st.rootId, bridgeId: st.bridgeId, cost: st.rootCost, portId: p.portId,
+                   timers: {hello: HELLO / 1000, maxAge: MAX_AGE / 1000, forwardDelay: (z.modus === "rapid-pvst" ? RSTP_DELAY : FORWARD_DELAY) / 1000}},
+          });
+          Sim._senden(L, g.id, phys, f,
+            `${g.name} sendet eine ${typ === "rstp" ? "RSTP-" : "STP-"}BPDU an ${BPDU_ZIEL}: Wurzel ${st.rootId}, eigene Bridge ${st.bridgeId}, Kosten ${st.rootCost} (VLAN ${vlan}).`);
+        }
+      }
+    }
+  }
+
+  /* ---------- Empfang: BPDUs werden nie gelernt oder weitergeleitet ---------- */
+  function empfangen(L, g, port, f){
+    if (!g || g.typ !== "switch" || !f || !f.bpdu) return false;
+    const z = Sim._z(L, g.id);
+    const pc = g.running.ports && g.running.ports[port];
+    const ps = portStp(g, port);
+    if (pc && ps.portfast && ps.bpduguard && !(z.errdisabled && z.errdisabled[port])) {
+      z.errdisabled ||= {}; z.errdisabled[port] = true;
+      Modell.macsVergessen(L.netz, g.id, port); Sim._cacheNeu(L);
+      Sim._log(L, "verwerfen", g.id, port, f,
+        `${g.name} ${port}: BPDU Guard – auf dem PortFast-Port kommt eine BPDU an. Der Port wird abgeschaltet (err-disabled).`,
+        {grund: "BPDU_GUARD", proto: "STP"});
+      return true;
+    }
+    if (!aktiv(g)) {
+      Sim._log(L, "verwerfen", g.id, port, f,
+        `${g.name} hat Spanning Tree aus – die BPDU wird nicht ausgewertet und nie als Daten weitergeleitet.`,
+        {harmlos: true, proto: "STP"});
+      return true;
+    }
+    const st = z.stp;
+    if (ps.rootguard && st && f.bpdu.rootId && rootIdKleiner(f.bpdu.rootId, st.rootId)) {
+      Sim._log(L, "verwerfen", g.id, port, f,
+        `${g.name} ${port}: Root Guard – die BPDU nennt die bessere Wurzel ${f.bpdu.rootId}. Der Port bleibt blockiert (root-inconsistent).`,
+        {grund: "STP_ROOT_MISMATCH", proto: "STP"});
+      return true;
+    }
+    Sim._log(L, "empfangen", g.id, port, f,
+      `${g.name} erhält eine BPDU (${f.bpdu.typ}) von ${f.bpdu.bridgeId}; Wurzel ${f.bpdu.rootId}, Kosten ${f.bpdu.cost}. BPDUs werden ausgewertet, nie als Daten weitergeleitet.`,
+      {proto: "STP"});
+    return true;
+  }
+  function rootIdKleiner(a, b){
+    const pa = /^(\d+)\./, pb = /^(\d+)\./;
+    const ma = pa.exec(String(a)), mb = pb.exec(String(b));
+    if (!ma || !mb) return false;
+    const za = +ma[1], zb = +mb[1];
+    if (za !== zb) return za < zb;
+    return macZahl(String(a).slice(String(a).indexOf(".") + 1)) < macZahl(String(b).slice(String(b).indexOf(".") + 1));
+  }
+
+  /* ---------- Zustand und Durchlass ---------- */
+  function effektiv(p, modus, jetzt){
+    if (!p) return "disabled";
+    if (p.ziel !== "forwarding") return p.ziel;
+    if (p.sofort) return "forwarding";
+    const dt = Math.max(0, jetzt - (p.seit || 0));
+    if (modus === "rapid-pvst") return dt >= RSTP_DELAY ? "forwarding" : "learning";
+    if (dt >= 2 * FORWARD_DELAY) return "forwarding";
+    if (dt >= FORWARD_DELAY) return "learning";
+    return "listening";
+  }
+  function portZustand(netz, g, lk, vlan){
+    const z = (netz.zustand && netz.zustand[g.id] && netz.zustand[g.id].stp) || null;
+    if (!z) return null;
+    const st = z.vlans[String(vlan)]; if (!st) return null;
+    const p = st.ports[lk]; if (!p) return null;
+    return effektiv(p, z.modus, +((netz.zustand && netz.zustand._uhr) || 0));
+  }
+  function einmal(L, key, fn){
+    if (!L) return;
+    L.stpE ||= new Set();
+    if (L.stpE.has(key)) return;
+    L.stpE.add(key); fn();
+  }
+  function darfSenden(L, g, port, vlan){
+    if (!aktiv(g)) return true;
+    const c = kanalVon(g, port);
+    if (c && !kanalUp(L.netz, g, c)) {
+      einmal(L, `ec|${g.id}|${c.id}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+        `${g.name}: EtherChannel ${c.id} ist nicht aktiv (Modus ${c.modus}, Gegenstelle passt nicht oder kein Port up). Frames werden nicht gesendet.`,
+        {grund: "ETHERCHANNEL_DOWN", proto: "STP"}));
+      return false;
+    }
+    const lk = c ? c.id : port;
+    const z = Sim._z(L, g.id).stp; if (!z) return true;
+    const st = z.vlans[String(vlan)]; if (!st) return true;
+    const p = st.ports[lk]; if (!p) return true;
+    const zu = effektiv(p, z.modus, L.t);
+    if (zu === "forwarding") return true;
+    if (p.schutz === "root") {
+      einmal(L, `stp-root|${g.id}|${lk}|${vlan}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+        `${g.name} ${port} (VLAN ${vlan}): Root Guard hält den Port blockiert (root-inconsistent) – dahinter bietet ein Switch eine bessere Wurzel an. Datenframes werden nicht weitergeleitet.`,
+        {grund: "STP_ROOT_MISMATCH", proto: "STP"}));
+      return false;
+    }
+    einmal(L, `stp|${g.id}|${lk}|${vlan}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+      `${g.name} ${port} (VLAN ${vlan}): Spanning Tree hält den Port in Zustand ${zu} (Rolle ${p.rolle}). Datenframes werden nicht weitergeleitet, BPDUs schon – so entsteht kein Kreis.`,
+      {grund: "STP_BLOCKED", proto: "STP"}));
+    return false;
+  }
+  function darfEmpfangen(L, g, port, vlan){
+    if (!aktiv(g)) return true;
+    const c = kanalVon(g, port);
+    if (c && !kanalUp(L.netz, g, c)) {
+      einmal(L, `ec|${g.id}|${c.id}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+        `${g.name}: EtherChannel ${c.id} ist nicht aktiv – der Frame wird verworfen.`,
+        {grund: "ETHERCHANNEL_DOWN", proto: "STP"}));
+      return false;
+    }
+    const lk = c ? c.id : port;
+    const z = Sim._z(L, g.id).stp; if (!z) return true;
+    const st = z.vlans[String(vlan)]; if (!st) return true;
+    const p = st.ports[lk]; if (!p) return true;
+    const zu = effektiv(p, z.modus, L.t);
+    if (zu === "forwarding") return true;
+    if (p.schutz === "root") {
+      einmal(L, `stp-in-root|${g.id}|${lk}|${vlan}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+        `${g.name} ${port} (VLAN ${vlan}): Root Guard – der Port ist blockiert (root-inconsistent). Der eingehende Datenframe wird verworfen.`,
+        {grund: "STP_ROOT_MISMATCH", proto: "STP"}));
+      return false;
+    }
+    einmal(L, `stp-in|${g.id}|${lk}|${vlan}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+      `${g.name} ${port} (VLAN ${vlan}): Der Port ist von Spanning Tree blockiert (${zu}); der eingehende Datenframe wird verworfen.`,
+      {grund: "STP_BLOCKED", proto: "STP"}));
+    return false;
+  }
+  function ausgang(L, g, port){
+    const c = kanalVon(g, port);
+    if (!c) return port;
+    if (!kanalUp(L.netz, g, c)) {
+      einmal(L, `ec|${g.id}|${c.id}`, () => Sim._log(L, "verwerfen", g.id, port, null,
+        `${g.name}: EtherChannel ${c.id} ist nicht aktiv – es gibt keinen sendefähigen Port.`,
+        {grund: "ETHERCHANNEL_DOWN", proto: "STP"}));
+      return null;
+    }
+    const up = kanalMitgliederUp(L.netz, g, c);
+    if (!up.length) return null;
+    return up.includes(port) ? port : up[0];
+  }
+
+  /* ---------- Öffentlicher Einstieg ---------- */
+  function bereit(L, g){
+    if (!L || !istSwitch(g) || !g.running) return null;
+    if (!aktiv(g)) {
+      const z0 = Sim._z(L, g.id);
+      if (z0.stp) delete z0.stp;
+      return null;
+    }
+    const sig0 = signatur(L.netz);
+    let z = Sim._z(L, g.id);
+    if (z.stp && z.stp.sig === sig0) return z.stp;
+    bpduGuardAnwenden(L);
+    neuRechnen(L, signatur(L.netz));
+    return (Sim._z(L, g.id).stp) || null;
+  }
+  /* Anzeige/Test: rechnet ohne Datenframe. */
+  function lesen(netz, id){
+    const g = netz.geraete[id];
+    if (!istSwitch(g)) return null;
+    return bereit(Sim._lauf(netz, {art: "lesen"}), g);
+  }
+  function stand(netz, id){
+    const g = netz.geraete[id];
+    if (!istSwitch(g)) return null;
+    const z = (netz.zustand && netz.zustand[id] && netz.zustand[id].stp) || null;
+    if (z && z.sig === signatur(netz)) return z;
+    return lesen(netz, id);
+  }
+  const istAus = (netz, g, port) => !!(netz && netz.zustand && netz.zustand[g.id] && netz.zustand[g.id].errdisabled && netz.zustand[g.id].errdisabled[port]);
+
+  return {aktiv, bereit, lesen, stand, signatur, empfangen, darfSenden, darfEmpfangen, ausgang,
+          kanalVon, kanalUp, kanalZustand, logisch, portZustand, effektiv, portKosten, portId,
+          bridgeId, bridgePrio, basisPrio, bridgesMac, istAus, BPDU_ZIEL,
+          HELLO, MAX_AGE, FORWARD_DELAY, RSTP_DELAY, PRIO_STD};
+})();
+
 /* ---- sim/switch.js ---- */
 "use strict";
 /* ---------- Simulation: Switch ----------
    MAC-Lernen je VLAN (Alterung 300 s), Fluten unbekannter Ziele und Broadcasts im VLAN, Access- und Trunk-Ports
    (802.1Q-Tag nur auf dem Trunk, Native VLAN ungetaggt, erlaubte VLANs), VLAN-Datenbank (flash), Port-Security,
-   SVI (Verwaltungsadresse mit ip default-gateway). Kein Spanning Tree: Eine Schleife endet im Broadcast-Sturm. */
+   SVI (Verwaltungsadresse mit ip default-gateway).
+   Spanning Tree ist aus, solange `running.stp` fehlt (alte Spielstände und der Notfall bleiben so): Dann endet
+   eine Schleife im Broadcast-Sturm. Mit `spanning-tree mode pvst|rapid-pvst` blockiert Sim.stp (Architektur § 30)
+   redundante Ports; EtherChannel zählt dort als ein Link. BPDUs werden nie als Daten weitergeleitet. */
 Sim.switch = (() => {
   const L3 = () => Sim.l3;
   const native = pc => +pc.nativeVlan || 1;
@@ -15518,6 +16165,10 @@ Sim.switch = (() => {
 
   function empfangen(L, g, port, f){
     const pc = g.running.ports[port]; if (!pc || !f.eth) return;
+    /* BPDUs gehören Spanning Tree: auswerten, nie lernen und nie fluten. */
+    if (f.bpdu) { Sim.stp.empfangen(L, g, port, f); return; }
+    Sim.stp.bereit(L, g);
+    if (Sim.stp.istAus(L.netz, g, port)) return;              /* BPDU Guard hat den Port abgeschaltet */
     const tag = f.eth.vlan;
     let v;
     if (pc.modus === "trunk") {
@@ -15538,6 +16189,7 @@ Sim.switch = (() => {
       Sim._log(L, "verwerfen", g.id, port, f, `VLAN ${v} gibt es in der VLAN-Datenbank von ${g.name} nicht (show vlan brief). ${port} ist dafür inaktiv, der Frame wird verworfen.`, {grund: "DROP_VLAN"});
       return;
     }
+    if (!Sim.stp.darfEmpfangen(L, g, port, v)) return;
     if (snoopingVerwirft(L, g, port, f)) return;
     if (pc.modus !== "trunk" && pc.portSecurity && !portSec(L, g, port, pc, f)) return;
     lernen(L, g, v, f.eth.src, port, f);
@@ -15608,6 +16260,7 @@ Sim.switch = (() => {
     const e = tab(L, g, v)[dst];
     if (e && e.bis > L.t) {
       if (e.port === inPort) { Sim._log(L, "verwerfen", g.id, inPort, f, `${g.name}: Das Ziel ${dst} liegt am selben Port ${inPort}. Nichts weiterzuleiten.`, {harmlos: true}); return; }
+      if (!Sim.stp.darfSenden(L, g, e.port, v)) return;
       Sim._log(L, "weiterleiten", g.id, e.port, f, `${g.name} kennt ${dst} an ${e.port} (VLAN ${v}) und leitet den Frame gezielt dorthin.`);
       aus(L, g, e.port, v, f);
       return;
@@ -15615,18 +16268,36 @@ Sim.switch = (() => {
     fluten(L, g, v, inPort, f, true);
   }
   function aus(L, g, p, v, f){
-    const pc = g.running.ports[p], c = Sim._kopie(f);
+    /* EtherChannel: ein ausgefallenes Mitglied wird durch ein anderes ersetzt; ist kein Port up,
+       gibt es keinen Ausgang (Grund ETHERCHANNEL_DOWN, in Sim.stp.ausgang protokolliert). */
+    const ziel = Sim.stp.ausgang(L, g, p);
+    if (!ziel) return false;
+    const pc = g.running.ports[ziel], c = Sim._kopie(f);
     c.eth.vlan = pc && pc.modus === "trunk" && v !== native(pc) ? v : null;
-    return Sim._senden(L, g.id, p, c);
+    return Sim._senden(L, g.id, ziel, c);
   }
   function fluten(L, g, v, inPort, f, unbekannt){
     const ziele = [], lassen = [];
+    /* Ports zu logischen Ports bündeln: ein EtherChannel wird genau einmal geflutet. */
+    const gruppen = new Map();
     for (const x of Sim._adj(L)[g.id] || []) {
       if (x.port === inPort) continue;
       const pc = g.running.ports[x.port]; if (!pc) continue;
-      const traegt = pc.modus === "trunk" ? erlaubt(pc, v) : (+pc.accessVlan || 1) === v;
-      const oben = !Sim._linkGrund(L, g.id, x.port);
-      if (traegt && oben) ziele.push(x.port); else lassen.push({port: x.port, pc, traegt, oben});
+      const lk = Sim.stp.logisch(g, x.port);
+      let e = gruppen.get(lk);
+      if (!e) { e = {lk, ports: [], pc}; gruppen.set(lk, e); }
+      e.ports.push(x);
+    }
+    const eigenerEingang = Sim.stp.logisch(g, inPort);
+    for (const [lk, e] of gruppen) {
+      if (lk === eigenerEingang) continue;                    /* nicht auf demselben Bündel zurück */
+      const pc = g.running.ports[e.ports[0].port];
+      const traegt = e.ports.some(x => { const p = g.running.ports[x.port]; return p && (p.modus === "trunk" ? erlaubt(p, v) : (+p.accessVlan || 1) === v); });
+      const oben = e.ports.some(x => !Sim._linkGrund(L, g.id, x.port));
+      if (traegt && oben) {
+        if (!Sim.stp.darfSenden(L, g, e.ports[0].port, v)) continue;
+        ziele.push(e.ports.find(x => !Sim._linkGrund(L, g.id, x.port)).port);
+      } else lassen.push({port: e.ports[0].port, pc, traegt, oben});
     }
     const wohin = ziele.length ? ziele.join(", ") : "keinen weiteren Port";
     const text = unbekannt ? `${g.name} kennt ${f.eth.dst} in VLAN ${v} noch nicht und flutet den Frame an ${wohin}.`
@@ -18057,8 +18728,9 @@ const CLI = (() => {
     const g = G(s), o = g.running.ospf;
     if (!o) return nichtAktiv(g);
     const z = ospfZustand(s.netz, s.id), l = (z && Object.values(z.lsdb || {})) || [];
-    if (!l.length) return `            OSPF Router with ID (${o.routerId || "0.0.0.0"}) (Process ID ${o.prozess})\n\n% Die LSDB ist noch leer – es gab noch keinen Lauf mit dieser Nachbarschaft.`;
-    const kopf = [`            OSPF Router with ID (${o.routerId || "0.0.0.0"}) (Process ID ${o.prozess})`, ""];
+    const eigeneId = (z && z.routerId) || o.routerId || "0.0.0.0";
+    if (!l.length) return `            OSPF Router with ID (${eigeneId}) (Process ID ${o.prozess})\n\n% Die LSDB ist noch leer – es gab noch keinen Lauf mit dieser Nachbarschaft.`;
+    const kopf = [`            OSPF Router with ID (${eigeneId}) (Process ID ${o.prozess})`, ""];
     const gebiete = [...new Set(l.map(x => x.area))].sort((a, b) => a - b);
     for (const area of gebiete) {
       kopf.push(`\t\tRouter Link States (Area ${area})`, "",
@@ -18106,10 +18778,11 @@ const CLI = (() => {
     const g = G(s), o = g.running.ospf;
     if (!o) return "% Zurzeit läuft kein Routing-Protokoll (nur direkt angeschlossene und statische Routen).";
     const z = ospfZustand(s.netz, s.id);
+    const eigeneId = (z && z.routerId) || o.routerId || "0.0.0.0";
     const aus = [`Routing Protocol is "ospf ${o.prozess}"`,
       "  Outgoing update filter list for all interfaces is not set",
       "  Incoming update filter list for all interfaces is not set",
-      `  Router ID ${o.routerId || "0.0.0.0"}`,
+      `  Router ID ${eigeneId}`,
       `  Number of areas in this router is ${new Set((o.netze || []).map(n => +n.area)).size}. ${new Set((o.netze || []).map(n => +n.area)).size} normal 0 stub 0 nssa`,
       "  Maximum path: 4", "  Routing for Networks:"];
     for (const n of o.netze || []) aus.push(`    ${n.netz} ${n.wc} area ${+n.area}`);
@@ -18477,6 +19150,114 @@ const CLI = (() => {
     return z2.join("\n");
   };
 
+  /* ---------- Spanning Tree und EtherChannel (Architektur § 30.5) ----------
+     Eine Quelle der Wahrheit ist Sim.stp (berechnet Wurzel, Rollen und Zustände aus Konfiguration
+     und Topologie). Die Anzeige erfindet nichts: Fehlt STP, sagt sie das. */
+  const ROLLE_TEXT = {root: "Root", designated: "Desg", alternate: "Altn", disabled: "Dis"};
+  const ZUSTAND_TEXT = {forwarding: "FWD", blocking: "BLK", listening: "LSN", learning: "LRN", disabled: "DIS"};
+  function bidTeile(id){
+    const s = String(id || ""), i = s.lastIndexOf(".");
+    return i < 0 ? {prio: s, mac: ""} : {prio: s.slice(0, i), mac: s.slice(i + 1)};
+  }
+  function stpSim(s){
+    const sim = h.sim && h.sim();
+    if (!sim || !sim.stp) return null;
+    return sim.stp;
+  }
+  Z.spanningTree = s => {
+    const g = G(s);
+    if (!g.running.stp || !g.running.stp.modus)
+      return `% Spanning Tree ist auf ${g.running.hostname || g.name} aus (kein „spanning-tree mode“).\n% Ohne STP endet eine Schleife im Broadcast-Sturm.`;
+    const stp = stpSim(s);
+    if (!stp) return "% Die Simulation ist nicht geladen – ohne sie gibt es keinen Spanning-Tree-Zustand.";
+    const st = stp.stand(s.netz, s.id);
+    if (!st) return "% Spanning Tree ist auf diesem Gerät nicht aktiv.";
+    const out = [];
+    const vlans = Object.keys(st.vlans || {}).map(Number).sort((a, b) => a - b);
+    if (!vlans.length) return "% Kein VLAN in der Datenbank – Spanning Tree hat nichts zu tun.";
+    for (const vlan of vlans) {
+      const x = st.vlans[String(vlan)];
+      const r = bidTeile(x.rootId), b = bidTeile(x.bridgeId);
+      out.push("", `VLAN${pad(vlan, 4)}`);
+      out.push(`  Spanning tree enabled protocol ${x.modus === "rapid-pvst" ? "rstp" : "ieee"}`);
+      out.push(`  Root ID    Priority    ${r.prio}`, `             Address     ${IP.macCisco(r.mac)}`);
+      if (x.istRoot) out.push("             This bridge is the root");
+      out.push(`             Hello Time   ${Math.round(x.hello / 1000)} sec  Max Age ${Math.round(x.maxAge / 1000)} sec  Forward Delay ${Math.round(x.forwardDelay / 1000)} sec`);
+      out.push(`  Bridge ID  Priority    ${b.prio}  (priority ${stp.basisPrio(g, vlan)} sys-id-ext ${vlan})`,
+               `             Address     ${IP.macCisco(b.mac)}`);
+      out.push("", "Interface        Role Sts Cost      Prio.Nbr Type",
+               "---------------- ---- --- --------- -------- --------------------------------");
+      const reihen = Object.entries(x.ports).filter(([, p]) => p.rolle !== "disabled");
+      reihen.sort((a, b2) => {
+        const ia = a[0].startsWith("Po") ? Modell.PORTS.switch.indexOf(((g.running.channels || []).find(c => c.id === a[0]) || {}).ports?.[0]) : Modell.PORTS.switch.indexOf(a[0]);
+        const ib = b2[0].startsWith("Po") ? Modell.PORTS.switch.indexOf(((g.running.channels || []).find(c => c.id === b2[0]) || {}).ports?.[0]) : Modell.PORTS.switch.indexOf(b2[0]);
+        return ia - ib;
+      });
+      for (const [lk, p] of reihen) {
+        const zustand = stp.effektiv(p, x.modus, uhr(s.netz));
+        const typ = (p.rolle === "root" || p.rolle === "designated") && !lk.startsWith("Po") && (((g.running.ports[lk] || {}).stp || {}).portfast) ? "P2p Edge" : "P2p";
+        out.push(links(lk, 17) + links(ROLLE_TEXT[p.rolle] || p.rolle, 4) + " " + links(ZUSTAND_TEXT[zustand] || zustand, 3) + " " +
+                 links(String(p.cost), 10) + links(p.portId || "", 8) + " " + typ);
+      }
+    }
+    return out.join("\n").replace(/\n+$/, "");
+  };
+  Z.spanningTreeSummary = s => {
+    const g = G(s);
+    if (!g.running.stp || !g.running.stp.modus)
+      return `% Spanning Tree ist auf ${g.running.hostname || g.name} aus (kein „spanning-tree mode“).`;
+    const stp = stpSim(s);
+    if (!stp) return "% Die Simulation ist nicht geladen.";
+    const st = stp.stand(s.netz, s.id);
+    if (!st) return "% Spanning Tree ist auf diesem Gerät nicht aktiv.";
+    const out = [`Switch is in ${st.modus === "rapid-pvst" ? "rapid-pvst" : "pvst"} mode`];
+    const vlans = Object.keys(st.vlans || {}).map(Number).sort((a, b) => a - b);
+    const wurzeln = vlans.filter(v => st.vlans[String(v)].istRoot).map(v => `VLAN${pad(v, 4)}`);
+    out.push(`Root bridge for: ${wurzeln.length ? wurzeln.join(", ") : "kein VLAN (alle VLANs haben eine andere Wurzel)"}`, "");
+    out.push(links("Name", 22) + rechts("Blocking", 10) + rechts("Listening", 11) + rechts("Learning", 10) + rechts("Forwarding", 12));
+    out.push(links("-".repeat(20), 22) + rechts("--------", 10) + rechts("---------", 11) + rechts("--------", 10) + rechts("----------", 12));
+    for (const v of vlans) {
+      const x = st.vlans[String(v)], zaehl = {blocking: 0, listening: 0, learning: 0, forwarding: 0};
+      for (const p of Object.values(x.ports)) { const z = stp.effektiv(p, x.modus, uhr(s.netz)); if (z in zaehl) zaehl[z]++; }
+      out.push(links(`VLAN${pad(v, 4)}`, 22) + rechts(zaehl.blocking, 10) + rechts(zaehl.listening, 11) + rechts(zaehl.learning, 10) + rechts(zaehl.forwarding, 12));
+    }
+    const portfast = [], bpdu = [], rootg = [];
+    for (const p of Modell.PORTS.switch) {
+      const ps = (g.running.ports[p] || {}).stp || {};
+      if (ps.portfast) portfast.push(p);
+      if (ps.bpduguard) bpdu.push(p);
+      if (ps.rootguard) rootg.push(p);
+    }
+    out.push("", `PortFast is enabled on ${portfast.length} port${portfast.length === 1 ? "" : "s"}${portfast.length ? ": " + portfast.join(", ") : ""}`);
+    out.push(`BPDU Guard is enabled on ${bpdu.length} port${bpdu.length === 1 ? "" : "s"}${bpdu.length ? ": " + bpdu.join(", ") : ""}`);
+    out.push(`Root Guard is enabled on ${rootg.length} port${rootg.length === 1 ? "" : "s"}${rootg.length ? ": " + rootg.join(", ") : ""}`);
+    if (wurzeln.length) out.push("", `This bridge is the root of ${wurzeln.join(", ")}.`);
+    return out.join("\n");
+  };
+  Z.etherchannelSummary = s => {
+    const g = G(s), stp = stpSim(s);
+    const kanaele = stp ? stp.kanalZustand(s.netz, g) : [];
+    const out = [
+      "Flags:  D - down        P - bundled in port-channel",
+      "        I - stand-alone s - suspended",
+      "        H - Hot-standby (LACP only)",
+      "        R - Layer3      S - Layer2",
+      "        U - in use      f - failed to allocate aggregator",
+      "",
+      `Number of channel-groups in use: ${kanaele.length}`,
+      `Number of aggregators:           ${kanaele.length}`,
+      "", "Group  Port-channel  Protocol    Ports",
+      "------+-------------+-----------+--------------------------------------------"
+    ];
+    for (const c of kanaele) {
+      const prot = c.modus === "on" ? "-" : "LACP";
+      out.push(links(String(c.id).replace(/^Po/, ""), 6) + " " + links(`${c.id}(${c.up ? "SU" : "SD"})`, 12) + links(prot, 11) + " " +
+               c.ports.map(p => `${p.port}(${p.status})`).join(" "));
+    }
+    if (!kanaele.length) out.push("(kein EtherChannel konfiguriert)");
+    return out.join("\n");
+  };
+
   /* ---------- CDP (einfach: direkt verkabelte Switches und Router mit Link) ---------- */
   Z.cdp = s => {
     const g = G(s), jetztUhr = uhr(s.netz), z = ["Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge",
@@ -18566,6 +19347,13 @@ const CLI = (() => {
       if (k.trunkErlaubt !== "all" && Array.isArray(k.trunkErlaubt)) z.push(` switchport trunk allowed vlan ${k.trunkErlaubt.length ? h.vlanListeText(k.trunkErlaubt) : "none"}`);
       if (k.modus === "trunk") z.push(" switchport mode trunk");
       else if (Number(k.accessVlan) !== 1 || k.portSecurity || k.psVorgabe) z.push(" switchport mode access");
+      const kanal = ((g.running.channels || [])).find(c => Array.isArray(c.ports) && c.ports.includes(name));
+      if (kanal) z.push(` channel-group ${String(kanal.id).replace(/^Po/, "")} mode ${kanal.modus || "on"}`);
+      if (k.stp) {
+        if (k.stp.portfast) z.push(" spanning-tree portfast");
+        if (k.stp.bpduguard) z.push(" spanning-tree bpduguard enable");
+        if (k.stp.rootguard) z.push(" spanning-tree rootguard");
+      }
       z.push(...psZeilen(k));
       if (((g.running.snooping || {}).vertraut || []).includes(name)) z.push(" ip dhcp snooping trust");
       if (k.shutdown) z.push(" shutdown");
@@ -18688,6 +19476,11 @@ const CLI = (() => {
     /* D3: ip ssh version 2 kennt der Parser heute nicht – ehrlich als Kommentar statt als Scheinbefehl. */
     if (k.sshSchluessel) z.push("! SSH aktiv – „ip ssh version 2“ folgt in 3.1 (CLI-05)");
     if (!r) {
+      if (k.stp && k.stp.modus) z.push(`spanning-tree mode ${k.stp.modus}`);
+      const prios = (k.stp && k.stp.prioritäten) || {};
+      for (const v of Object.keys(prios).map(Number).sort((a, b) => a - b))
+        z.push(`spanning-tree vlan ${v} priority ${prios[String(v)]}`);
+      if ((k.stp && k.stp.modus) || Object.keys(prios).length) z.push("!");
       if (k.snooping && k.snooping.an) z.push("ip dhcp snooping");
       z.push("!");
     }
@@ -19023,6 +19816,10 @@ CLI.baeumeBauen = function(){
         S("vlan", "Show MAC address table for a VLAN", "nur ein VLAN", (s, a) => Z().macTabelle(s, false, {vlan: a.vlan}), {k: [P("<1-4094>", "zahl", "vlan", "VLAN ID", "z. B. 20", {min: 1, max: 4094})]})]})]}),
     S("port-security", "Show secure port information", "Port-Security je Port", (s, a) => Z().portSecurity(s, a.if), {nur: istSwitch, cr: true, k: [
       W("interface", "Show secure interface", "nur ein Port", {k: [P("IF", "if", "if", "", "", {arten: ["phys"]})]})]}),
+    S("spanning-tree", "Spanning tree status", "Spanning Tree: Wurzel, Rollen, Zustände und Kosten", s => Z().spanningTree(s), {nur: istSwitch, cr: true, k: [
+      S("summary", "Summary of spanning tree status", "Kurzfassung: Modus, Wurzel, blockierte Ports, Schutzfunktionen", s => Z().spanningTreeSummary(s))]}),
+    S("etherchannel", "EtherChannel information", "Link-Bündel (LACP) mit Mitgliedern und Zustand", s => Z().etherchannelSummary(s), {nur: istSwitch, cr: true, k: [
+      S("summary", "Summary of EtherChannel", "SU/SD je Bündel und die Mitglieder", s => Z().etherchannelSummary(s))]}),
     S("running-config", "Current operating configuration", "aktuelle Konfiguration im RAM", (s, a) => Z().showRun(s, a.if), {nur: priv, privOnly: true, cr: true, k: [
       W("interface", "Show interface configuration", "nur eine Schnittstelle", {k: [P("IF", "if", "if", "", "", {arten: ["phys", "sub", "svi"]})]})]}),
     S("startup-config", "Contents of startup configuration", "gesicherte Konfiguration im NVRAM", s => Z().showStart(s), {nur: priv, privOnly: true}),
@@ -19236,6 +20033,60 @@ CLI.baeumeBauen = function(){
       else alt[feld] = a.wert;
       if (alt[feld] === standard) delete alt[feld];
       h.setzen(s, pf + ".ospf", Object.keys(alt).length ? alt : null);
+      return "";
+    });
+  }
+
+  /* ---------- Spanning Tree und EtherChannel (Architektur § 30) ----------
+     running.stp fehlt = STP aus (so bleiben alte Spielstände und der Broadcast-Sturm-Notfall gültig).
+     „spanning-tree mode pvst|rapid-pvst“ schaltet ein. Prioritäten je VLAN, PortFast/BPDU Guard/
+     Root Guard je Port, EtherChannel über channel-group. */
+  function stpModus(s, a){
+    if (a.no) { h.setzen(s, "stp", null); return ""; }
+    if (a.modus !== "pvst" && a.modus !== "rapid-pvst") return fehler("% Incomplete command.");
+    const alt = tief(K(s).stp || {});
+    h.setzen(s, "stp", {modus: a.modus, prioritäten: alt.prioritäten || {}});
+    return "";
+  }
+  function stpPrioritaet(s, a){
+    if (a.no) {
+      const prios = Object.assign({}, ((K(s).stp || {}).prioritäten) || {});
+      delete prios[String(a.vlan)];
+      if (K(s).stp) h.setzen(s, "stp.prioritäten", prios);
+      return "";
+    }
+    if (!K(s).stp) return fehler("% Spanning Tree ist auf diesem Switch aus.",
+      "Erst „spanning-tree mode pvst“ oder „spanning-tree mode rapid-pvst“ – danach die Priorität je VLAN.");
+    if (+a.prio % 4096 !== 0)
+      return fehler("% Priority must be a multiple of 4096", "Erlaubt sind 0, 4096, 8192 … 61440 ( kleiner ist besser).");
+    const prios = Object.assign({}, ((K(s).stp || {}).prioritäten) || {});
+    prios[String(a.vlan)] = +a.prio;
+    h.setzen(s, "stp.prioritäten", prios);
+    return "";
+  }
+  function stpIf(feld, wert, standard){
+    return (s, a) => jedeIf(s, (n, pf, k) => {
+      const alt = Object.assign({}, (k && k.stp) || {});
+      const neu = a.no ? standard : wert;
+      if (neu === standard) delete alt[feld]; else alt[feld] = neu;
+      h.setzen(s, pf + ".stp", Object.keys(alt).length ? alt : null);
+      return "";
+    });
+  }
+  function channelGroup(s, a){
+    const id = "Po" + a.nr;
+    return jedeIf(s, (n) => {
+      let channels = tief(K(s).channels || []);
+      channels = channels.map(c => Object.assign({}, c, {ports: (c.ports || []).filter(p => p !== n)}))
+                         .filter(c => (c.ports || []).length);
+      if (!a.no) {
+        let c = channels.find(x => x.id === id);
+        if (!c) { c = {id, ports: [], modus: a.mode || "on"}; channels.push(c); }
+        c.modus = a.mode || c.modus || "on";
+        if (!c.ports.includes(n)) c.ports.push(n);
+        c.ports.sort((x, y) => Modell.PORTS.switch.indexOf(x) - Modell.PORTS.switch.indexOf(y));
+      }
+      h.setzen(s, "channels", channels.length ? channels : null);
       return "";
     });
   }
@@ -19503,6 +20354,15 @@ CLI.baeumeBauen = function(){
       W("vty", "Virtual terminal", "Fernzugang (Telnet/SSH)", {k: [P("<0-15>", "zahl", "von", "First Line number", "erste Leitung", {min: 0, max: 15, cr: true, f: lineWaehlen("vty"), k: [
         P("<1-15>", "zahl", "bis", "Last Line number", "letzte Leitung", {min: 1, max: 15})]})]})]}),
     noN(() => config.k),
+    /* Spanning Tree (Architektur § 30.5): global Modus und Priorität je VLAN. */
+    W("spanning-tree", "Spanning Tree Subsystem", "Spanning Tree ein- oder ausschalten und die Wurzel beeinflussen", {nur: istSwitch, noCr: true, f: stpModus, k: [
+      W("mode", "Spanning tree operating mode", "Protokollvariante wählen (schaltet STP ein)", {noCr: true, f: stpModus, k: [
+        W("pvst", "Per-VLAN Spanning Tree", "klassisches PVST+ (802.1D, 15 s Forward Delay)", {n: "modus", v: "pvst", f: stpModus}),
+        W("rapid-pvst", "Rapid Per-VLAN Spanning Tree", "RSTP je VLAN (802.1w, konvergiert in etwa 1 s)", {n: "modus", v: "rapid-pvst", f: stpModus})]}),
+      W("vlan", "VLAN spanning tree configuration", "Priorität eines VLANs setzen (kleiner ist besser)", {k: [
+        P("<1-4094>", "zahl", "vlan", "VLAN ID", "z. B. 1", {min: 1, max: 4094, k: [
+          W("priority", "Set the bridge priority for the spanning tree", "Bridge-Priorität (Schritte von 4096)", {noCr: true, f: stpPrioritaet, k: [
+            P("<0-61440>", "zahl", "prio", "Bridge priority", "0, 4096, 8192 … 61440", {min: 0, max: 61440})]})]})]})]}),
     W("vlan", "Vlan commands", "VLAN anlegen und in den VLAN-Modus wechseln", {nur: istSwitch, k: [
       P("WORD", "vlanliste", "vlans", "ISL VLAN IDs 1-4094", "VLAN-Nummer, z. B. 10 (oder 10,20)", {f: vlanCmd})]}),
   );
@@ -19714,6 +20574,19 @@ CLI.baeumeBauen = function(){
         W("autoconfig", "Obtain address using autoconfiguration", "SLAAC einschalten (im Piloten nicht gebaut)", {f: ipv6Auto})]})]}),
     noN(() => ifb.k),
     W("shutdown", "Shutdown the selected interface", "Schnittstelle abschalten (no shutdown = einschalten)", {f: shut}),
+    /* Spanning Tree am Port (Architektur § 30.5) und EtherChannel. */
+    W("spanning-tree", "Spanning Tree Subsystem", "PortFast, BPDU Guard und Root Guard an diesem Port", {nur: s => istSwitch(s) && nurPort(s), noCr: true,
+      f: (s, a) => jedeIf(s, (n, pf) => { h.setzen(s, pf + ".stp", null); return ""; }), k: [
+      W("portfast", "Enable PortFast on the interface", "sofort weiterleiten (nur zum Endgerät) und BPDU Guard ermöglichen", {noCr: true, f: stpIf("portfast", true, false)}),
+      W("bpduguard", "Enable BPDU guard on the interface", "Port abschalten, wenn hier eine BPDU ankommt", {noCr: true, f: stpIf("bpduguard", true, false), k: [
+        W("enable", "Enable BPDU guard", "BPDU Guard einschalten", {noCr: true, f: stpIf("bpduguard", true, false)})]}),
+      W("rootguard", "Enable Root guard on the interface", "diesen Port blockieren, wenn dahinter eine bessere Wurzel auftaucht", {noCr: true, f: stpIf("rootguard", true, false)})]}),
+    W("channel-group", "Add an interface to a channel group", "Ports zu einem EtherChannel bündeln (LACP)", {nur: s => istSwitch(s) && nurPort(s), noCr: true, f: channelGroup, k: [
+      P("<1-48>", "zahl", "nr", "Channel group number", "z. B. 1", {min: 1, max: 48, noCr: true, f: channelGroup, k: [
+        W("mode", "Etherchannel Mode of the interface", "Verhandlung: active/passive (LACP) oder on (erzwungen)", {k: [
+          W("active", "Enable LACP unconditionally", "LACP aktiv verhandeln (Gegenseite active oder passive)", {n: "mode", v: "active", f: channelGroup}),
+          W("passive", "Enable LACP only if a LACP device is detected", "nur antworten, nicht selbst verhandeln", {n: "mode", v: "passive", f: channelGroup}),
+          W("on", "Enable Etherchannel only", "Bündel erzwingen, ohne LACP", {n: "mode", v: "on", f: channelGroup})]})]})]}),
     W("switchport", "Set switching mode characteristics", "Einstellungen des Switch-Ports", {nur: nurPort, k: [
       W("access", "Set access mode characteristics of the interface", "Einstellungen im Access-Modus", {k: [
         W("vlan", "Set VLAN when interface is in access mode", "VLAN dieses Ports", {noCr: true, f: accessVlan, k: [
@@ -22697,7 +23570,7 @@ Object.assign(DATEN.lehrtexte, {
   STORM: {
     titel: "Broadcast-Sturm",
     skill: "lab.stp",
-    E: "Im Netz gibt es eine Schleife zwischen Switches, und Spanning Tree ist nicht aktiv. Ein einziger Broadcast kreist dann endlos und vervielfacht sich an jedem Switch, denn Ethernet-Frames haben keine TTL. Die Simulation hat deshalb abgebrochen. Entferne die doppelte Verbindung – dieses Labor kennt kein STP, deshalb ist das hier der einzige Weg aus dem Sturm. Auf echten Geräten blockiert zusätzlich Spanning Tree einen der beiden Wege.",
+    E: "Im Netz gibt es eine Schleife zwischen Switches, und Spanning Tree ist nicht aktiv. Ein einziger Broadcast kreist dann endlos und vervielfacht sich an jedem Switch, denn Ethernet-Frames haben keine TTL. Die Simulation hat deshalb abgebrochen. Entferne die doppelte Verbindung – oder schalte STP ein: „spanning-tree mode pvst“ (im Labor ist STP per Standard aus, damit der Sturm sichtbar wird). Dann blockiert ein Port den zweiten Weg. Auf echten Geräten ist STP standardmäßig an.",
     AP1: "Layer-2-Schleife ohne STP: Broadcasts zirkulieren unbegrenzt, weil Schicht 2 keine TTL kennt, und das Netz ist überlastet. Redundante Wege nur mit STP.",
     AP2: "Labor: „Abbruch nach 5000 Ereignissen: … Das ist ein Broadcast-Sturm – eine Layer-2-Schleife ohne Spanning Tree.“ · echtes IOS mit Storm-Control: %STORM_CONTROL-3-SHUTDOWN: A packet storm was detected on …",
     quelle: "Fragen – Netzwerke planen (Wozu STP?) · IEEE 802.1D",
@@ -22814,9 +23687,9 @@ Object.assign(DATEN.lehrtexte, {
   "lab.ipv6": {
     titel: "IPv6: Adressen, Präfixe und NDP",
     skill: "lab.ipv6",
-    E: "IPv6-Adressen sind 128 Bit lang, hexadezimal in acht Blöcken geschrieben; führende Nullen fallen weg, und eine Folge von Nullblöcken darf einmal durch :: ersetzt werden. Statt einer Maske gibt es die Präfixlänge (üblich /64), einen Broadcast kennt IPv6 nicht, und die Nachbarschaft löst NDP mit ICMPv6 statt ARP. Die Interface-ID entsteht aus der MAC (EUI-64) oder zufällig als Privacy-Adresse (RFC 4941). Dieses Labor übt Adressierung, Präfixplanung und NDP-Grundlagen – keine IPv6-Konfiguration und kein paketweises Verhalten; Konfiguration und Paketprüfung gehören auf echte Geräte.",
-    AP1: "IPv6: 128-Bit-Adressen, Präfix statt Maske (/64 je LAN), Link-Local fe80::/10, Unique Local fc00::/7, Multicast ff00::/8; NDP (ICMPv6 133–136) übernimmt ARP und Router-Erkennung, die Interface-ID kommt aus EUI-64 oder als Privacy-Adresse (RFC 4941). Im Labor werden Adressierung, Planung und NDP-Grundlagen geübt – nicht Konfiguration, nicht paketweise simuliert.",
-    AP2: "Echtes IOS: show ipv6 interface brief → GigabitEthernet0/0 [up/up], fe80::1, 2001:db8:aa:10::1/64 · echtes IOS führt NDP und SLAAC aus; dieses Labor kennt den Befehl nicht und zeigt keine IPv6-Pakete.",
+    E: "IPv6-Adressen sind 128 Bit lang, hexadezimal in acht Blöcken geschrieben; führende Nullen fallen weg, und eine Folge von Nullblöcken darf einmal durch :: ersetzt werden. Statt einer Maske gibt es die Präfixlänge (üblich /64), einen Broadcast kennt IPv6 nicht, und die Nachbarschaft löst NDP mit ICMPv6 statt ARP. Die Interface-ID entsteht aus der MAC (EUI-64) oder zufällig als Privacy-Adresse (RFC 4941). Dieses Labor übt Adressierung, Präfixplanung und NDP auf einem Link (statische Adresse, NDP, Ping6); IPv6-Routing, SLAAC/RA und DHCPv6 gehören auf echte Geräte.",
+    AP1: "IPv6: 128-Bit-Adressen, Präfix statt Maske (/64 je LAN), Link-Local fe80::/10, Unique Local fc00::/7, Multicast ff00::/8; NDP (ICMPv6 133–136) übernimmt ARP und Router-Erkennung, die Interface-ID kommt aus EUI-64 oder als Privacy-Adresse (RFC 4941). Im Labor werden Adressierung, Planung und NDP auf einem Link geübt – kein IPv6-Routing, kein paketweises Verhalten über Router; IPv6-Routing, SLAAC/RA und DHCPv6 gehören auf echte Geräte.",
+    AP2: "Echtes IOS: show ipv6 interface brief → GigabitEthernet0/0 [up/up], fe80::1, 2001:db8:aa:10::1/64 · echtes IOS führt NDP und SLAAC aus; dieses Labor kennt „show ipv6 interface brief“ und NDP für einen Link, aber kein IPv6-Routing und kein SLAAC.",
     quelle: "RFC 4291 (IPv6-Adressarchitektur) · RFC 4861 (Neighbor Discovery) · RFC 4862 (SLAAC) · RFC 4941 (Privacy-Adressen) · RFC 8415 (DHCPv6) · RFC 3849 (Dokumentationspräfix)",
   },
   "lab.betrieb": {
@@ -24059,32 +24932,30 @@ DATEN.leitfaden = {
 
 /* Ein OSPF-Netz aus der Vorlage „standorte“: beide Router, statische Routen zwischen den
    Standorten entfernt, Standard-Route ins Internet bleibt auf R-Zentrale. */
-function ospfStandorte(n, rollen, fehler){
-  const m = rollen.maske, T = rollen.transfer, A = rollen.netzA, B = rollen.netzB;
-  const r1 = n.geraete.r1, r2 = n.geraete.r2;
-  if (!r1 || !r2) return;
-  const def = (r1.running.routen || []).find(x => x.netz === "0.0.0.0");
-  Modell.setzen(n, "r1", "routen", def ? [def] : []);
-  Modell.setzen(n, "r2", "routen", []);
-  Modell.setzen(n, "r2", "if.Gi0/1.ospf", null);
-  Modell.setzen(n, "r1", "ospf", {
-    prozess: 1, routerId: "1.1.1.1", passive: [], defaultOriginate: true,
-    netze: [{netz: A, wc: wildcard(m), area: 0}, {netz: T, wc: "0.0.0.3", area: 0}],
-  });
-  const transferArea = fehler === "area" ? 1 : 0;
-  Modell.setzen(n, "r2", "ospf", {
-    prozess: 1, routerId: "2.2.2.2", passive: fehler === "passive" ? ["Gi0/1"] : [], defaultOriginate: false,
-    netze: [{netz: B, wc: wildcard(m), area: 0}, {netz: T, wc: "0.0.0.3", area: transferArea}],
-  });
-}
-/* /24 → 0.0.0.255 (nur für die Vorlagenmaske; alles andere wäre geraten) */
-function wildcard(maske){
-  const n = IP.zuZahl(maske);
-  if (n == null) return "0.0.0.255";
-  return IP.zuText((~n) >>> 0);
-}
-
 (() => {
+  const wildcard = maske => {
+    const n = IP.zuZahl(maske);
+    return n == null ? "0.0.0.255" : IP.zuText((~n) >>> 0);
+  };
+  function ospfStandorte(n, rollen, fehler){
+    const m = rollen.maske, T = rollen.transfer, A = rollen.netzA, B = rollen.netzB;
+    const r1 = n.geraete.r1, r2 = n.geraete.r2;
+    if (!r1 || !r2) return;
+    const def = (r1.running.routen || []).find(x => x.netz === "0.0.0.0");
+    Modell.setzen(n, "r1", "routen", def ? [def] : []);
+    Modell.setzen(n, "r2", "routen", []);
+    Modell.setzen(n, "r2", "if.Gi0/1.ospf", null);
+    Modell.setzen(n, "r1", "ospf", {
+      prozess: 1, routerId: "1.1.1.1", passive: [], defaultOriginate: true,
+      netze: [{netz: A, wc: wildcard(m), area: 0}, {netz: T, wc: "0.0.0.3", area: 0}],
+    });
+    const transferArea = fehler === "area" ? 1 : 0;
+    Modell.setzen(n, "r2", "ospf", {
+      prozess: 1, routerId: "2.2.2.2", passive: fehler === "passive" ? ["Gi0/1"] : [], defaultOriginate: false,
+      netze: [{netz: B, wc: wildcard(m), area: 0}, {netz: T, wc: "0.0.0.3", area: transferArea}],
+    });
+  }
+
   const T = DATEN.ticketSpec;
   const t = spec => DATEN.tickets.push(T(spec));
   const ziel = {typ: "erreichbar", von: "werkstatt", nach: "srv", proto: "icmp",
@@ -24884,6 +25755,113 @@ if (DATEN.hilfen && Array.isArray(DATEN.hilfen.VORSCHLAEGE)) {
     wiso: (DATEN.pruefung40 && DATEN.pruefung40.wiso) || [],
   };
 })();
+
+/* ---- daten/stp.js ---- */
+"use strict";
+/* ---------- Daten: Spanning Tree und EtherChannel (Architektur § 30) ----------
+   Drei handgeschriebene Aufträge, die die neue Funktion wirklich auslösen:
+   1. Eine Doppelverbindung ohne STP endet im Broadcast-Sturm; STP einzuschalten heilt sie.
+   2. Root Guard blockiert den Uplink, weil dahinter eine bessere Wurzel auftaucht.
+   3. BPDU Guard schaltet einen PortFast-Uplink ab, an dem ein Switch BPDUs sendet.
+
+   Die Netze bauen auf der Vorlage „standorte“ auf (zwei LANs, zwei Router, zwei Switches).
+   Kein neuer Injektor: Die Fälle entstehen im `umbau` des Auftrags, die Zähl-Tests bleiben
+   bei 55 Injektoren. Training und Wiki-Abschnitt stehen in ihren Eigentümerdateien
+   (src/daten/trainings.js, src/daten/wiki.js). */
+(() => {
+  const T = DATEN.ticketSpec;
+  const t = spec => DATEN.tickets.push(T(spec));
+
+  /* Zusätzliche Leitung zwischen den beiden Switches; freie Ports der Vorlage standorte. */
+  const leitung = (n, a, b) => {
+    const r = Modell.verbinden(n, {geraet: "sw1", port: a}, {geraet: "sw2", port: b});
+    if (r && r.fehler) throw new Error("stp-Leitung: " + r.fehler);
+    return r;
+  };
+  const stpSetzen = (id, prio, modus) => ({geraet: id,
+    setzen: {stp: {modus: modus || "rapid-pvst", prioritäten: prio == null ? {} : {"1": prio}}},
+    text: `${id === "sw1" ? "SW-Zentrale" : "SW-Filiale"}: Spanning Tree einschalten (${modus || "rapid-pvst"}${prio == null ? "" : `, Priorität ${prio}`}) – damit blockiert der Switch den redundanten Weg, statt Broadcasts im Kreis zu schicken.`});
+
+  /* ---- 1 · Doppelverbindung ohne STP: Broadcast-Sturm ---- */
+  t({id: "stp-01", reihe: 23, kunde: "autohaus", karriere: 4, stufe: "AP2", vorlage: "standorte", vSeed: 231, minuten: 9,
+    injektoren: [], skills: ["lab.stp", "lab.switch"],
+    umbau(n){ leitung(n, "Fa0/3", "Fa0/3"); leitung(n, "Fa0/4", "Fa0/4"); },
+    zieleFn: () => [{typ: "erreichbar", von: "verkauf", nach: "srv", proto: "icmp",
+      text: "Der Verkauf erreicht den Server in der Zentrale"}],
+    loesungFn: () => [stpSetzen("sw1", 4096), stpSetzen("sw2", 8192)],
+    hilfen: {frage: ["Zwei Switches, mehrere Kabel dazwischen – und das Netz wird immer langsamer. Wer verhindert, dass Frames im Kreis laufen?"],
+      bereich: [{geraet: "sw1"}, {geraet: "sw2"}],
+      konkret: ["Zwischen SW-Zentrale und SW-Filiale liegen zwei zusätzliche Leitungen, aber kein Spanning Tree. Ein Broadcast läuft im Kreis, bis die Simulation mit „Broadcast-Sturm“ abbricht. Schalte STP auf beiden Switches ein."]},
+    titel: "Das Netz erstickt an zwei Kabeln",
+    briefing: "Hallo,\nseit dem Verkabeln im Lager ist unser Netz kaum noch benutzbar. Bitte sehen Sie heute noch nach.\n\nTimo Brenner",
+    symptom: "Guten Tag, seit dem Verkabeln im Lager wird unser Netz immer langsamer und fällt zeitweise ganz aus. Ein Kollege hat zwei freie Anschlüsse mit Kabeln verbunden, weil angeblich noch Ports frei waren. Der Server ist erreichbar, aber die Verbindung bricht nach wenigen Sekunden ab. Ohne die Auftragsdaten kann der Verkauf nicht arbeiten.",
+    erklaerung: "Zwei Wege zwischen zwei Switches sind ohne Spanning Tree eine Schleife: Broadcasts werden an beiden Enden geflutet, kommen zurück und vervielfachen sich (Broadcast-Sturm). Ethernet-Frames haben keine TTL. STP wählt eine Wurzel und blockiert einen der redundanten Ports; der zweite Weg bleibt als Reserve. Mit „spanning-tree mode rapid-pvst“ auf beiden Switches beruhigt sich das Netz, ohne dass ein Kabel gezogen werden muss.",
+    quelle: "IEEE 802.1D · IEEE 802.1w · Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol",
+    lohn: {euro: 180, ruf: 4}});
+
+  /* ---- 2 · Root Guard blockiert den Uplink zur besseren Wurzel ---- */
+  t({id: "stp-02", reihe: 24, kunde: "autohaus", karriere: 4, stufe: "AP2", vorlage: "standorte", vSeed: 232, minuten: 10,
+    injektoren: [], skills: ["lab.stp", "lab.switch", "lab.link"],
+    umbau(n){
+      /* Server wandert an die Filiale; die beiden Switches bekommen eine gemeinsame L2-Strecke. */
+      const k = Modell.kabelAn(n, "srv", "eth0"); if (k) Modell.trennen(n, k.kabel.id);
+      Modell.verbinden(n, {geraet: "srv"}, {geraet: "sw2", port: "Fa0/3"});
+      leitung(n, "Fa0/4", "Fa0/4");
+      Modell.setzen(n, "sw1", "stp", {modus: "rapid-pvst", prioritäten: {"1": 4096}});
+      Modell.setzen(n, "sw2", "stp", {modus: "rapid-pvst", prioritäten: {"1": 8192}});
+      Modell.setzen(n, "sw2", "ports.Fa0/4.stp", {rootguard: true});
+    },
+    zieleFn: () => [{typ: "erreichbar", von: "verkauf", nach: "srv", proto: "icmp",
+      text: "Der Verkauf erreicht den Server in der Filiale"}],
+    loesungFn: () => [{geraet: "sw2", setzen: {"ports.Fa0/4.stp": null},
+      text: "SW-Filiale: Root Guard am Uplink zu SW-Zentrale entfernen – die Zentrale ist die gewollte Wurzel, der Port darf wieder Root-Port sein."}],
+    hilfen: {frage: ["Der Server steht jetzt in der Filiale, die Zentrale ist die Wurzel. Warum kommt der Verkauf trotzdem nicht an ihn?"],
+      bereich: [{geraet: "sw2", port: "Fa0/4"}, {geraet: "sw1"}],
+      konkret: ["Am Uplink von SW-Filiale (Fa0/4) steht Root Guard. Weil die Zentrale die bessere Wurzel anbietet, blockiert der Switch diesen Port (root-inconsistent) – der Server hängt damit ohne Weg zur Zentrale."]},
+    titel: "Server in der Filiale nicht erreichbar",
+    briefing: "Hallo,\nunser Server steht jetzt in der Filiale und ist von der Zentrale aus nicht mehr zu erreichen. Bitte prüfen Sie das.\n\nTimo Brenner",
+    symptom: "Guten Tag, wir haben den Server in die Filiale umgestellt und dort an den Switch angeschlossen. Seitdem erreicht der Verkauf in der Zentrale den Server nicht mehr. Der Server antwortet in der Filiale, die Switches sind über eine neue Leitung verbunden. Ich habe die Kabel geprüft und beide Switches neu gestartet, ohne Erfolg.",
+    erklaerung: "Root Guard schützt die gewollte Wurzel: Taucht an einem dafür markierten Port eine bessere Bridge-ID auf, blockiert der Switch den Port (root-inconsistent), statt die neue Wurzel zu übernehmen. Ist der Port aber der einzige Weg zur Zentrale, trennt er genau den Server ab. Richtig ist Root Guard nur an Ports, an denen kein besserer Switch die Wurzel werden darf – hier gehört die Zentrale mit der niedrigeren Priorität zur Wurzel, der Uplink bleibt normal.",
+    quelle: "IEEE 802.1D · Cisco Catalyst Software Configuration Guide: Spanning Tree Protocol (Root Guard, PortFast)",
+    lohn: {euro: 190, ruf: 4}});
+
+  /* ---- 3 · BPDU Guard schaltet den PortFast-Uplink ab ---- */
+  t({id: "stp-03", reihe: 25, kunde: "autohaus", karriere: 4, stufe: "AP2", vorlage: "standorte", vSeed: 233, minuten: 9,
+    injektoren: [], skills: ["lab.stp", "lab.switch", "lab.portsec"],
+    umbau(n){
+      const k = Modell.kabelAn(n, "srv", "eth0"); if (k) Modell.trennen(n, k.kabel.id);
+      Modell.verbinden(n, {geraet: "srv"}, {geraet: "sw2", port: "Fa0/3"});
+      leitung(n, "Fa0/4", "Fa0/4");
+      Modell.setzen(n, "sw1", "stp", {modus: "rapid-pvst", prioritäten: {"1": 4096}});
+      Modell.setzen(n, "sw2", "stp", {modus: "rapid-pvst", prioritäten: {"1": 8192}});
+      Modell.setzen(n, "sw2", "ports.Fa0/4.stp", {portfast: true, bpduguard: true});
+    },
+    zieleFn: () => [{typ: "erreichbar", von: "verkauf", nach: "srv", proto: "icmp",
+      text: "Der Verkauf erreicht den Server in der Filiale"}],
+    loesungFn: () => [
+      {aktion: "errdisable", geraet: "sw2", port: "Fa0/4",
+       text: "SW-Filiale: den durch BPDU Guard abgeschalteten Port Fa0/4 zurücksetzen (shutdown / no shutdown)."},
+      {geraet: "sw2", setzen: {"ports.Fa0/4.stp": null},
+       text: "SW-Filiale: BPDU Guard am Uplink entfernen – dort hängt ein Switch, kein Endgerät."}],
+    hilfen: {frage: ["Ein Port, der eben noch lief, ist plötzlich „err-disabled“. Was hat den Switch dazu gebracht, ihn abzuschalten?"],
+      bereich: [{geraet: "sw2", port: "Fa0/4"}],
+      konkret: ["Am Uplink Fa0/4 von SW-Filiale sind PortFast und BPDU Guard aktiv. Die Zentrale schickt dort BPDUs – BPDU Guard hält das für ein fremdes Gerät und schaltet den Port ab."]},
+    titel: "Uplink nach Umbau plötzlich abgeschaltet",
+    briefing: "Hallo,\nseit der Umstellung in der Filiale ist der Server dort nicht mehr erreichbar, und am Switch leuchtet ein Port nicht mehr. Bitte prüfen Sie das.\n\nTimo Brenner",
+    symptom: "Guten Tag, seit wir den Server in die Filiale umgestellt und die Switches neu verbunden haben, ist der Server von der Zentrale aus nicht erreichbar. Am Switch in der Filiale ist der Uplink dunkel, obwohl das Kabel steckt. Der Kollege hat den Port schon einmal ab- und wieder eingeschaltet, kurz darauf war er wieder aus. Die Zentrale selbst kommt ins Internet, nur der Server fehlt.",
+    erklaerung: "BPDU Guard ist für Endgeräte-Ports gedacht: Sobald dort eine BPDU ankommt, schaltet IOS den Port ab (err-disabled), damit niemand einen Switch an die Dose steckt. Auf einem Uplink zu einem anderen Switch ist das falsch – die BPDUs sind dort normal. Der Port bleibt aus, bis die Ursache behoben und der Port mit „shutdown“ / „no shutdown“ zurückgesetzt ist. Danach den BPDU Guard am Uplink entfernen.",
+    quelle: "IEEE 802.1D · Cisco Catalyst Software Configuration Guide: Spanning Tree Protocol (PortFast, BPDU Guard) · Fragen – Netzwerke planen (Wozu STP?)",
+    lohn: {euro: 185, ruf: 4}});
+})();
+
+/* ---------- Terminal-Hilfe: Spanning Tree anzeigen (Architektur § 30.4) ---------- */
+if (DATEN.hilfen && Array.isArray(DATEN.hilfen.VORSCHLAEGE)) {
+  DATEN.hilfen.VORSCHLAEGE.push(
+    {id: "link-ios-stp", bereich: "link", skills: ["lab.stp"], nurTyp: ["switch"],
+     befehl: "show spanning-tree", syntax: "show spanning-tree",
+     erklaerung: "Zeigt je VLAN die Wurzel (Root ID), die eigene Bridge-ID und jeden Port mit Rolle (Root/Desg/Altn) und Zustand (FWD/BLK). Blockierte Ports verhindern die Schleife.",
+     geraet: "ios", modus: ["priv"], ebene: 2, art: "pruefen", vorrang: 1});
+}
 
 /* ---- daten/subnetz-lehrplan.js ---- */
 "use strict";
@@ -27118,6 +28096,19 @@ DATEN.trainings = [
      "Die fehlende Route ergänzen (statisch oder über OSPF) und speichern.",
      "Erneut pingen und beide Routingtabellen gegenüberstellen."],
    quelle: "RFC 2328 (OSPFv2) · Cisco IOS IP Routing: OSPF Configuration Guide · Network – Lernfassung (§ 0: die Antwort braucht ebenfalls einen Weg)"},
+  /* Spanning Tree (Architektur § 30): BPDU Guard am Uplink. Die Instanz kommt aus dem Injektor
+     „stp-rootfalsch“ (lab.stp, Vorlage standorte); geübt wird, den abgeschalteten Port zu erkennen,
+     ihn zurückzusetzen und den Schutz dort zu entfernen, wo ein Switch und kein Endgerät hängt. */
+  {id: "tr-stp-bpdu-guard", titel: "Uplink nach fremdem Switch abgeschaltet", skill: "lab.stp", injektor: "stp-rootfalsch", geraet: "switch",
+   art: "stoerung", minuten: 9, geruest: true, niveau: "AP1",
+   beschreibung: "Ein Switchport ist plötzlich err-disabled, obwohl das Kabel steckt. Du prüfst den Portstatus, erkennst den BPDU Guard als Ursache, setzt den Port zurück und entfernst den Schutz an der Stelle, an der ein Switch und kein Endgerät hängt. Die konkreten Werte stehen im Auftrag.",
+   tipp: "PortFast und BPDU Guard sind für Endgeräte gedacht. Was passiert, wenn dort doch ein Switch BPDUs schickt?",
+   schritte: ["Am Switch den Portstatus prüfen: `show interfaces status` zeigt err-disabled statt connected.",
+     "Die Port-Konfiguration lesen: Ist PortFast mit BPDU Guard aktiv, obwohl dort ein Switch hängt?",
+     "Die Ursache beseitigen: fremdes Gerät abziehen oder den Guard am Uplink entfernen.",
+     "Den Port mit `shutdown` und `no shutdown` zurücksetzen und den Status erneut prüfen.",
+     "Mit einem Ping über den Uplink messen, ob der Weg wieder steht, und die Konfiguration speichern."],
+   quelle: "Fragen – Netzwerke planen · IEEE 802.1D · Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (root primary, PortFast, BPDU Guard, Root Guard)"},
 ];
 
 /* ---- daten/wiki.js ---- */
@@ -27848,8 +28839,8 @@ Object.assign(DATEN.wiki, {
         "<tr><td>Designated Port</td><td>leitet auf einem Segment weiter</td></tr>" +
         "<tr><td>Alternate Port</td><td>blockiert und springt bei Ausfall ein</td></tr></table>" +
         "<p>Der Weg wird über die Pfadkosten bewertet, klein gewinnt. Kurzverfahren (IEEE): 100 Mbit/s = 19, 1 Gbit/s = 4, 10 Gbit/s = 2. Cisco rechnet beim Langverfahren mit 20000 für 1 Gbit/s. Damit die Wurzel dort steht, wo du sie haben willst, setzt du die Priorität:</p>" +
-        "<pre>SW1(config)# spanning-tree vlan 10 root primary\nSW1# show spanning-tree vlan 10</pre>" +
-        "<p><b>Echtes IOS, nicht das Labor:</b> Beide Zeilen gehören auf echte Hardware. Das Labor kennt keinen <code>spanning-tree</code>-Befehl – STP ist dort <b>nicht nachgebaut</b>: Es lässt sich weder einstellen noch mit <code>show spanning-tree</code> anzeigen, und in der running-config steht keine STP-Zeile (dort stehen nur Befehle, die das Gerät selbst wieder annimmt).</p>"},
+        "<pre>SW1(config)# spanning-tree mode rapid-pvst\nSW1(config)# spanning-tree vlan 10 priority 4096\nSW1# show spanning-tree</pre>" +
+        "<p><b>Im Labor:</b> <code>spanning-tree vlan 10 priority 4096</code> setzt die Priorität (Schritte von 4096, kleiner gewinnt). <code>show spanning-tree</code> zeigt Wurzel, Bridge-ID, Rolle und Zustand jedes Ports; <code>show spanning-tree summary</code> zählt blockierte Ports. Der Modus wird mit <code>spanning-tree mode pvst</code> oder <code>spanning-tree mode rapid-pvst</code> eingeschaltet – fehlt die Zeile, ist STP aus und eine Schleife endet im Broadcast-Sturm.</p>"},
       {titel: "Zustände, Wartezeit und Schutz", html:
         "<p>Ein Port leitet nicht sofort weiter. Klassisches STP (802.1D) kennt fünf Zustände; bis zum Weiterleiten vergehen rund 30 bis 50 s.</p>" +
         "<table><tr><th>802.1D</th><th>RSTP (802.1w)</th><th>Was passiert</th></tr>" +
@@ -27858,7 +28849,19 @@ Object.assign(DATEN.wiki, {
         "<tr><td>Learning</td><td>Learning</td><td>die MAC-Tabelle füllt sich, weitergeleitet wird noch nicht</td></tr>" +
         "<tr><td>Forwarding</td><td>Forwarding</td><td>der Port arbeitet normal</td></tr>" +
         "<tr><td>Disabled</td><td>Discarding</td><td>der Port ist abgeschaltet, kein STP</td></tr></table>" +
-        "<p><b>RSTP</b> ist in unter einer Sekunde auf Forwarding, weil Nachbarn sich per Proposal und Agreement einigen. Ein Port zu einem Endgerät braucht keine Wartezeit: <code>spanning-tree portfast</code>, bei RSTP Edge-Port. Weil an einem Endgeräteport kein Switch hängen darf, schaltet <b>BPDU Guard</b> den Port ab, sobald dort doch BPDUs ankommen. <b>Root Guard</b> verhindert, dass ein fremder Switch die Wurzel wird. PortFast, BPDU Guard und Root Guard sind echte IOS-Konfiguration. STP ist im Labor <b>nicht nachgebaut</b>: Es gibt weder die Konfigurationsbefehle noch eine eigene <code>show spanning-tree</code>-Ausgabe.</p>"},
+        "<p><b>RSTP</b> ist in unter einer Sekunde auf Forwarding, weil Nachbarn sich per Proposal und Agreement einigen. Ein Port zu einem Endgerät braucht keine Wartezeit: <code>spanning-tree portfast</code>, bei RSTP Edge-Port. Weil an einem Endgeräteport kein Switch hängen darf, schaltet <b>BPDU Guard</b> den Port ab, sobald dort doch BPDUs ankommen (<code>spanning-tree bpduguard enable</code>). <b>Root Guard</b> (<code>spanning-tree rootguard</code>) verhindert, dass ein fremder Switch über diesen Port die Wurzel wird. Im Labor sind alle drei Port-Schalter vorhanden; ein durch BPDU Guard abgeschalteter Port bleibt err-disabled, bis du ihn mit <code>shutdown</code> und <code>no shutdown</code> zurücksetzt und die Ursache entfernst.</p>"},
+      {titel: "STP: Root, Rollen, Zustände", html:
+        "<p>Spanning Tree rechnet <b>je VLAN</b> einen Baum. Die Wurzel ist der Switch mit der kleinsten Bridge-ID: zuerst die Priorität (0–61440, Schritte von 4096), bei Gleichstand die kleinere MAC-Adresse. Jeder andere Switch wählt <b>einen Root-Port</b> – den Weg mit den kleinsten Pfadkosten zur Wurzel. Auf jedem Segment gibt es <b>einen Designated Port</b>; alle übrigen Ports werden <b>Alternate</b> und blockieren Datenverkehr. BPDUs laufen weiter, damit der Baum bei einem Ausfall neu gerechnet werden kann.</p>" +
+        "<table><tr><th>Begriff</th><th>Bedeutung im Labor</th></tr>" +
+        "<tr><td>Root ID</td><td>Priorität und MAC der gewählten Wurzel, z. B. <code>4097.0200.1111.2222</code></td></tr>" +
+        "<tr><td>Bridge ID</td><td>Priorität plus VLAN-Nummer (sys-id-ext) und eigene MAC</td></tr>" +
+        "<tr><td>Root-Port</td><td>der eine Weg zur Wurzel, Zustand Forwarding</td></tr>" +
+        "<tr><td>Designated</td><td>leitet auf seinem Segment, auch an Endgeräten</td></tr>" +
+        "<tr><td>Alternate</td><td>blockiert; wird bei Ausfall des Root-Ports aktiv</td></tr></table>" +
+        "<p>Ein Port leitet nicht sofort: Nach einer Änderung durchläuft er <b>Listening</b> (15 s) und <b>Learning</b> (15 s), erst dann <b>Forwarding</b>. RSTP handelt den Wechsel per Proposal/Agreement in etwa einer Sekunde aus. Der Startzustand gilt im Labor als konvergiert; die Wartezeit greift, wenn ein Link ausfällt und ein blockierter Port einspringt.</p>" +
+        "<pre>SW1(config)# spanning-tree mode rapid-pvst\nSW1(config)# spanning-tree vlan 10 priority 4096\nSW1(config)# interface Gi0/1\nSW1(config-if)# spanning-tree portfast\nSW1(config-if)# spanning-tree bpduguard enable\nSW1# show spanning-tree\nSW1# show etherchannel summary</pre>" +
+        "<p><b>EtherChannel</b> bündelt mehrere Leitungen zu einem logischen Link: <code>channel-group 1 mode active</code> (LACP aktiv), <code>passive</code> (nur antworten) oder <code>on</code> (ohne Verhandlung). Für STP zählt das Bündel als <b>ein</b> Link – zwei Kabel zwischen denselben Switches sind damit kein Kreis mehr. Fällt ein Mitglied aus, bleibt das Bündel aktiv, solange ein Port up ist.</p>" +
+        "<p><b>Grenzen:</b> Das Labor kennt <b>kein MST</b> (<code>spanning-tree mode mst</code>), kein <code>spanning-tree uplinkfast</code> und keinen <code>spanning-tree loopguard</code>. PVST+ spricht nicht mit echter Cisco-Hardware – die Anzeige ist ein Nachbau.</p>"},
     ],
     merksatz: "Redundanz ja, Schleife nein: dafür gibt es Spanning Tree.",
     pruefungstipp: "STP verhindert Schleifen und Broadcast-Stürme; LACP bündelt Leitungen, das ist etwas anderes.",
@@ -31269,6 +32272,11 @@ Spiel.hilfe = function(inst, o){
   const wahl = (o && o.skill) || null;
   const alt = inst.hilfeStufe || 0;
   const neu = Math.min(6, alt + 1);
+  /* Zentrale Sperre (L2): Sprossen 4–6 erst nach einem eigenen Versuch. Die Oberfläche sperrt
+     schon; hier gilt es auch für programmatische Aufrufe (netzplan, Tests, spätere Bausteine). */
+  if (neu >= 4 && typeof Spiel.hilfeErlaubt === "function" && !Spiel.hilfeErlaubt(inst, neu)) {
+    return {fehler: "versuch", grund: "Erst selbst versuchen: Die konkrete Hilfe gibt es nach einem eigenen Versuch (Verdacht oder Häkchen in der Leiter)."};
+  }
   if (neu > alt) {
     inst.hilfeStufe = neu;
     if (!Array.isArray(inst.hilfen)) inst.hilfen = [];
@@ -32558,9 +33566,9 @@ Spiel.INJEKTOREN = (() => {
      zeigen: Es kennt kein STP und keine BPDUs (src/sim/switch.js:5). Ehrlich bleibt der Endzustand,
      den BPDU Guard auf echtem IOS erzeugt: der Access-Port ist abgeschaltet. Der Injektor schaltet
      deshalb den Port administrativ ab (PORT_SHUTDOWN) und sagt in der Erklärung ausdrücklich, dass
-     STP/BPDU Guard hier nicht nachgebaut sind; gemessen: Ziel bricht, „no shutdown" heilt, und die
+     STP/BPDU Guard als Endzustand gezeigt werden (seit 4.0 ist beides gebaut); gemessen: Ziel bricht, „no shutdown" heilt, und die
      Wirkung (Port-Diff) ist von stp-doppelkabel (Kabel-Diff) verschieden. */
-  neu({name: "stp-rootfalsch", titel: "BPDU Guard: Port nach Fremdgerät abgeschaltet (nicht nachgebaut)",
+  neu({name: "stp-rootfalsch", titel: "BPDU Guard: Port nach Fremdgerät abgeschaltet (Endzustand)",
     skills: ["lab.stp", "lab.switch"], gruende: ["PORT_SHUTDOWN", "ARP_NO_REPLY", "TIMEOUT"], vorlagen: ["standorte"],
     passt: (n, r) => {
       /* Ein Client hängt an einem Switchport; ein zweiter erreichbarer Host ist das Messziel. */
@@ -32576,8 +33584,8 @@ Spiel.INJEKTOREN = (() => {
       text: name(n, k.geraet) + " " + k.port + ": Fremdgerät (kleiner Switch) abziehen und den Port wieder freigeben (no shutdown)."}],
     hilfen: (n, k) => ({frage: ["Der Platz ist plötzlich tot, obwohl das Kabel steckt. Was hat der Kollege an die Dose gesteckt – und was macht ein Switch-Port mit einem zweiten Switch daran?"],
       bereich: [{geraet: k.geraet, port: k.port}],
-      konkret: ["Am Port " + k.port + " von " + name(n, k.geraet) + " hängt ein fremdes Gerät. Auf echtem IOS schaltet BPDU Guard den Port ab (err-disabled); das Modell kennt kein STP – es zeigt den abgeschalteten Port. Gerät abziehen, Port wieder einschalten."]}),
-    erklaerung: "BPDU Guard schützt Access-Ports: Sobald dort ein Switch BPDUs schickt (weil jemand einen kleinen Switch an die Dose steckt), schaltet IOS den Port ab (err-disabled). Das Labor bildet Spanning Tree und BPDUs nicht nach – BPDU Guard ist hier nicht nachgebaut. Gezeigt wird der Endzustand: Der Port ist administratively down; erkennbar an „show ip interface brief“ und den fehlenden Antworten. Die Aufgabe ist, das Fremdgerät zu entfernen und den Port wieder einzuschalten.",
+      konkret: ["Am Port " + k.port + " von " + name(n, k.geraet) + " hängt ein fremdes Gerät. Auf echtem IOS schaltet BPDU Guard den Port ab (err-disabled); das Modell kennt STP und BPDU Guard seit 4.0. Dieser Fall zeigt den Endzustand: Gerät abziehen, Port wieder einschalten."]}),
+    erklaerung: "BPDU Guard schützt Access-Ports: Sobald dort ein Switch BPDUs schickt (weil jemand einen kleinen Switch an die Dose steckt), schaltet IOS den Port ab (err-disabled). Das Labor bildet Spanning Tree und BPDUs seit 4.0 nach („spanning-tree mode pvst|rapid-pvst“); dieser Injektor zeigt den Endzustand eines bereits abgeschalteten Ports, die echte BPDU-Guard-Übung ist das Handticket/Training. Gezeigt wird der Endzustand: Der Port ist administratively down; erkennbar an „show ip interface brief“ und den fehlenden Antworten. Die Aufgabe ist, das Fremdgerät zu entfernen und den Port wieder einzuschalten.",
     quelle: "Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (BPDU Guard, PortFast) · IEEE 802.1D"});
 
   return I;
@@ -41965,6 +42973,7 @@ UI.blatt = (() => {
    UI.ebenen.vlanPort(netz, id, port) → {art:"access", vlan} | {art:"trunk", erlaubt, nativ} | null
    UI.ebenen.zeichneZonen(schicht, netz, pos)      pos(id) → {x, y}
    UI.ebenen.zeichneKarten(schicht, netz, pos, ebene) → Map(id → Kärtchen-<g>)
+   UI.ebenen.routenZeilen(netz, g)              Routingkarte: C/S/OSPF-Zeilen (Daten, ohne DOM)
    Die Zeichenfunktionen liefern reine SVG-Knoten; das Verschieben übernimmt der Editor. */
 UI.ebenen = (() => {
   const LISTE = [
@@ -42290,7 +43299,7 @@ UI.ebenen = (() => {
     for (const [ip, e] of Object.entries(z)) { if (e && e.bis != null && e.bis <= uhr) continue; r.push(`${ip.padEnd(15)} ${IP.macCisco(e.mac || "")}`); }
     return r.sort((a, b) => IP.vergleich(a.split(" ")[0], b.split(" ")[0]));
   }
-  function routenZeilen(g){
+  function routenZeilen(netz, g){
     const k = g.running, r = [];
     for (const [p, i] of Object.entries(k.if || {})) {
       if (!IP.gueltig(i.ip) || !IP.maskeGueltig(i.maske)) continue;
@@ -42299,6 +43308,14 @@ UI.ebenen = (() => {
     for (const rt of k.routen || []) {
       const ziel = IP.maskeGueltig(rt.maske) ? `${rt.netz}/${IP.praefix(rt.maske)}` : rt.netz;
       r.push(`S ${ziel.padEnd(18)} ${rt.nh ? "via " + rt.nh : "→ " + (rt.aus || "?")}`);
+    }
+    /* Gelernte OSPF-Routen in derselben Zeilenform wie statische (Präfix, „via“ Next Hop), nur mit
+       O-Kennung. Ohne OSPF-Konfiguration liefert Sim.ospf.tabelle [] – die Karte bleibt wie bisher. */
+    let ospf = [];
+    try { if (typeof Sim !== "undefined" && Sim.ospf && typeof Sim.ospf.tabelle === "function") ospf = Sim.ospf.tabelle(netz, g.id) || []; } catch (e) { ospf = []; }
+    for (const rt of ospf) {
+      const ziel = `${rt.netz}/${rt.praefix != null ? rt.praefix : IP.praefix(rt.maske)}`;
+      r.push(`${rt.typ} ${ziel.padEnd(18)} ${rt.nh ? "via " + rt.nh : "→ " + (rt.aus || "?")}`);
     }
     return r;
   }
@@ -42309,7 +43326,7 @@ UI.ebenen = (() => {
       let k = null;
       if (ebene === "mac" && g.typ === "switch") k = karte(`MAC-Tabelle ${g.name}`, kuerzen(macZeilen(netz, g.id)), "leer – noch kein Verkehr");
       else if (ebene === "mac" && g.typ === "router") k = karte(`ARP-Cache ${g.name}`, kuerzen(arpZeilen(netz, g.id)), "leer – noch nichts aufgelöst");
-      else if (ebene === "routen" && (g.typ === "router" || g.typ === "firewall")) k = karte(`Routen ${g.name}`, kuerzen(routenZeilen(g)), "keine – nichts konfiguriert");
+      else if (ebene === "routen" && (g.typ === "router" || g.typ === "firewall")) k = karte(`Routen ${g.name}`, kuerzen(routenZeilen(netz, g)), "keine – nichts konfiguriert");
       else if (ebene === "routen" && Modell.HOST[g.typ]) {
         const i = Object.values(g.running.if || {})[0] || {};
         const t = i.dhcp ? "GW per DHCP" : i.gw ? `GW ${i.gw}` : "kein Gateway";
@@ -42346,7 +43363,7 @@ UI.ebenen = (() => {
   }
 
   return {LISTE, get aktuell(){ return holen(); }, setzen, gemerkt, fuerSkills, adresse, alleAdressen, zonen, zeichneZonen, vlanPort, vlanFarbe, erlaubtText,
-          zeichneKarten, platzieren, huelle};
+          zeichneKarten, platzieren, huelle, routenZeilen};
 })();
 
 /* ---- ui/editor-fach.js ---- */
@@ -46847,6 +47864,28 @@ UI.inspektor = (() => {
   }
 
   /* ---------- Routing ---------- */
+  /* Reine Aufbereitung des Routing-Reiters (ohne DOM, testbar): die wirksame Tabelle aus
+     Sim.routingTabelle – dort stehen C/L, S und die von der Simulation installierten OSPF-Routen –
+     ergänzt um Metrik und Next Hop aus Sim.ospf.tabelle. Ohne OSPF-Konfiguration bleiben `ospf`
+     und `nachbarn` leer; es entsteht keine leere Sektion und keine Fehlermeldung. */
+  function routingDaten(g, netz){
+    const o = (typeof Sim !== "undefined" && Sim.ospf) ? Sim.ospf : null;
+    const aktiv = !!(o && typeof o.istOspf === "function" && o.istOspf(g));
+    let tab = [];
+    try { if (typeof Sim !== "undefined" && typeof Sim.routingTabelle === "function") tab = Sim.routingTabelle(netz, g.id) || []; } catch (e) { tab = []; }
+    let ospf = [], nachbarn = [];
+    if (aktiv) {
+      try { ospf = o.tabelle(netz, g.id) || []; } catch (e) { ospf = []; }
+      try { nachbarn = o.nachbarn(netz, g.id) || []; } catch (e) { nachbarn = []; }
+    }
+    const zeilen = tab.map(r => {
+      const l = ospf.find(x => x.netz === r.netz && x.maske === r.maske);
+      return {typ: r.typ === "S" && r.netz === "0.0.0.0" && r.maske === "0.0.0.0" ? "S*" : (r.typ || "C"),
+              ziel: `${r.netz}/${r.praefix}`, metrik: l && l.metrik != null ? l.metrik : null,
+              nh: r.nh || null, aus: r.aus || null};
+    });
+    return {zeilen, nachbarn, ospf: aktiv};
+  }
   function routing(K, g, el){
     const routen = g.running.routen || [];
     const ifs = Object.keys(g.running.if);
@@ -46865,14 +47904,25 @@ UI.inspektor = (() => {
         const f = el.querySelector('[data-key="neu.route.netz"]'), m = el.querySelector('[data-key="neu.route.maske"]');
         if (f && m) { f.value = "0.0.0.0"; m.value = "0.0.0.0"; el.querySelector('[data-key="neu.route.nh"]')?.focus(); }
       }, "klein geist", "0.0.0.0/0 – alles, wofür es keine genauere Route gibt"))));
-    if (typeof Sim !== "undefined" && Sim.routingTabelle) {
-      const t = Sim.routingTabelle(K.netz, g.id);
-      el.append(abschnitt("Routingtabelle (wirksam)",
-        t.length ? h("table", {class: "in-tabelle mono"}, h("tbody", {}, t.map(r => h("tr", {},
-          h("td", {class: "in-code-" + r.typ}, r.typ === "S" && r.praefix === 0 ? "S*" : r.typ),
-          h("td", {}, `${r.netz}/${r.praefix}`), h("td", {}, r.nh ? "via " + r.nh : r.aus || ""))))) : hinweis("Leer – keine Schnittstelle ist eingeschaltet und adressiert."),
-        hinweis("C = direkt angeschlossen, S = statisch, S* = Default-Route. Längster passender Präfix gewinnt.", "klein")));
-    }
+    /* Eine Tabelle für den wirksamen Stand: statische und gelernte OSPF-Routen stehen nebeneinander,
+       OSPF-Zeilen nennen Metrik und Next Hop wie „show ip route“ ([110/Metrik] via …). */
+    const d = routingDaten(g, K.netz);
+    el.append(abschnitt("Routingtabelle (wirksam)",
+      d.zeilen.length ? h("table", {class: "in-tabelle mono"}, h("tbody", {}, d.zeilen.map(r => h("tr", {},
+        h("td", {class: String(r.typ).startsWith("O") ? "in-code-O" : "in-code-" + r.typ}, r.typ),
+        h("td", {}, r.ziel),
+        h("td", {class: "rechts", title: "Metrik"}, r.metrik == null ? "—" : String(r.metrik)),
+        h("td", {class: "in-gegen"}, r.nh ? "via " + r.nh : r.aus || ""))))) :
+        hinweis("Leer – keine Schnittstelle ist eingeschaltet und adressiert."),
+      hinweis("C = direkt angeschlossen, L = lokale Adresse, S = statisch, S* = Default-Route, O = OSPF im eigenen Gebiet, O IA = aus einem anderen Gebiet, O*E2 = OSPF-Default. Die Zahl ist die Metrik; der längste passende Präfix gewinnt.", "klein")));
+    /* OSPF-Nachbarn (Architektur § 29.5): kurze Übersicht – die Detailquelle bleibt die Konsole. */
+    if (d.ospf) el.append(abschnitt("OSPF-Nachbarn",
+      d.nachbarn.length ? h("table", {class: "in-tabelle"}, h("tbody", {}, d.nachbarn.map(n => h("tr", {},
+        h("td", {class: "mono"}, n.routerId),
+        h("td", {}, n.zustand || n.state || "Down"),
+        h("td", {class: "mono"}, n.ifc || n.ifcName || "—"))))) :
+        hinweis("Noch keine Nachbarn. OSPF braucht auf beiden Seiten dieselbe Area, ein eingeschaltetes Interface und darf dort nicht passiv sein.", "klein"),
+      hinweis("Details (Dead Time, Adresse, Priorität): <code>show ip ospf neighbor</code> in der Konsole.", "klein")));
     if (!ifs.length) el.append(hinweis("Keine Schnittstellen."));
   }
 
@@ -47046,7 +48096,7 @@ UI.inspektor = (() => {
           w => neu(Object.assign({}, nat, {weiterleitung: [...(nat.weiterleitung || []), {proto: "tcp", aussenPort: +w.aussenPort, ziel: w.ziel, zielPort: +w.zielPort}]})), "Anlegen")));
   }
 
-  return {zeigen, leeren, reiter, kabel, zone, _intern: {adrLesen, adrText, regelText, vlanListe, pruefeWert}};
+  return {zeigen, leeren, reiter, kabel, zone, _intern: {adrLesen, adrText, regelText, vlanListe, pruefeWert, routingDaten}};
 })();
 
 /* ---- ui/juice.js ---- */

@@ -31,9 +31,32 @@ Die neuen Gründe `IPV6_DISABLED`, `NO_IP6`, `NDP_NO_REPLY`, `RA_MISSING`, `NO_I
 `Sim.GRUENDE`. IPv6-Routing, ACL6, DHCPv6, SLAAC/RA und Privacy Extensions sind **nicht** gebaut;
 das sagen Vertrag und Tests ausdrücklich.
 
+**OSPFv2 (Vertrag § 29).** Router sprechen OSPF über Multicast (224.0.0.5/6), bilden
+Nachbarschaften bis FULL, tauschen LSA/DBD/LSR/LSU, rechnen SPF und installieren `O`/`O IA`/`O*E2`
+mit Administrative Distanz 110. Die Konsole hat `config-router` (`router ospf`, `network … area`,
+`passive-interface`, `default-information originate`, `ip ospf cost/priority/hello/dead`) und
+`show ip ospf neighbor/database/interface`, `show ip protocols`. Zwei Handtickets, ein Training
+und ein Wiki-Abschnitt belegen die Wirkung.
+
+**Prüfungsmodus 4.0 (Vertrag § 31).** AP1 (2×90 min), AP2 (2 Teile à 90 min), WiSo (60 Fragen,
+60 min) und eine Projektmappe mit acht Phasen (Lastenheft bis Fachgespräch, 100 Punkte) sind
+spielbar. Punkte, IHK-Notenschlüssel, Timer, Markieren, Review und „Schwachstelle üben“ sind
+nachvollziehbar; Musterantworten erscheinen erst nach der Abgabe.
+
+**Lehrplan (Vertrag § 32).** Die 30 Fertigkeiten sind LF1–12 zugeordnet; eine Ansicht zeigt
+Kompetenzstand, Lücken und den nächsten Schwerpunkt. Die Zuordnung ist didaktisch, nicht amtlich.
+
+**A11y und Didaktik.** Ergebnis-/Hub-/Übergabe-Dialoge teilen einen Rahmen mit Fokusfalle, Esc,
+Fokus-Rückgabe und `inert`; die Leiste ist tastaturfähig; die Hilfeleiste hat 44-px-Ziele und
+14-px-Text; „Groß“ vergrößert die Schrift. Ein Fehlversuch stuft nur die gescheiterte Fertigkeit
+und höchstens um einen Kasten zurück; die Sprossen 4–6 öffnen erst nach einem eigenen Versuch
+(zentral in `Spiel.hilfe`, nicht nur in der Oberfläche). Der Ergebnisbildschirm hat drei Blöcke,
+„Meine Ergebnisse“ hält den Code fest.
+
 **Ehrliche Grenzen.** Die Einzeldatei und die Doku-Seiten werden erst am Ende der Welle neu gebaut;
 bis dahin beschreibt `STAND.md` den Quellstand, nicht die veröffentlichte Seite. Der Windows-Build
-und die `.exe` wurden in dieser Sitzung nicht geprüft.
+und die `.exe` wurden in dieser Sitzung nicht geprüft. OSPF ist auf Single-Area genau, Multi-Area
+vereinfacht (keine Summary-LSAs); DR/BDR und periodische Hellos sind vereinfacht.
 
 ---
 

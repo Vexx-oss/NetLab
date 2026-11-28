@@ -6,7 +6,7 @@
          die Ausnahmen sind namentlich geführt und dürfen keine Zuordnung haben.
          lab.stp ist eine dritte, BENANNTE Ausnahme: Das Modell kennt kein Spanning Tree
          (src/sim/switch.js:5); ehrlich sind nur zwei Fälle – die Doppelverkabelung mit echtem
-         Broadcast-Sturm (stp-doppelkabel) und der BPDU-Guard-Endzustand als „nicht nachgebaut“
+         Broadcast-Sturm (stp-doppelkabel, STP ist standardmäßig aus) und der BPDU-Guard-Endzustand (STP ist seit 4.0 gebaut)
          markierter Portabschaltung. Die beiden früher zusätzlich gelisteten L3-Routing-Schleifen
          (schleife, route-kreis-ttl) sind KEINE STP-Fälle und zählen deshalb nicht mehr.
      (b) Kein Injektor ist ein Duplikat eines anderen: Die Wirkung wird gemessen, nicht beschrieben.
@@ -22,7 +22,7 @@ gruppe("Injektoren: Matrix S7", () => {
   const AUSNAHME_KEIN = { "lab.ipv6": "§17.1: kein Paket-Sim-Modell", "lab.wlan": "§17.1: kein Funk-Modell" };
   /* Eine benannte Ausnahme von der Drei-Zuordnungen-Regel: ehrlich sind nur zwei L2-Fälle. */
   const AUSNAHME_DRITTE = {
-    "lab.stp": "Modell kennt kein STP (src/sim/switch.js:5) – ehrlich sind nur die Doppelverkabelung (STORM) und der als „nicht nachgebaut“ markierte BPDU-Guard-Fall; L3-Routing-Schleifen zählen nicht als STP.",
+    "lab.stp": "STP ist seit 4.0 gebaut, aber per Standard aus (der Sturm bleibt sichtbar). Die Doppelverkabelung zeigt den STORM, der BPDU-Guard-Fall den Endzustand; L3-Routing-Schleifen zählen nicht als STP.",
   };
   const zuordnung = () => {
     const z = {};
@@ -46,7 +46,7 @@ gruppe("Injektoren: Matrix S7", () => {
     erwarte.gleich(stp, ["stp-doppelkabel", "stp-rootfalsch"], "lab.stp-Injektoren");
     const erklaerung = String((Spiel.INJEKTOREN["stp-rootfalsch"] || {}).erklaerung || "");
     erwarte.passt(erklaerung, /BPDU Guard/i, "stp-rootfalsch erklärt den BPDU-Guard-Fall");
-    erwarte.passt(erklaerung, /nicht nachgebaut/i, "und markiert ihn ausdrücklich als im Modell nicht nachgebaut");
+    erwarte.passt(erklaerung, /Endzustand|abgeschaltet/i, "und markiert ihn als Endzustand (STP/BPDU Guard sind seit 4.0 gebaut)");
     for (const l3 of ["schleife", "route-kreis-ttl"]) {
       const inj = Spiel.INJEKTOREN[l3] || {};
       erwarte.falsch((inj.skills || []).includes("lab.stp"), l3 + " ist eine Routing-Schleife und nennt lab.stp nicht mehr");
@@ -102,7 +102,7 @@ gruppe("Injektoren: Matrix S7", () => {
     {name: "nas-rechte-falsch", vorlagen: ["standorte"], grund: "SERVICE_OFF"},
     /* WIS-04: stp-rootfalsch war die zweite Doppelverkabelung. Er ist jetzt der ehrliche
        BPDU-Guard-Endzustand: Das Modell schaltet den Port ab (PORT_SHUTDOWN), die Erklärung
-       sagt ausdrücklich, dass STP/BPDU Guard nicht nachgebaut sind. */
+       sagt ausdrücklich, dass STP/BPDU Guard seit 4.0 gebaut sind und dieser Fall den Endzustand zeigt. */
     {name: "stp-rootfalsch", vorlagen: ["standorte"], grund: "PORT_SHUTDOWN"},
   ];
 

@@ -2,7 +2,10 @@
 /* ---------- Simulation: Switch ----------
    MAC-Lernen je VLAN (Alterung 300 s), Fluten unbekannter Ziele und Broadcasts im VLAN, Access- und Trunk-Ports
    (802.1Q-Tag nur auf dem Trunk, Native VLAN ungetaggt, erlaubte VLANs), VLAN-Datenbank (flash), Port-Security,
-   SVI (Verwaltungsadresse mit ip default-gateway). Kein Spanning Tree: Eine Schleife endet im Broadcast-Sturm. */
+   SVI (Verwaltungsadresse mit ip default-gateway).
+   Spanning Tree ist aus, solange `running.stp` fehlt (alte Spielstände und der Notfall bleiben so): Dann endet
+   eine Schleife im Broadcast-Sturm. Mit `spanning-tree mode pvst|rapid-pvst` blockiert Sim.stp (Architektur § 30)
+   redundante Ports; EtherChannel zählt dort als ein Link. BPDUs werden nie als Daten weitergeleitet. */
 Sim.switch = (() => {
   const L3 = () => Sim.l3;
   const native = pc => +pc.nativeVlan || 1;
@@ -28,6 +31,10 @@ Sim.switch = (() => {
 
   function empfangen(L, g, port, f){
     const pc = g.running.ports[port]; if (!pc || !f.eth) return;
+    /* BPDUs gehören Spanning Tree: auswerten, nie lernen und nie fluten. */
+    if (f.bpdu) { Sim.stp.empfangen(L, g, port, f); return; }
+    Sim.stp.bereit(L, g);
+    if (Sim.stp.istAus(L.netz, g, port)) return;              /* BPDU Guard hat den Port abgeschaltet */
     const tag = f.eth.vlan;
     let v;
     if (pc.modus === "trunk") {
@@ -48,6 +55,7 @@ Sim.switch = (() => {
       Sim._log(L, "verwerfen", g.id, port, f, `VLAN ${v} gibt es in der VLAN-Datenbank von ${g.name} nicht (show vlan brief). ${port} ist dafür inaktiv, der Frame wird verworfen.`, {grund: "DROP_VLAN"});
       return;
     }
+    if (!Sim.stp.darfEmpfangen(L, g, port, v)) return;
     if (snoopingVerwirft(L, g, port, f)) return;
     if (pc.modus !== "trunk" && pc.portSecurity && !portSec(L, g, port, pc, f)) return;
     lernen(L, g, v, f.eth.src, port, f);
@@ -118,6 +126,7 @@ Sim.switch = (() => {
     const e = tab(L, g, v)[dst];
     if (e && e.bis > L.t) {
       if (e.port === inPort) { Sim._log(L, "verwerfen", g.id, inPort, f, `${g.name}: Das Ziel ${dst} liegt am selben Port ${inPort}. Nichts weiterzuleiten.`, {harmlos: true}); return; }
+      if (!Sim.stp.darfSenden(L, g, e.port, v)) return;
       Sim._log(L, "weiterleiten", g.id, e.port, f, `${g.name} kennt ${dst} an ${e.port} (VLAN ${v}) und leitet den Frame gezielt dorthin.`);
       aus(L, g, e.port, v, f);
       return;
@@ -125,18 +134,36 @@ Sim.switch = (() => {
     fluten(L, g, v, inPort, f, true);
   }
   function aus(L, g, p, v, f){
-    const pc = g.running.ports[p], c = Sim._kopie(f);
+    /* EtherChannel: ein ausgefallenes Mitglied wird durch ein anderes ersetzt; ist kein Port up,
+       gibt es keinen Ausgang (Grund ETHERCHANNEL_DOWN, in Sim.stp.ausgang protokolliert). */
+    const ziel = Sim.stp.ausgang(L, g, p);
+    if (!ziel) return false;
+    const pc = g.running.ports[ziel], c = Sim._kopie(f);
     c.eth.vlan = pc && pc.modus === "trunk" && v !== native(pc) ? v : null;
-    return Sim._senden(L, g.id, p, c);
+    return Sim._senden(L, g.id, ziel, c);
   }
   function fluten(L, g, v, inPort, f, unbekannt){
     const ziele = [], lassen = [];
+    /* Ports zu logischen Ports bündeln: ein EtherChannel wird genau einmal geflutet. */
+    const gruppen = new Map();
     for (const x of Sim._adj(L)[g.id] || []) {
       if (x.port === inPort) continue;
       const pc = g.running.ports[x.port]; if (!pc) continue;
-      const traegt = pc.modus === "trunk" ? erlaubt(pc, v) : (+pc.accessVlan || 1) === v;
-      const oben = !Sim._linkGrund(L, g.id, x.port);
-      if (traegt && oben) ziele.push(x.port); else lassen.push({port: x.port, pc, traegt, oben});
+      const lk = Sim.stp.logisch(g, x.port);
+      let e = gruppen.get(lk);
+      if (!e) { e = {lk, ports: [], pc}; gruppen.set(lk, e); }
+      e.ports.push(x);
+    }
+    const eigenerEingang = Sim.stp.logisch(g, inPort);
+    for (const [lk, e] of gruppen) {
+      if (lk === eigenerEingang) continue;                    /* nicht auf demselben Bündel zurück */
+      const pc = g.running.ports[e.ports[0].port];
+      const traegt = e.ports.some(x => { const p = g.running.ports[x.port]; return p && (p.modus === "trunk" ? erlaubt(p, v) : (+p.accessVlan || 1) === v); });
+      const oben = e.ports.some(x => !Sim._linkGrund(L, g.id, x.port));
+      if (traegt && oben) {
+        if (!Sim.stp.darfSenden(L, g, e.ports[0].port, v)) continue;
+        ziele.push(e.ports.find(x => !Sim._linkGrund(L, g.id, x.port)).port);
+      } else lassen.push({port: e.ports[0].port, pc, traegt, oben});
     }
     const wohin = ziele.length ? ziele.join(", ") : "keinen weiteren Port";
     const text = unbekannt ? `${g.name} kennt ${f.eth.dst} in VLAN ${v} noch nicht und flutet den Frame an ${wohin}.`

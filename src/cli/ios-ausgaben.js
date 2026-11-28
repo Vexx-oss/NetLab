@@ -788,6 +788,114 @@
     return z2.join("\n");
   };
 
+  /* ---------- Spanning Tree und EtherChannel (Architektur § 30.5) ----------
+     Eine Quelle der Wahrheit ist Sim.stp (berechnet Wurzel, Rollen und Zustände aus Konfiguration
+     und Topologie). Die Anzeige erfindet nichts: Fehlt STP, sagt sie das. */
+  const ROLLE_TEXT = {root: "Root", designated: "Desg", alternate: "Altn", disabled: "Dis"};
+  const ZUSTAND_TEXT = {forwarding: "FWD", blocking: "BLK", listening: "LSN", learning: "LRN", disabled: "DIS"};
+  function bidTeile(id){
+    const s = String(id || ""), i = s.lastIndexOf(".");
+    return i < 0 ? {prio: s, mac: ""} : {prio: s.slice(0, i), mac: s.slice(i + 1)};
+  }
+  function stpSim(s){
+    const sim = h.sim && h.sim();
+    if (!sim || !sim.stp) return null;
+    return sim.stp;
+  }
+  Z.spanningTree = s => {
+    const g = G(s);
+    if (!g.running.stp || !g.running.stp.modus)
+      return `% Spanning Tree ist auf ${g.running.hostname || g.name} aus (kein „spanning-tree mode“).\n% Ohne STP endet eine Schleife im Broadcast-Sturm.`;
+    const stp = stpSim(s);
+    if (!stp) return "% Die Simulation ist nicht geladen – ohne sie gibt es keinen Spanning-Tree-Zustand.";
+    const st = stp.stand(s.netz, s.id);
+    if (!st) return "% Spanning Tree ist auf diesem Gerät nicht aktiv.";
+    const out = [];
+    const vlans = Object.keys(st.vlans || {}).map(Number).sort((a, b) => a - b);
+    if (!vlans.length) return "% Kein VLAN in der Datenbank – Spanning Tree hat nichts zu tun.";
+    for (const vlan of vlans) {
+      const x = st.vlans[String(vlan)];
+      const r = bidTeile(x.rootId), b = bidTeile(x.bridgeId);
+      out.push("", `VLAN${pad(vlan, 4)}`);
+      out.push(`  Spanning tree enabled protocol ${x.modus === "rapid-pvst" ? "rstp" : "ieee"}`);
+      out.push(`  Root ID    Priority    ${r.prio}`, `             Address     ${IP.macCisco(r.mac)}`);
+      if (x.istRoot) out.push("             This bridge is the root");
+      out.push(`             Hello Time   ${Math.round(x.hello / 1000)} sec  Max Age ${Math.round(x.maxAge / 1000)} sec  Forward Delay ${Math.round(x.forwardDelay / 1000)} sec`);
+      out.push(`  Bridge ID  Priority    ${b.prio}  (priority ${stp.basisPrio(g, vlan)} sys-id-ext ${vlan})`,
+               `             Address     ${IP.macCisco(b.mac)}`);
+      out.push("", "Interface        Role Sts Cost      Prio.Nbr Type",
+               "---------------- ---- --- --------- -------- --------------------------------");
+      const reihen = Object.entries(x.ports).filter(([, p]) => p.rolle !== "disabled");
+      reihen.sort((a, b2) => {
+        const ia = a[0].startsWith("Po") ? Modell.PORTS.switch.indexOf(((g.running.channels || []).find(c => c.id === a[0]) || {}).ports?.[0]) : Modell.PORTS.switch.indexOf(a[0]);
+        const ib = b2[0].startsWith("Po") ? Modell.PORTS.switch.indexOf(((g.running.channels || []).find(c => c.id === b2[0]) || {}).ports?.[0]) : Modell.PORTS.switch.indexOf(b2[0]);
+        return ia - ib;
+      });
+      for (const [lk, p] of reihen) {
+        const zustand = stp.effektiv(p, x.modus, uhr(s.netz));
+        const typ = (p.rolle === "root" || p.rolle === "designated") && !lk.startsWith("Po") && (((g.running.ports[lk] || {}).stp || {}).portfast) ? "P2p Edge" : "P2p";
+        out.push(links(lk, 17) + links(ROLLE_TEXT[p.rolle] || p.rolle, 4) + " " + links(ZUSTAND_TEXT[zustand] || zustand, 3) + " " +
+                 links(String(p.cost), 10) + links(p.portId || "", 8) + " " + typ);
+      }
+    }
+    return out.join("\n").replace(/\n+$/, "");
+  };
+  Z.spanningTreeSummary = s => {
+    const g = G(s);
+    if (!g.running.stp || !g.running.stp.modus)
+      return `% Spanning Tree ist auf ${g.running.hostname || g.name} aus (kein „spanning-tree mode“).`;
+    const stp = stpSim(s);
+    if (!stp) return "% Die Simulation ist nicht geladen.";
+    const st = stp.stand(s.netz, s.id);
+    if (!st) return "% Spanning Tree ist auf diesem Gerät nicht aktiv.";
+    const out = [`Switch is in ${st.modus === "rapid-pvst" ? "rapid-pvst" : "pvst"} mode`];
+    const vlans = Object.keys(st.vlans || {}).map(Number).sort((a, b) => a - b);
+    const wurzeln = vlans.filter(v => st.vlans[String(v)].istRoot).map(v => `VLAN${pad(v, 4)}`);
+    out.push(`Root bridge for: ${wurzeln.length ? wurzeln.join(", ") : "kein VLAN (alle VLANs haben eine andere Wurzel)"}`, "");
+    out.push(links("Name", 22) + rechts("Blocking", 10) + rechts("Listening", 11) + rechts("Learning", 10) + rechts("Forwarding", 12));
+    out.push(links("-".repeat(20), 22) + rechts("--------", 10) + rechts("---------", 11) + rechts("--------", 10) + rechts("----------", 12));
+    for (const v of vlans) {
+      const x = st.vlans[String(v)], zaehl = {blocking: 0, listening: 0, learning: 0, forwarding: 0};
+      for (const p of Object.values(x.ports)) { const z = stp.effektiv(p, x.modus, uhr(s.netz)); if (z in zaehl) zaehl[z]++; }
+      out.push(links(`VLAN${pad(v, 4)}`, 22) + rechts(zaehl.blocking, 10) + rechts(zaehl.listening, 11) + rechts(zaehl.learning, 10) + rechts(zaehl.forwarding, 12));
+    }
+    const portfast = [], bpdu = [], rootg = [];
+    for (const p of Modell.PORTS.switch) {
+      const ps = (g.running.ports[p] || {}).stp || {};
+      if (ps.portfast) portfast.push(p);
+      if (ps.bpduguard) bpdu.push(p);
+      if (ps.rootguard) rootg.push(p);
+    }
+    out.push("", `PortFast is enabled on ${portfast.length} port${portfast.length === 1 ? "" : "s"}${portfast.length ? ": " + portfast.join(", ") : ""}`);
+    out.push(`BPDU Guard is enabled on ${bpdu.length} port${bpdu.length === 1 ? "" : "s"}${bpdu.length ? ": " + bpdu.join(", ") : ""}`);
+    out.push(`Root Guard is enabled on ${rootg.length} port${rootg.length === 1 ? "" : "s"}${rootg.length ? ": " + rootg.join(", ") : ""}`);
+    if (wurzeln.length) out.push("", `This bridge is the root of ${wurzeln.join(", ")}.`);
+    return out.join("\n");
+  };
+  Z.etherchannelSummary = s => {
+    const g = G(s), stp = stpSim(s);
+    const kanaele = stp ? stp.kanalZustand(s.netz, g) : [];
+    const out = [
+      "Flags:  D - down        P - bundled in port-channel",
+      "        I - stand-alone s - suspended",
+      "        H - Hot-standby (LACP only)",
+      "        R - Layer3      S - Layer2",
+      "        U - in use      f - failed to allocate aggregator",
+      "",
+      `Number of channel-groups in use: ${kanaele.length}`,
+      `Number of aggregators:           ${kanaele.length}`,
+      "", "Group  Port-channel  Protocol    Ports",
+      "------+-------------+-----------+--------------------------------------------"
+    ];
+    for (const c of kanaele) {
+      const prot = c.modus === "on" ? "-" : "LACP";
+      out.push(links(String(c.id).replace(/^Po/, ""), 6) + " " + links(`${c.id}(${c.up ? "SU" : "SD"})`, 12) + links(prot, 11) + " " +
+               c.ports.map(p => `${p.port}(${p.status})`).join(" "));
+    }
+    if (!kanaele.length) out.push("(kein EtherChannel konfiguriert)");
+    return out.join("\n");
+  };
+
   /* ---------- CDP (einfach: direkt verkabelte Switches und Router mit Link) ---------- */
   Z.cdp = s => {
     const g = G(s), jetztUhr = uhr(s.netz), z = ["Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge",
@@ -877,6 +985,13 @@
       if (k.trunkErlaubt !== "all" && Array.isArray(k.trunkErlaubt)) z.push(` switchport trunk allowed vlan ${k.trunkErlaubt.length ? h.vlanListeText(k.trunkErlaubt) : "none"}`);
       if (k.modus === "trunk") z.push(" switchport mode trunk");
       else if (Number(k.accessVlan) !== 1 || k.portSecurity || k.psVorgabe) z.push(" switchport mode access");
+      const kanal = ((g.running.channels || [])).find(c => Array.isArray(c.ports) && c.ports.includes(name));
+      if (kanal) z.push(` channel-group ${String(kanal.id).replace(/^Po/, "")} mode ${kanal.modus || "on"}`);
+      if (k.stp) {
+        if (k.stp.portfast) z.push(" spanning-tree portfast");
+        if (k.stp.bpduguard) z.push(" spanning-tree bpduguard enable");
+        if (k.stp.rootguard) z.push(" spanning-tree rootguard");
+      }
       z.push(...psZeilen(k));
       if (((g.running.snooping || {}).vertraut || []).includes(name)) z.push(" ip dhcp snooping trust");
       if (k.shutdown) z.push(" shutdown");
@@ -999,6 +1114,11 @@
     /* D3: ip ssh version 2 kennt der Parser heute nicht – ehrlich als Kommentar statt als Scheinbefehl. */
     if (k.sshSchluessel) z.push("! SSH aktiv – „ip ssh version 2“ folgt in 3.1 (CLI-05)");
     if (!r) {
+      if (k.stp && k.stp.modus) z.push(`spanning-tree mode ${k.stp.modus}`);
+      const prios = (k.stp && k.stp.prioritäten) || {};
+      for (const v of Object.keys(prios).map(Number).sort((a, b) => a - b))
+        z.push(`spanning-tree vlan ${v} priority ${prios[String(v)]}`);
+      if ((k.stp && k.stp.modus) || Object.keys(prios).length) z.push("!");
       if (k.snooping && k.snooping.an) z.push("ip dhcp snooping");
       z.push("!");
     }

@@ -2040,3 +2040,43 @@ Musterantworten; die Mappe ist als Ganzes speicherbar und exportierbar.
 Keine Bewertung durch einen Server, kein KI-Tutor, keine Note ohne nachvollziehbare Punkte.
 WiSo-Fragen sind eigene Formulierungen; Quellen (IHK-Rahmenplan, Gesetzestexte) werden genannt.
 Die Aufgaben sind Übungsmaterial, keine echten IHK-Prüfungen.
+
+## 32 · Fassung 4.0 — Lehrplan LF1–12 (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** FISI-Lehrkräfte können heute nicht nach Lernfeld auswählen; `Lernfeld`/`LF1–12`
+kam im Produkt nicht vor. Das Lernfeld-Mapping ist der kleinste gemeinsame Nenner für Unterricht.
+
+### 32.1 Datenform (additiv)
+
+```js
+DATEN.lehrplan = {
+  fassung: 1,
+  quelle: "KMK-Rahmenplan …",
+  lernfelder: [ { id:"LF3", titel, jahr:1|2|3, skills:["lab.link", …] } ]
+}
+```
+
+- Jede Fertigkeit aus `DATEN.skills` ist **genau einmal** zugeordnet; unbekannte IDs sind ein Fehler.
+- Lernfelder ohne Laborfertigkeit bleiben sichtbar und werden als Lücke benannt (kein stilles
+  Weglassen). 4.0 hat LF1/2/5/7/10/12 ohne Laborfertigkeit; das steht im Produkt.
+- Die Zuordnung ist didaktisch, nicht amtlich; sie ersetzt keinen schulischen Rahmenplan.
+
+### 32.2 Auswertung (`src/spiel/lehrplan.js`)
+
+`Spiel.lehrplan.lfVon(skill)`, `lfFuerTicket(ticket)`, `stand(karte)`, `empfehlung(karte)`,
+`apStand(karte)`. Reine Funktionen, keine Uhr, kein Zufall, kein DOM. `stand` liest die
+Kompetenzkarte (`Spiel.kompetenz.karte`) und liefert je Lernfeld `{gesamt, sichtbar, geuebt,
+sicher, gemeistert, anteil, leer}`; `empfehlung` wählt das sichtbare, nicht fertige Lernfeld mit
+dem niedrigsten Anteil.
+
+### 32.3 Oberfläche
+
+Neue Ansicht `lehrplan` (Dock, selbst registriert): Kopf, Filter „Jahr 1–3“ und „AP1/AP2“,
+Karten je Lernfeld mit Fortschrittsbalken und Fertigkeits-Chips (Zustand als Text + Form, nie
+Farbe allein), Überblickskarte mit AP1/AP2-Stand und „Im Lernstand üben“. Kein neuer Reiter im
+Labor, keine Änderung an `app.js`.
+
+### 32.4 Grenzen
+
+Keine Noten, keine Lerngruppen, kein Server. Die Lehrkraft kann die Zuordnung später durch eine
+eigene JSON-Datei ersetzen (gleiche Form); der Import ist in 4.0 noch nicht gebaut.

@@ -543,4 +543,17 @@ DATEN.trainings = [
      "Die fehlende Route ergänzen (statisch oder über OSPF) und speichern.",
      "Erneut pingen und beide Routingtabellen gegenüberstellen."],
    quelle: "RFC 2328 (OSPFv2) · Cisco IOS IP Routing: OSPF Configuration Guide · Network – Lernfassung (§ 0: die Antwort braucht ebenfalls einen Weg)"},
+  /* Spanning Tree (Architektur § 30): BPDU Guard am Uplink. Die Instanz kommt aus dem Injektor
+     „stp-rootfalsch“ (lab.stp, Vorlage standorte); geübt wird, den abgeschalteten Port zu erkennen,
+     ihn zurückzusetzen und den Schutz dort zu entfernen, wo ein Switch und kein Endgerät hängt. */
+  {id: "tr-stp-bpdu-guard", titel: "Uplink nach fremdem Switch abgeschaltet", skill: "lab.stp", injektor: "stp-rootfalsch", geraet: "switch",
+   art: "stoerung", minuten: 9, geruest: true, niveau: "AP1",
+   beschreibung: "Ein Switchport ist plötzlich err-disabled, obwohl das Kabel steckt. Du prüfst den Portstatus, erkennst den BPDU Guard als Ursache, setzt den Port zurück und entfernst den Schutz an der Stelle, an der ein Switch und kein Endgerät hängt. Die konkreten Werte stehen im Auftrag.",
+   tipp: "PortFast und BPDU Guard sind für Endgeräte gedacht. Was passiert, wenn dort doch ein Switch BPDUs schickt?",
+   schritte: ["Am Switch den Portstatus prüfen: `show interfaces status` zeigt err-disabled statt connected.",
+     "Die Port-Konfiguration lesen: Ist PortFast mit BPDU Guard aktiv, obwohl dort ein Switch hängt?",
+     "Die Ursache beseitigen: fremdes Gerät abziehen oder den Guard am Uplink entfernen.",
+     "Den Port mit `shutdown` und `no shutdown` zurücksetzen und den Status erneut prüfen.",
+     "Mit einem Ping über den Uplink messen, ob der Weg wieder steht, und die Konfiguration speichern."],
+   quelle: "Fragen – Netzwerke planen · IEEE 802.1D · Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (root primary, PortFast, BPDU Guard, Root Guard)"},
 ];

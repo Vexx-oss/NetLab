@@ -12,6 +12,7 @@
    UI.ebenen.vlanPort(netz, id, port) → {art:"access", vlan} | {art:"trunk", erlaubt, nativ} | null
    UI.ebenen.zeichneZonen(schicht, netz, pos)      pos(id) → {x, y}
    UI.ebenen.zeichneKarten(schicht, netz, pos, ebene) → Map(id → Kärtchen-<g>)
+   UI.ebenen.routenZeilen(netz, g)              Routingkarte: C/S/OSPF-Zeilen (Daten, ohne DOM)
    Die Zeichenfunktionen liefern reine SVG-Knoten; das Verschieben übernimmt der Editor. */
 UI.ebenen = (() => {
   const LISTE = [
@@ -337,7 +338,7 @@ UI.ebenen = (() => {
     for (const [ip, e] of Object.entries(z)) { if (e && e.bis != null && e.bis <= uhr) continue; r.push(`${ip.padEnd(15)} ${IP.macCisco(e.mac || "")}`); }
     return r.sort((a, b) => IP.vergleich(a.split(" ")[0], b.split(" ")[0]));
   }
-  function routenZeilen(g){
+  function routenZeilen(netz, g){
     const k = g.running, r = [];
     for (const [p, i] of Object.entries(k.if || {})) {
       if (!IP.gueltig(i.ip) || !IP.maskeGueltig(i.maske)) continue;
@@ -346,6 +347,14 @@ UI.ebenen = (() => {
     for (const rt of k.routen || []) {
       const ziel = IP.maskeGueltig(rt.maske) ? `${rt.netz}/${IP.praefix(rt.maske)}` : rt.netz;
       r.push(`S ${ziel.padEnd(18)} ${rt.nh ? "via " + rt.nh : "→ " + (rt.aus || "?")}`);
+    }
+    /* Gelernte OSPF-Routen in derselben Zeilenform wie statische (Präfix, „via“ Next Hop), nur mit
+       O-Kennung. Ohne OSPF-Konfiguration liefert Sim.ospf.tabelle [] – die Karte bleibt wie bisher. */
+    let ospf = [];
+    try { if (typeof Sim !== "undefined" && Sim.ospf && typeof Sim.ospf.tabelle === "function") ospf = Sim.ospf.tabelle(netz, g.id) || []; } catch (e) { ospf = []; }
+    for (const rt of ospf) {
+      const ziel = `${rt.netz}/${rt.praefix != null ? rt.praefix : IP.praefix(rt.maske)}`;
+      r.push(`${rt.typ} ${ziel.padEnd(18)} ${rt.nh ? "via " + rt.nh : "→ " + (rt.aus || "?")}`);
     }
     return r;
   }
@@ -356,7 +365,7 @@ UI.ebenen = (() => {
       let k = null;
       if (ebene === "mac" && g.typ === "switch") k = karte(`MAC-Tabelle ${g.name}`, kuerzen(macZeilen(netz, g.id)), "leer – noch kein Verkehr");
       else if (ebene === "mac" && g.typ === "router") k = karte(`ARP-Cache ${g.name}`, kuerzen(arpZeilen(netz, g.id)), "leer – noch nichts aufgelöst");
-      else if (ebene === "routen" && (g.typ === "router" || g.typ === "firewall")) k = karte(`Routen ${g.name}`, kuerzen(routenZeilen(g)), "keine – nichts konfiguriert");
+      else if (ebene === "routen" && (g.typ === "router" || g.typ === "firewall")) k = karte(`Routen ${g.name}`, kuerzen(routenZeilen(netz, g)), "keine – nichts konfiguriert");
       else if (ebene === "routen" && Modell.HOST[g.typ]) {
         const i = Object.values(g.running.if || {})[0] || {};
         const t = i.dhcp ? "GW per DHCP" : i.gw ? `GW ${i.gw}` : "kein Gateway";
@@ -393,5 +402,5 @@ UI.ebenen = (() => {
   }
 
   return {LISTE, get aktuell(){ return holen(); }, setzen, gemerkt, fuerSkills, adresse, alleAdressen, zonen, zeichneZonen, vlanPort, vlanFarbe, erlaubtText,
-          zeichneKarten, platzieren, huelle};
+          zeichneKarten, platzieren, huelle, routenZeilen};
 })();

@@ -212,6 +212,10 @@ CLI.baeumeBauen = function(){
         S("vlan", "Show MAC address table for a VLAN", "nur ein VLAN", (s, a) => Z().macTabelle(s, false, {vlan: a.vlan}), {k: [P("<1-4094>", "zahl", "vlan", "VLAN ID", "z. B. 20", {min: 1, max: 4094})]})]})]}),
     S("port-security", "Show secure port information", "Port-Security je Port", (s, a) => Z().portSecurity(s, a.if), {nur: istSwitch, cr: true, k: [
       W("interface", "Show secure interface", "nur ein Port", {k: [P("IF", "if", "if", "", "", {arten: ["phys"]})]})]}),
+    S("spanning-tree", "Spanning tree status", "Spanning Tree: Wurzel, Rollen, Zustände und Kosten", s => Z().spanningTree(s), {nur: istSwitch, cr: true, k: [
+      S("summary", "Summary of spanning tree status", "Kurzfassung: Modus, Wurzel, blockierte Ports, Schutzfunktionen", s => Z().spanningTreeSummary(s))]}),
+    S("etherchannel", "EtherChannel information", "Link-Bündel (LACP) mit Mitgliedern und Zustand", s => Z().etherchannelSummary(s), {nur: istSwitch, cr: true, k: [
+      S("summary", "Summary of EtherChannel", "SU/SD je Bündel und die Mitglieder", s => Z().etherchannelSummary(s))]}),
     S("running-config", "Current operating configuration", "aktuelle Konfiguration im RAM", (s, a) => Z().showRun(s, a.if), {nur: priv, privOnly: true, cr: true, k: [
       W("interface", "Show interface configuration", "nur eine Schnittstelle", {k: [P("IF", "if", "if", "", "", {arten: ["phys", "sub", "svi"]})]})]}),
     S("startup-config", "Contents of startup configuration", "gesicherte Konfiguration im NVRAM", s => Z().showStart(s), {nur: priv, privOnly: true}),
@@ -425,6 +429,60 @@ CLI.baeumeBauen = function(){
       else alt[feld] = a.wert;
       if (alt[feld] === standard) delete alt[feld];
       h.setzen(s, pf + ".ospf", Object.keys(alt).length ? alt : null);
+      return "";
+    });
+  }
+
+  /* ---------- Spanning Tree und EtherChannel (Architektur § 30) ----------
+     running.stp fehlt = STP aus (so bleiben alte Spielstände und der Broadcast-Sturm-Notfall gültig).
+     „spanning-tree mode pvst|rapid-pvst“ schaltet ein. Prioritäten je VLAN, PortFast/BPDU Guard/
+     Root Guard je Port, EtherChannel über channel-group. */
+  function stpModus(s, a){
+    if (a.no) { h.setzen(s, "stp", null); return ""; }
+    if (a.modus !== "pvst" && a.modus !== "rapid-pvst") return fehler("% Incomplete command.");
+    const alt = tief(K(s).stp || {});
+    h.setzen(s, "stp", {modus: a.modus, prioritäten: alt.prioritäten || {}});
+    return "";
+  }
+  function stpPrioritaet(s, a){
+    if (a.no) {
+      const prios = Object.assign({}, ((K(s).stp || {}).prioritäten) || {});
+      delete prios[String(a.vlan)];
+      if (K(s).stp) h.setzen(s, "stp.prioritäten", prios);
+      return "";
+    }
+    if (!K(s).stp) return fehler("% Spanning Tree ist auf diesem Switch aus.",
+      "Erst „spanning-tree mode pvst“ oder „spanning-tree mode rapid-pvst“ – danach die Priorität je VLAN.");
+    if (+a.prio % 4096 !== 0)
+      return fehler("% Priority must be a multiple of 4096", "Erlaubt sind 0, 4096, 8192 … 61440 ( kleiner ist besser).");
+    const prios = Object.assign({}, ((K(s).stp || {}).prioritäten) || {});
+    prios[String(a.vlan)] = +a.prio;
+    h.setzen(s, "stp.prioritäten", prios);
+    return "";
+  }
+  function stpIf(feld, wert, standard){
+    return (s, a) => jedeIf(s, (n, pf, k) => {
+      const alt = Object.assign({}, (k && k.stp) || {});
+      const neu = a.no ? standard : wert;
+      if (neu === standard) delete alt[feld]; else alt[feld] = neu;
+      h.setzen(s, pf + ".stp", Object.keys(alt).length ? alt : null);
+      return "";
+    });
+  }
+  function channelGroup(s, a){
+    const id = "Po" + a.nr;
+    return jedeIf(s, (n) => {
+      let channels = tief(K(s).channels || []);
+      channels = channels.map(c => Object.assign({}, c, {ports: (c.ports || []).filter(p => p !== n)}))
+                         .filter(c => (c.ports || []).length);
+      if (!a.no) {
+        let c = channels.find(x => x.id === id);
+        if (!c) { c = {id, ports: [], modus: a.mode || "on"}; channels.push(c); }
+        c.modus = a.mode || c.modus || "on";
+        if (!c.ports.includes(n)) c.ports.push(n);
+        c.ports.sort((x, y) => Modell.PORTS.switch.indexOf(x) - Modell.PORTS.switch.indexOf(y));
+      }
+      h.setzen(s, "channels", channels.length ? channels : null);
       return "";
     });
   }
@@ -692,6 +750,15 @@ CLI.baeumeBauen = function(){
       W("vty", "Virtual terminal", "Fernzugang (Telnet/SSH)", {k: [P("<0-15>", "zahl", "von", "First Line number", "erste Leitung", {min: 0, max: 15, cr: true, f: lineWaehlen("vty"), k: [
         P("<1-15>", "zahl", "bis", "Last Line number", "letzte Leitung", {min: 1, max: 15})]})]})]}),
     noN(() => config.k),
+    /* Spanning Tree (Architektur § 30.5): global Modus und Priorität je VLAN. */
+    W("spanning-tree", "Spanning Tree Subsystem", "Spanning Tree ein- oder ausschalten und die Wurzel beeinflussen", {nur: istSwitch, noCr: true, f: stpModus, k: [
+      W("mode", "Spanning tree operating mode", "Protokollvariante wählen (schaltet STP ein)", {noCr: true, f: stpModus, k: [
+        W("pvst", "Per-VLAN Spanning Tree", "klassisches PVST+ (802.1D, 15 s Forward Delay)", {n: "modus", v: "pvst", f: stpModus}),
+        W("rapid-pvst", "Rapid Per-VLAN Spanning Tree", "RSTP je VLAN (802.1w, konvergiert in etwa 1 s)", {n: "modus", v: "rapid-pvst", f: stpModus})]}),
+      W("vlan", "VLAN spanning tree configuration", "Priorität eines VLANs setzen (kleiner ist besser)", {k: [
+        P("<1-4094>", "zahl", "vlan", "VLAN ID", "z. B. 1", {min: 1, max: 4094, k: [
+          W("priority", "Set the bridge priority for the spanning tree", "Bridge-Priorität (Schritte von 4096)", {noCr: true, f: stpPrioritaet, k: [
+            P("<0-61440>", "zahl", "prio", "Bridge priority", "0, 4096, 8192 … 61440", {min: 0, max: 61440})]})]})]})]}),
     W("vlan", "Vlan commands", "VLAN anlegen und in den VLAN-Modus wechseln", {nur: istSwitch, k: [
       P("WORD", "vlanliste", "vlans", "ISL VLAN IDs 1-4094", "VLAN-Nummer, z. B. 10 (oder 10,20)", {f: vlanCmd})]}),
   );
@@ -903,6 +970,19 @@ CLI.baeumeBauen = function(){
         W("autoconfig", "Obtain address using autoconfiguration", "SLAAC einschalten (im Piloten nicht gebaut)", {f: ipv6Auto})]})]}),
     noN(() => ifb.k),
     W("shutdown", "Shutdown the selected interface", "Schnittstelle abschalten (no shutdown = einschalten)", {f: shut}),
+    /* Spanning Tree am Port (Architektur § 30.5) und EtherChannel. */
+    W("spanning-tree", "Spanning Tree Subsystem", "PortFast, BPDU Guard und Root Guard an diesem Port", {nur: s => istSwitch(s) && nurPort(s), noCr: true,
+      f: (s, a) => jedeIf(s, (n, pf) => { h.setzen(s, pf + ".stp", null); return ""; }), k: [
+      W("portfast", "Enable PortFast on the interface", "sofort weiterleiten (nur zum Endgerät) und BPDU Guard ermöglichen", {noCr: true, f: stpIf("portfast", true, false)}),
+      W("bpduguard", "Enable BPDU guard on the interface", "Port abschalten, wenn hier eine BPDU ankommt", {noCr: true, f: stpIf("bpduguard", true, false), k: [
+        W("enable", "Enable BPDU guard", "BPDU Guard einschalten", {noCr: true, f: stpIf("bpduguard", true, false)})]}),
+      W("rootguard", "Enable Root guard on the interface", "diesen Port blockieren, wenn dahinter eine bessere Wurzel auftaucht", {noCr: true, f: stpIf("rootguard", true, false)})]}),
+    W("channel-group", "Add an interface to a channel group", "Ports zu einem EtherChannel bündeln (LACP)", {nur: s => istSwitch(s) && nurPort(s), noCr: true, f: channelGroup, k: [
+      P("<1-48>", "zahl", "nr", "Channel group number", "z. B. 1", {min: 1, max: 48, noCr: true, f: channelGroup, k: [
+        W("mode", "Etherchannel Mode of the interface", "Verhandlung: active/passive (LACP) oder on (erzwungen)", {k: [
+          W("active", "Enable LACP unconditionally", "LACP aktiv verhandeln (Gegenseite active oder passive)", {n: "mode", v: "active", f: channelGroup}),
+          W("passive", "Enable LACP only if a LACP device is detected", "nur antworten, nicht selbst verhandeln", {n: "mode", v: "passive", f: channelGroup}),
+          W("on", "Enable Etherchannel only", "Bündel erzwingen, ohne LACP", {n: "mode", v: "on", f: channelGroup})]})]})]}),
     W("switchport", "Set switching mode characteristics", "Einstellungen des Switch-Ports", {nur: nurPort, k: [
       W("access", "Set access mode characteristics of the interface", "Einstellungen im Access-Modus", {k: [
         W("vlan", "Set VLAN when interface is in access mode", "VLAN dieses Ports", {noCr: true, f: accessVlan, k: [

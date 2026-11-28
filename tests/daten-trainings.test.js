@@ -291,7 +291,7 @@ gruppe("Daten: Trainings", () => {
      verschieden sein (20 verschiedene Seeds je Karte), und jede gebaute Instanz muss den gepinnten
      Injektor als ersten Fall tragen – 52 × 20 = 1040/1040. Zusätzlich werden 20 explizite Seeds
      direkt über den Generator gebaut (Seed ist dort der Eingabewert, keine Ableitung). */
-  pruefe("WIS-02a: 20 verschiedene Seeds je Karte, 1060/1060 gepinnt", () => {
+  pruefe("WIS-02a: 20 verschiedene Seeds je Karte, 1080/1080 gepinnt", () => {
     const alt = {st: Spiel._st, einst: Spiel._einst, lz: Spiel._lz, trocken: Spiel._trocken,
       speicher: store.alles(), gen: Object.assign({}, Spiel.generierte)};
     const f = [];
@@ -339,8 +339,8 @@ gruppe("Daten: Trainings", () => {
       for (const k of Object.keys(Spiel.generierte)) if (!(k in alt.gen)) delete Spiel.generierte[k];
     }
     erwarte.gleich(f.slice(0, 10), []);
-    erwarte.gleich(geprueft, 53 * 20, "geprüfte Start-Bauten (53 Karten × 20 Seeds)");
-    erwarte.gleich(verschieden, 53 * 20, "verschiedene Seeds über alle Karten");
+    erwarte.gleich(geprueft, 54 * 20, "geprüfte Start-Bauten (54 Karten × 20 Seeds)");
+    erwarte.gleich(verschieden, 54 * 20, "verschiedene Seeds über alle Karten");
   });
 
   /* WIS-02a: Die gemessene Lücke (22 von 1040 direkten Seed-Bauten) entsteht, wenn der gepinnte
@@ -382,7 +382,7 @@ gruppe("Daten: Trainings", () => {
      aus dem Auftrag; geprüft wird: KEINE konkreten IPv4-Adressen (und bei der Betriebs-Karte kein
      festes Gerät „Server“, das die lan-Vorlage nicht hat). */
   /* WIS-02b-Rest (task-110): Die sechs W3-Karten waren nur die Stichprobe. Geprüft wird jetzt
-     GLOBAL über alle 53 Karten: kein konkretes IPv4- oder VLAN-Literal im sichtbaren Text (die
+     GLOBAL über alle 54 Karten: kein konkretes IPv4- oder VLAN-Literal im sichtbaren Text (die
      gepinnten Fälle zeigen andere Netze/VLANs), dafür ein Bezug auf die Werte des Auftrags.
      Falsifizierbar: die Gegenprobe schiebt ein Literal ein und erwartet rot; ein neues Literal in
      einer Karte macht den Lauf rot. */
@@ -398,7 +398,7 @@ gruppe("Daten: Trainings", () => {
     if (!/Auftrag|Aufgabe|\\bFall\\b|Szenario/i.test(text)) f.push("kein Bezug auf die Werte des Auftrags");
     return f;
   };
-  pruefe("WIS-02b global: alle 53 Karten ohne konkrete IPv4-/VLAN-Literale, mit Auftragsbezug", () => {
+  pruefe("WIS-02b global: alle 54 Karten ohne konkrete IPv4-/VLAN-Literale, mit Auftragsbezug", () => {
     const f = [];
     for (const t of alle) {
       for (const grund of textVerstoesse(t.titel, t.beschreibung, t.tipp, t.schritte)) f.push(t.id + ": " + grund);

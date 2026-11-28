@@ -855,6 +855,28 @@ UI.inspektor = (() => {
   }
 
   /* ---------- Routing ---------- */
+  /* Reine Aufbereitung des Routing-Reiters (ohne DOM, testbar): die wirksame Tabelle aus
+     Sim.routingTabelle – dort stehen C/L, S und die von der Simulation installierten OSPF-Routen –
+     ergänzt um Metrik und Next Hop aus Sim.ospf.tabelle. Ohne OSPF-Konfiguration bleiben `ospf`
+     und `nachbarn` leer; es entsteht keine leere Sektion und keine Fehlermeldung. */
+  function routingDaten(g, netz){
+    const o = (typeof Sim !== "undefined" && Sim.ospf) ? Sim.ospf : null;
+    const aktiv = !!(o && typeof o.istOspf === "function" && o.istOspf(g));
+    let tab = [];
+    try { if (typeof Sim !== "undefined" && typeof Sim.routingTabelle === "function") tab = Sim.routingTabelle(netz, g.id) || []; } catch (e) { tab = []; }
+    let ospf = [], nachbarn = [];
+    if (aktiv) {
+      try { ospf = o.tabelle(netz, g.id) || []; } catch (e) { ospf = []; }
+      try { nachbarn = o.nachbarn(netz, g.id) || []; } catch (e) { nachbarn = []; }
+    }
+    const zeilen = tab.map(r => {
+      const l = ospf.find(x => x.netz === r.netz && x.maske === r.maske);
+      return {typ: r.typ === "S" && r.netz === "0.0.0.0" && r.maske === "0.0.0.0" ? "S*" : (r.typ || "C"),
+              ziel: `${r.netz}/${r.praefix}`, metrik: l && l.metrik != null ? l.metrik : null,
+              nh: r.nh || null, aus: r.aus || null};
+    });
+    return {zeilen, nachbarn, ospf: aktiv};
+  }
   function routing(K, g, el){
     const routen = g.running.routen || [];
     const ifs = Object.keys(g.running.if);
@@ -873,14 +895,25 @@ UI.inspektor = (() => {
         const f = el.querySelector('[data-key="neu.route.netz"]'), m = el.querySelector('[data-key="neu.route.maske"]');
         if (f && m) { f.value = "0.0.0.0"; m.value = "0.0.0.0"; el.querySelector('[data-key="neu.route.nh"]')?.focus(); }
       }, "klein geist", "0.0.0.0/0 – alles, wofür es keine genauere Route gibt"))));
-    if (typeof Sim !== "undefined" && Sim.routingTabelle) {
-      const t = Sim.routingTabelle(K.netz, g.id);
-      el.append(abschnitt("Routingtabelle (wirksam)",
-        t.length ? h("table", {class: "in-tabelle mono"}, h("tbody", {}, t.map(r => h("tr", {},
-          h("td", {class: "in-code-" + r.typ}, r.typ === "S" && r.praefix === 0 ? "S*" : r.typ),
-          h("td", {}, `${r.netz}/${r.praefix}`), h("td", {}, r.nh ? "via " + r.nh : r.aus || ""))))) : hinweis("Leer – keine Schnittstelle ist eingeschaltet und adressiert."),
-        hinweis("C = direkt angeschlossen, S = statisch, S* = Default-Route. Längster passender Präfix gewinnt.", "klein")));
-    }
+    /* Eine Tabelle für den wirksamen Stand: statische und gelernte OSPF-Routen stehen nebeneinander,
+       OSPF-Zeilen nennen Metrik und Next Hop wie „show ip route“ ([110/Metrik] via …). */
+    const d = routingDaten(g, K.netz);
+    el.append(abschnitt("Routingtabelle (wirksam)",
+      d.zeilen.length ? h("table", {class: "in-tabelle mono"}, h("tbody", {}, d.zeilen.map(r => h("tr", {},
+        h("td", {class: String(r.typ).startsWith("O") ? "in-code-O" : "in-code-" + r.typ}, r.typ),
+        h("td", {}, r.ziel),
+        h("td", {class: "rechts", title: "Metrik"}, r.metrik == null ? "—" : String(r.metrik)),
+        h("td", {class: "in-gegen"}, r.nh ? "via " + r.nh : r.aus || ""))))) :
+        hinweis("Leer – keine Schnittstelle ist eingeschaltet und adressiert."),
+      hinweis("C = direkt angeschlossen, L = lokale Adresse, S = statisch, S* = Default-Route, O = OSPF im eigenen Gebiet, O IA = aus einem anderen Gebiet, O*E2 = OSPF-Default. Die Zahl ist die Metrik; der längste passende Präfix gewinnt.", "klein")));
+    /* OSPF-Nachbarn (Architektur § 29.5): kurze Übersicht – die Detailquelle bleibt die Konsole. */
+    if (d.ospf) el.append(abschnitt("OSPF-Nachbarn",
+      d.nachbarn.length ? h("table", {class: "in-tabelle"}, h("tbody", {}, d.nachbarn.map(n => h("tr", {},
+        h("td", {class: "mono"}, n.routerId),
+        h("td", {}, n.zustand || n.state || "Down"),
+        h("td", {class: "mono"}, n.ifc || n.ifcName || "—"))))) :
+        hinweis("Noch keine Nachbarn. OSPF braucht auf beiden Seiten dieselbe Area, ein eingeschaltetes Interface und darf dort nicht passiv sein.", "klein"),
+      hinweis("Details (Dead Time, Adresse, Priorität): <code>show ip ospf neighbor</code> in der Konsole.", "klein")));
     if (!ifs.length) el.append(hinweis("Keine Schnittstellen."));
   }
 
@@ -1054,5 +1087,5 @@ UI.inspektor = (() => {
           w => neu(Object.assign({}, nat, {weiterleitung: [...(nat.weiterleitung || []), {proto: "tcp", aussenPort: +w.aussenPort, ziel: w.ziel, zielPort: +w.zielPort}]})), "Anlegen")));
   }
 
-  return {zeigen, leeren, reiter, kabel, zone, _intern: {adrLesen, adrText, regelText, vlanListe, pruefeWert}};
+  return {zeigen, leeren, reiter, kabel, zone, _intern: {adrLesen, adrText, regelText, vlanListe, pruefeWert, routingDaten}};
 })();

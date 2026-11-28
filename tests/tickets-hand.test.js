@@ -26,9 +26,9 @@ gruppe("Tickets", () => {
      Ziel ist ≥10/≥8 mit echten Themen (Firewall/Log, DMZ, Port-Security, NAS/Sicherung, STP). */
   /* Welle 3 · S7 (Architektur § 17.5): Zielzahl des 2.1-Plans ist 76 Handtickets.
      4.0: OSPF-Welle ergänzt zwei Handtickets (ospf-01/ospf-02) → 78. */
-  pruefe("genau 78 handgeschriebene Tickets (2.1-Plan §4 + OSPF-Welle) – S7-Ausbau in tickets-3-5.js", () => {
-    erwarte.gleich(DATEN.tickets.length, 78, "Handticket-Bestand");
-    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 78, "IDs bleiben eindeutig");
+  pruefe("genau 81 handgeschriebene Tickets (2.1-Plan §4 + OSPF/STP-Wellen) – S7-Ausbau in tickets-3-5.js", () => {
+    erwarte.gleich(DATEN.tickets.length, 81, "Handticket-Bestand");
+    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 81, "IDs bleiben eindeutig");
   });
   pruefe("die drei S7-Tickets sind da, spielbar und tragen Lernziel, Quelle und Test", () => {
     const ids = ["storage-09", "storage-10", "storage-11"];

@@ -148,11 +148,9 @@
     /* ================= b) Lehrtext-Handlungen ================= */
     /* Handlungen und Befehle, die das Labor nicht kann: Sie dürfen nur mit ausdrücklichem
        „echtes Gerät“-Hinweis im selben Feld stehen. */
-    const NUR_ECHTS = /echten? (Geräten|Hardware|Systemen)|echtes (IOS|DNS|Windows)|echte Hardware|nicht das Labor|zum Nachschlagen/i;
+    const NUR_ECHTS = /echten? (Geräten|Hardware|Systemen)|echte Geräte|echtes (IOS|DNS|Windows)|echte Hardware|nicht das Labor|zum Nachschlagen/i;
     const LAB_UNMOEGLICH = [
-      {name: "STP als Handlung", muster: /(lass|lass\s+)[^.]{0,60}Spanning\s+Tree[^.]{0,60}blockieren|spanning-tree\s+(vlan|portfast|mode|root)/i},
-      {name: "STP auf echten Geräten", muster: /(Spanning\s+Tree[^.]{0,80}blockier|blockier[^.]{0,80}Spanning\s+Tree)/i},
-      {name: "IPv6-Konfiguration", muster: /\bipv6\s+(unicast-routing|address)\b/i},
+      {name: "IPv6-Routing/SLAAC als Handlung", muster: /IPv6-Routing|SLAAC\/RA|DHCPv6/i},
       {name: "switchport nonegotiate", muster: /switchport\s+nonegotiate/i},
       {name: "IPv6-Nachschlagebefehl", muster: /show\s+ipv6\s+neighbors|netsh\s+interface\s+ipv6/i},
       {name: "nslookup -type", muster: /nslookup\s+-type=/i},
@@ -428,14 +426,14 @@
          const baum = baumPfad("if", "switchport nonegotiate");
          erwarte.gleich(baum.getroffen, 1, "der Baum kennt nur switchport, nicht nonegotiate");
        }},
-      {name: "kein spanning-tree-Befehl; running-config enthält keinen Scheinbefehl", muster: /Labor kennt keinen\s+spanning-tree\s*-?\s*Befehl|das Labor zeigt STP nur/i,
+      {name: "STP ist gebaut: mode/priority laufen und stehen in der running-config", muster: /spanning-tree mode|STP ist gebaut|STP: Root/i,
        pruefe: () => {
          const n = netzMitAllen(), s = sitzungIn(n, "sw1", "config");
-         const r = CLI.eingabe(s, "spanning-tree vlan 10 root primary");
-         erwarte.wahr(UNBEKANNT.test(String(r.ausgabe || "")) || !!r.fehler, "Switch weist spanning-tree ab");
-         /* Scope-Transfer Lead 31.10.2026: § 6.1 Phantom-Regel – die running-config zeigt keine Scheinbefehle mehr,
-            die die eigene Konsole nicht einlesen kann. Die Wiki-Aussage zieht inhalt nach. */
-         erwarte.falsch(/spanning-tree/.test(CLI.runningConfig(n.geraete.sw1)), "STP steht nicht als Scheinbefehl in der running-config");
+         const r = CLI.eingabe(s, "spanning-tree mode pvst");
+         erwarte.falsch(!!r.fehler, "Switch nimmt spanning-tree mode an");
+         const p = CLI.eingabe(s, "spanning-tree vlan 10 priority 4096");
+         erwarte.falsch(!!p.fehler, "Switch nimmt die Priorität an");
+         erwarte.passt(CLI.runningConfig(n.geraete.sw1), /spanning-tree mode pvst/, "STP steht in der running-config");
        }},
       {name: "Sim-Auflösung ohne Cache, Konsole zeigt Cache", muster: /merkt sich die Antwort für die nächste Auflösung nicht/i,
        pruefe: () => {

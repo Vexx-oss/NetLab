@@ -242,7 +242,7 @@ Object.assign(DATEN.lehrtexte, {
   STORM: {
     titel: "Broadcast-Sturm",
     skill: "lab.stp",
-    E: "Im Netz gibt es eine Schleife zwischen Switches, und Spanning Tree ist nicht aktiv. Ein einziger Broadcast kreist dann endlos und vervielfacht sich an jedem Switch, denn Ethernet-Frames haben keine TTL. Die Simulation hat deshalb abgebrochen. Entferne die doppelte Verbindung – dieses Labor kennt kein STP, deshalb ist das hier der einzige Weg aus dem Sturm. Auf echten Geräten blockiert zusätzlich Spanning Tree einen der beiden Wege.",
+    E: "Im Netz gibt es eine Schleife zwischen Switches, und Spanning Tree ist nicht aktiv. Ein einziger Broadcast kreist dann endlos und vervielfacht sich an jedem Switch, denn Ethernet-Frames haben keine TTL. Die Simulation hat deshalb abgebrochen. Entferne die doppelte Verbindung – oder schalte STP ein: „spanning-tree mode pvst“ (im Labor ist STP per Standard aus, damit der Sturm sichtbar wird). Dann blockiert ein Port den zweiten Weg. Auf echten Geräten ist STP standardmäßig an.",
     AP1: "Layer-2-Schleife ohne STP: Broadcasts zirkulieren unbegrenzt, weil Schicht 2 keine TTL kennt, und das Netz ist überlastet. Redundante Wege nur mit STP.",
     AP2: "Labor: „Abbruch nach 5000 Ereignissen: … Das ist ein Broadcast-Sturm – eine Layer-2-Schleife ohne Spanning Tree.“ · echtes IOS mit Storm-Control: %STORM_CONTROL-3-SHUTDOWN: A packet storm was detected on …",
     quelle: "Fragen – Netzwerke planen (Wozu STP?) · IEEE 802.1D",
@@ -359,9 +359,9 @@ Object.assign(DATEN.lehrtexte, {
   "lab.ipv6": {
     titel: "IPv6: Adressen, Präfixe und NDP",
     skill: "lab.ipv6",
-    E: "IPv6-Adressen sind 128 Bit lang, hexadezimal in acht Blöcken geschrieben; führende Nullen fallen weg, und eine Folge von Nullblöcken darf einmal durch :: ersetzt werden. Statt einer Maske gibt es die Präfixlänge (üblich /64), einen Broadcast kennt IPv6 nicht, und die Nachbarschaft löst NDP mit ICMPv6 statt ARP. Die Interface-ID entsteht aus der MAC (EUI-64) oder zufällig als Privacy-Adresse (RFC 4941). Dieses Labor übt Adressierung, Präfixplanung und NDP-Grundlagen – keine IPv6-Konfiguration und kein paketweises Verhalten; Konfiguration und Paketprüfung gehören auf echte Geräte.",
-    AP1: "IPv6: 128-Bit-Adressen, Präfix statt Maske (/64 je LAN), Link-Local fe80::/10, Unique Local fc00::/7, Multicast ff00::/8; NDP (ICMPv6 133–136) übernimmt ARP und Router-Erkennung, die Interface-ID kommt aus EUI-64 oder als Privacy-Adresse (RFC 4941). Im Labor werden Adressierung, Planung und NDP-Grundlagen geübt – nicht Konfiguration, nicht paketweise simuliert.",
-    AP2: "Echtes IOS: show ipv6 interface brief → GigabitEthernet0/0 [up/up], fe80::1, 2001:db8:aa:10::1/64 · echtes IOS führt NDP und SLAAC aus; dieses Labor kennt den Befehl nicht und zeigt keine IPv6-Pakete.",
+    E: "IPv6-Adressen sind 128 Bit lang, hexadezimal in acht Blöcken geschrieben; führende Nullen fallen weg, und eine Folge von Nullblöcken darf einmal durch :: ersetzt werden. Statt einer Maske gibt es die Präfixlänge (üblich /64), einen Broadcast kennt IPv6 nicht, und die Nachbarschaft löst NDP mit ICMPv6 statt ARP. Die Interface-ID entsteht aus der MAC (EUI-64) oder zufällig als Privacy-Adresse (RFC 4941). Dieses Labor übt Adressierung, Präfixplanung und NDP auf einem Link (statische Adresse, NDP, Ping6); IPv6-Routing, SLAAC/RA und DHCPv6 gehören auf echte Geräte.",
+    AP1: "IPv6: 128-Bit-Adressen, Präfix statt Maske (/64 je LAN), Link-Local fe80::/10, Unique Local fc00::/7, Multicast ff00::/8; NDP (ICMPv6 133–136) übernimmt ARP und Router-Erkennung, die Interface-ID kommt aus EUI-64 oder als Privacy-Adresse (RFC 4941). Im Labor werden Adressierung, Planung und NDP auf einem Link geübt – kein IPv6-Routing, kein paketweises Verhalten über Router; IPv6-Routing, SLAAC/RA und DHCPv6 gehören auf echte Geräte.",
+    AP2: "Echtes IOS: show ipv6 interface brief → GigabitEthernet0/0 [up/up], fe80::1, 2001:db8:aa:10::1/64 · echtes IOS führt NDP und SLAAC aus; dieses Labor kennt „show ipv6 interface brief“ und NDP für einen Link, aber kein IPv6-Routing und kein SLAAC.",
     quelle: "RFC 4291 (IPv6-Adressarchitektur) · RFC 4861 (Neighbor Discovery) · RFC 4862 (SLAAC) · RFC 4941 (Privacy-Adressen) · RFC 8415 (DHCPv6) · RFC 3849 (Dokumentationspräfix)",
   },
   "lab.betrieb": {

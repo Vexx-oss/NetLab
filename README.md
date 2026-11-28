@@ -14,7 +14,7 @@ Läuft lokal und offline; nichts wird gesendet.
 
 <div class="stand">
 <!-- STAND:ANFANG -->
-<p><strong>Gemessener Stand</strong> (einzige Zahlenquelle: <a href="docs/STAND.md">docs/STAND.md</a>): Fassung <strong>3.1.0</strong> · Baukennung <code>81b5f496</code> · Tests <strong>1.477/1.477 grün</strong> (0 uebersprungen, 187 Testdateien, 111 headless Module) · Bau <strong>163 Module</strong> · src/ <strong>162 Dateien / 47.265 Zeilen</strong> · Einzeldatei <strong>4.490.142 B</strong>, SHA256 <code>971157AC…AD903BD</code> · Inhalte <strong>78 Tickets, 151 Minis, 55 Injektoren, 53 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten</strong> · <strong>74</strong> Doku-Seiten · relative Verweise <strong>387 geprueft, 0 tot</strong>.</p>
+<p><strong>Gemessener Stand</strong> (einzige Zahlenquelle: <a href="docs/STAND.md">docs/STAND.md</a>): Fassung <strong>3.1.0</strong> · Baukennung <code>d1146b0c</code> · Tests <strong>1.496/1.496 grün</strong> (0 uebersprungen, 190 Testdateien, 113 headless Module) · Bau <strong>165 Module</strong> · src/ <strong>164 Dateien / 48.304 Zeilen</strong> · Einzeldatei <strong>4.555.944 B</strong>, SHA256 <code>FED632CF…3A234F6</code> · Inhalte <strong>81 Tickets, 151 Minis, 55 Injektoren, 54 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten</strong> · <strong>74</strong> Doku-Seiten · relative Verweise <strong>387 geprueft, 0 tot</strong>.</p>
 <!-- STAND:ENDE -->
 </div>
 

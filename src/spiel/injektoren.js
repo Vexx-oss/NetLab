@@ -807,9 +807,9 @@ Spiel.INJEKTOREN = (() => {
      zeigen: Es kennt kein STP und keine BPDUs (src/sim/switch.js:5). Ehrlich bleibt der Endzustand,
      den BPDU Guard auf echtem IOS erzeugt: der Access-Port ist abgeschaltet. Der Injektor schaltet
      deshalb den Port administrativ ab (PORT_SHUTDOWN) und sagt in der Erklärung ausdrücklich, dass
-     STP/BPDU Guard hier nicht nachgebaut sind; gemessen: Ziel bricht, „no shutdown" heilt, und die
+     STP/BPDU Guard als Endzustand gezeigt werden (seit 4.0 ist beides gebaut); gemessen: Ziel bricht, „no shutdown" heilt, und die
      Wirkung (Port-Diff) ist von stp-doppelkabel (Kabel-Diff) verschieden. */
-  neu({name: "stp-rootfalsch", titel: "BPDU Guard: Port nach Fremdgerät abgeschaltet (nicht nachgebaut)",
+  neu({name: "stp-rootfalsch", titel: "BPDU Guard: Port nach Fremdgerät abgeschaltet (Endzustand)",
     skills: ["lab.stp", "lab.switch"], gruende: ["PORT_SHUTDOWN", "ARP_NO_REPLY", "TIMEOUT"], vorlagen: ["standorte"],
     passt: (n, r) => {
       /* Ein Client hängt an einem Switchport; ein zweiter erreichbarer Host ist das Messziel. */
@@ -825,8 +825,8 @@ Spiel.INJEKTOREN = (() => {
       text: name(n, k.geraet) + " " + k.port + ": Fremdgerät (kleiner Switch) abziehen und den Port wieder freigeben (no shutdown)."}],
     hilfen: (n, k) => ({frage: ["Der Platz ist plötzlich tot, obwohl das Kabel steckt. Was hat der Kollege an die Dose gesteckt – und was macht ein Switch-Port mit einem zweiten Switch daran?"],
       bereich: [{geraet: k.geraet, port: k.port}],
-      konkret: ["Am Port " + k.port + " von " + name(n, k.geraet) + " hängt ein fremdes Gerät. Auf echtem IOS schaltet BPDU Guard den Port ab (err-disabled); das Modell kennt kein STP – es zeigt den abgeschalteten Port. Gerät abziehen, Port wieder einschalten."]}),
-    erklaerung: "BPDU Guard schützt Access-Ports: Sobald dort ein Switch BPDUs schickt (weil jemand einen kleinen Switch an die Dose steckt), schaltet IOS den Port ab (err-disabled). Das Labor bildet Spanning Tree und BPDUs nicht nach – BPDU Guard ist hier nicht nachgebaut. Gezeigt wird der Endzustand: Der Port ist administratively down; erkennbar an „show ip interface brief“ und den fehlenden Antworten. Die Aufgabe ist, das Fremdgerät zu entfernen und den Port wieder einzuschalten.",
+      konkret: ["Am Port " + k.port + " von " + name(n, k.geraet) + " hängt ein fremdes Gerät. Auf echtem IOS schaltet BPDU Guard den Port ab (err-disabled); das Modell kennt STP und BPDU Guard seit 4.0. Dieser Fall zeigt den Endzustand: Gerät abziehen, Port wieder einschalten."]}),
+    erklaerung: "BPDU Guard schützt Access-Ports: Sobald dort ein Switch BPDUs schickt (weil jemand einen kleinen Switch an die Dose steckt), schaltet IOS den Port ab (err-disabled). Das Labor bildet Spanning Tree und BPDUs seit 4.0 nach („spanning-tree mode pvst|rapid-pvst“); dieser Injektor zeigt den Endzustand eines bereits abgeschalteten Ports, die echte BPDU-Guard-Übung ist das Handticket/Training. Gezeigt wird der Endzustand: Der Port ist administratively down; erkennbar an „show ip interface brief“ und den fehlenden Antworten. Die Aufgabe ist, das Fremdgerät zu entfernen und den Port wieder einzuschalten.",
     quelle: "Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (BPDU Guard, PortFast) · IEEE 802.1D"});
 
   return I;
