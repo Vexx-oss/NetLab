@@ -9,7 +9,13 @@
 
    Geprüft wird die Datei, die im Programm läuft: `src/ui/leiste.js` und `src/ui/training.js` werden in
    einem eigenen Bereich mit echtem `Spiel` und nachgebildetem DOM geladen (tests/run.js gibt dem
-   Testbereich seit dem 07.10.2026 `require` mit). Fehlt `require`, sagen die Testnamen das ausdrücklich. */
+   Testbereich seit dem 07.10.2026 `require` mit). Fehlt `require`, sagen die Testnamen das ausdrücklich.
+
+   ABSICHTLICHE SEMANTIKÄNDERUNG (A11y W3, 28.11.2026): Die Leiste war früher „nur Maus“ und setzte
+   auf jedem Knopf `tabindex="-1"`. Das ist die belegte Tastatur-Sackgasse aus dem A11y-Audit; die
+   Leiste ist jetzt vollständig per Tab/Enter/Leertaste bedienbar. Die drei Zusicherungen unten
+   prüfen deshalb `tabindex` NICHT mehr auf "-1", sondern darauf, dass kein Tab-Ziel abgeschaltet ist
+   (`null` = native Knopf-Semantik). Alles andere an dieser Datei bleibt unverändert. */
 
 /* ================= Umgebung ================= */
 const LH2_KANN_LADEN = (() => {
@@ -149,7 +155,7 @@ gruppe("UI: Leiste + Trainingserklärung (task-22)", () => {
     erwarte.gleich(knoepfe.length, 1, "genau ein Hilfe-Knopf in der Statuszeile");
     erwarte.gleich(auf.querySelectorAll(".lk-hilfe-knopf").length, 0, "und keiner im aufgeklappten Bereich");
     erwarte.gleich(knoepfe[0].getAttribute("aria-label"), "Denkhilfe und Lernanker öffnen");
-    erwarte.gleich(knoepfe[0].getAttribute("tabindex"), "-1", "nur Maus, kein Fokusklau");
+    erwarte.gleich(knoepfe[0].getAttribute("tabindex"), null, "Tastatur: kein abgeschaltetes Tab-Ziel");
     erwarte.falsch(!!knoepfe[0].hidden, "zugeklappt sichtbar – nicht hidden");
     erwarte.wahr(!!knoepfe[0].getAttribute("title"), "mit Titel als Hilfe");
   });
@@ -175,7 +181,7 @@ gruppe("UI: Leiste + Trainingserklärung (task-22)", () => {
     erwarte.wahr(!!zeichen, "das Zeichen gibt es");
     erwarte.wahr(!!zeichen.hidden, "ohne Mini: versteckt");
     erwarte.gleich(zeichen.getAttribute("aria-label"), "Mini-Ticket wartet auf Antwort");
-    erwarte.gleich(zeichen.getAttribute("tabindex"), "-1");
+    erwarte.gleich(zeichen.getAttribute("tabindex"), null, "Tastatur: das Mini-Zeichen ist erreichbar");
     erwarte.gleich(zeichen.textContent, "Mini");
     /* Antwortknöpfe im Mini-Bereich = es wartet eine Frage. */
     p.UI.leiste.miniBereich.replaceChildren(lh2Mini("mk-optionen"));
@@ -209,10 +215,10 @@ gruppe("UI: Leiste + Trainingserklärung (task-22)", () => {
     const zeile = p.behaelter.querySelector(".lk-zeile");
     /* Reihenfolge: Griff, Ampeln, Werte, Mini-Zeichen, Hilfe, öffnen – die zwei Neuen sitzen VOR „öffnen“. */
     erwarte.gleich(zeile.children.map(k => k.className), ["lk-griff", "lk-ampeln", "lk-werte", "lk-mini-wartet", "lk-hilfe-knopf", "lk-oeffnen"]);
-    /* Kein Fokusklau: alle vier Bedienelemente der Statuszeile wollen keinen Tastaturfokus. */
+    /* A11y W3: alle vier Bedienelemente der Statuszeile sind Tab-Ziele (native Knöpfe). */
     for (const k of ["lk-hilfe-knopf", "lk-mini-wartet", "lk-oeffnen", "lk-klein"]) {
       const el = p.behaelter.querySelector("." + k);
-      if (el) erwarte.gleich(el.getAttribute("tabindex"), "-1", k + " ohne Tastaturfokus");
+      if (el) erwarte.gleich(el.getAttribute("tabindex"), null, k + " ist ein Tab-Ziel");
     }
     /* Abbauen und neu aufbauen darf keine zweite Zeile hinterlassen. */
     p.UI.leiste.abbauen();
@@ -220,6 +226,35 @@ gruppe("UI: Leiste + Trainingserklärung (task-22)", () => {
     erwarte.gleich(p.behaelter.querySelectorAll(".lk-zeile").length, 1, "ein Neubau, eine Zeile");
     erwarte.gleich(p.behaelter.querySelectorAll(".lk-hilfe-knopf").length, 1);
     erwarte.gleich(p.behaelter.querySelectorAll(".lk-mini-wartet").length, 1);
+  });
+
+  pruefe("A11y: Griff und Statuszeile sind per Tastatur bedienbar, aria-expanded zieht mit" + LH2_ZUSATZ, () => {
+    if (!LH2_KANN_LADEN) return;
+    const p = lh2Stand();
+    p.UI.leiste.aufbauen(p.behaelter);
+    const griff = p.behaelter.querySelector(".lk-griff");
+    const karte = p.behaelter.querySelector(".leiste-karte");
+    const auf = p.behaelter.querySelector(".lk-auf");
+    erwarte.gleich(griff.getAttribute("tabindex"), "0", "der Griff steht in der Tabreihenfolge");
+    erwarte.gleich(griff.getAttribute("aria-expanded"), "false", "zugeklappt: aria-expanded=false");
+    erwarte.wahr(auf.getAttribute("inert") !== null, "der unsichtbare Bereich ist inert");
+    const enter = {key: "Enter", preventDefault(){}};
+    for (const fn of (griff.listeners.keydown || []).slice()) fn(enter);
+    erwarte.wahr(karte.classList.contains("auf"), "Enter klappt auf");
+    erwarte.gleich(griff.getAttribute("aria-expanded"), "true", "aufgeklappt: aria-expanded=true");
+    erwarte.gleich(auf.getAttribute("inert"), null, "aufgeklappt: der Bereich ist erreichbar");
+    const space = {key: " ", preventDefault(){}};
+    for (const fn of (griff.listeners.keydown || []).slice()) fn(space);
+    erwarte.falsch(karte.classList.contains("auf"), "Leertaste klappt wieder zu");
+    erwarte.gleich(griff.getAttribute("aria-expanded"), "false", "und aria-expanded folgt");
+    /* Hilfe-Knopf meldet seinen Zustand ebenfalls. */
+    const hk = p.behaelter.querySelector(".lk-hilfe-knopf");
+    erwarte.gleich(hk.getAttribute("aria-expanded"), "false", "Hilfe zu: aria-expanded=false");
+    hk.click();
+    erwarte.gleich(hk.getAttribute("aria-expanded"), "true", "Hilfe offen: aria-expanded=true");
+    /* 44 px stehen als Override in basis.css (die Leisten-Basis bleibt bei 32). */
+    const css = require("fs").readFileSync(require("path").join(__dirname, "..", "src", "stil", "basis.css"), "utf8");
+    erwarte.passt(css, /\.leiste-wurzel \.lk-knopf,\s*\n\.leiste-wurzel \.lk-link,\s*\n\.leiste-wurzel \.lk-klein,\s*\n\.leiste-wurzel \.lk-kurz-opt\{min-height:44px\}/, "Knöpfe sind 44 px hoch");
   });
 
   pruefe("Das Trainingsergebnis erklärt jeden offenen Punkt (UI.erklaeren je Grund)" + LH2_ZUSATZ, lh2Kapsel(() => {

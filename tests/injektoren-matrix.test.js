@@ -151,7 +151,15 @@ gruppe("Injektoren: Matrix S7", () => {
     "NO_IP6": "IPv6-Pilot (§ 28.4): Adressierung wird im Piloten über den eigenen IPv6-Test geprüft; ein Handticket folgt mit der IPv6-Welle.",
     "NDP_NO_REPLY": "IPv6-Pilot (§ 28.4): Der Nachbar-Ausfall wird im IPv6-Pilot-Test ausgelöst; ein Injektor folgt mit der IPv6-Welle.",
     "RA_MISSING": "IPv6-Pilot (§ 28.4): Router Advertisement ist im Piloten nur als Grund vorgesehen; SLAAC/RA-Injektor folgt mit der IPv6-Welle.",
-    "NO_IP6_ROUTE": "IPv6-Pilot (§ 28.4): IPv6-Routing ist im Piloten ausdrücklich nicht gebaut; der Grund wird im Pilot-Test geprüft, ein Injektor folgt mit dem Routing-Nachtrag."
+    "NO_IP6_ROUTE": "IPv6-Pilot (§ 28.4): IPv6-Routing ist im Piloten ausdrücklich nicht gebaut; der Grund wird im Pilot-Test geprüft, ein Injektor folgt mit dem Routing-Nachtrag.",
+    "OSPF_NEIGHBOR_DOWN": "OSPF (§ 29): Der Grund wird mit der OSPF-Welle eingeführt; Injektoren und Handtickets folgen im selben Squad, bis dahin als Ausnahme geführt.",
+    "OSPF_AREA_MISMATCH": "OSPF (§ 29): Area-Mismatch wird in der OSPF-Welle mit Handticket und Injektor belegt; bis dahin als Ausnahme geführt.",
+    "OSPF_MTU_MISMATCH": "OSPF (§ 29): MTU-Mismatch wird in der OSPF-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
+    "OSPF_PASSIVE": "OSPF (§ 29): passive-interface wird in der OSPF-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
+    "STP_BLOCKED": "Spanning Tree (§ 30): Der blockierte Port wird in der STP-Welle mit Handticket und Injektor belegt; bis dahin als Ausnahme geführt.",
+    "STP_ROOT_MISMATCH": "Spanning Tree (§ 30): Die falsche Root Bridge wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
+    "BPDU_GUARD": "Spanning Tree (§ 30): BPDU Guard wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
+    "ETHERCHANNEL_DOWN": "EtherChannel (§ 30): Der nicht aktive Bund wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt."
   };
 
   pruefe("WIS-05: Grundcodes ohne Injektor sind namentlich begründet – neue Lücke wird rot", () => {
@@ -167,7 +175,7 @@ gruppe("Injektoren: Matrix S7", () => {
       if (genutzt.has(code)) f.push(code + ": inzwischen von einem Injektor belegt – Ausnahme entfernen");
     }
     erwarte.gleich(f, []);
-    erwarte.gleich(codes.length, 39, "Sim.GRUENDE: 34 alte + 5 IPv6-Gründe (§ 28.4)");
+    erwarte.gleich(codes.length, 47, "Sim.GRUENDE: 34 alte + 5 IPv6 + 8 OSPF/STP (§ 28–30)");
     /* Der Kern der NATIVE-MISMATCH-Ausnahme wird an der Quelle belegt, nicht behauptet. */
     const quelleSwitch = fs.readFileSync(path.join(__dirname, "..", "src", "sim", "switch.js"), "utf8");
     erwarte.passt(quelleSwitch, /NATIVE_MISMATCH[^\n]*warnung:\s*true/, "NATIVE_MISMATCH wird als Warnung geloggt (SIM-02)");

@@ -75,6 +75,7 @@ gruppe("Klassenraum: Hilfevorrat", () => {
   pruefe("Hilfevorrat und Stufe: sechs Sprossen am Meister-Ticket kosten Sterne, am Azubi-Ticket nicht", kapsel(() => {
     Spiel.stufe.setzen("meister", {still: true});
     const m = auftrag();
+    m.leiter = {check: true};                    /* L2: eigener Versuch öffnet 4–6 */
     for (let n = 0; n < 6; n++) Spiel.hilfe(m);
     erwarte.gleich(m.hilfen.map(h => h.stufe), [1, 2, 3, 4, 5, 6], "sechs Sprossen");
     erwarte.gleich(m.hilfen.map(h => h.frei), [false, false, false, false, false, false], "meister: kein Vorrat deckt");
@@ -83,6 +84,7 @@ gruppe("Klassenraum: Hilfevorrat", () => {
 
     Spiel.stufe.setzen("azubi", {still: true});
     const a = auftrag();
+    a.leiter = {check: true};                    /* L2: eigener Versuch öffnet 4–6 */
     for (let n = 0; n < 6; n++) Spiel.hilfe(a);
     erwarte.gleich(a.hilfen.map(h => h.frei), [false, false, false, true, true, true], "azubi: erst ab Sprosse 4 wird der Vorrat beansprucht");
     erwarte.gleich(Spiel.hilfeAbzuege(a), [], "gedeckt = kostenlos");
@@ -93,6 +95,7 @@ gruppe("Klassenraum: Hilfevorrat", () => {
   pruefe("Ein leerer Vorrat sperrt NICHT (Architektur § 13.2): die siebte Sprosse bleibt offen", kapsel(() => {
     Spiel.stufe.setzen("meister", {still: true});
     const m = auftrag();
+    m.leiter = {check: true};                    /* L2: eigener Versuch öffnet 4–6 */
     for (let n = 0; n < 6; n++) Spiel.hilfe(m);
     erwarte.gleich(Spiel.stufe.hilfeZiehen(m).frei, false, "kein Vorrat");
     erwarte.enthaelt(Spiel.stufe.hilfeZiehen(m).grund, "kostet Sterne", "der Grund nennt die Kosten, nicht eine Sperre");

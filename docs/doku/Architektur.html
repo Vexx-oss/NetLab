@@ -151,6 +151,25 @@ img{max-width:100%;height:auto}
 <li style="margin-left:16px"><a href="#28-6-oberflache-und-inhalt">28.6 Oberfläche und Inhalt</a></li>
 <li style="margin-left:16px"><a href="#28-7-tests-beweis-kein-augenschein">28.7 Tests (Beweis, kein Augenschein)</a></li>
 <li style="margin-left:16px"><a href="#28-8-grenzen-ehrlich">28.8 Grenzen (ehrlich)</a></li>
+<li><a href="#29-fassung-4-0-ospfv2-28-11-2026-verbindlicher-vertrag">29 · Fassung 4.0 — OSPFv2 (28.11.2026) — verbindlicher Vertrag</a></li>
+<li style="margin-left:16px"><a href="#29-1-datenform-additiv">29.1 Datenform (additiv)</a></li>
+<li style="margin-left:16px"><a href="#29-2-pakete-und-multicast">29.2 Pakete und Multicast</a></li>
+<li style="margin-left:16px"><a href="#29-3-nachbarschaft-und-konvergenz">29.3 Nachbarschaft und Konvergenz</a></li>
+<li style="margin-left:16px"><a href="#29-4-grunde-bereits-in-sim-gruende">29.4 Gründe (bereits in Sim.GRUENDE)</a></li>
+<li style="margin-left:16px"><a href="#29-5-konsole">29.5 Konsole</a></li>
+<li style="margin-left:16px"><a href="#29-6-inhalt-und-grenzen">29.6 Inhalt und Grenzen</a></li>
+<li><a href="#30-fassung-4-0-spanning-tree-und-etherchannel-28-11-2026-verbindlicher-vertrag">30 · Fassung 4.0 — Spanning Tree und EtherChannel (28.11.2026) — verbindlicher Vertrag</a></li>
+<li style="margin-left:16px"><a href="#30-1-datenform-additiv">30.1 Datenform (additiv)</a></li>
+<li style="margin-left:16px"><a href="#30-2-bpdus-und-verhalten">30.2 BPDUs und Verhalten</a></li>
+<li style="margin-left:16px"><a href="#30-3-etherchannel">30.3 EtherChannel</a></li>
+<li style="margin-left:16px"><a href="#30-4-grunde-bereits-in-sim-gruende">30.4 Gründe (bereits in Sim.GRUENDE)</a></li>
+<li style="margin-left:16px"><a href="#30-5-konsole">30.5 Konsole</a></li>
+<li style="margin-left:16px"><a href="#30-6-inhalt-und-grenzen">30.6 Inhalt und Grenzen</a></li>
+<li><a href="#31-fassung-4-0-prufungsmodus-ap1-ap2-wiso-projekt-28-11-2026-verbindlicher-vertrag">31 · Fassung 4.0 — Prüfungsmodus AP1/AP2/WiSo/Projekt (28.11.2026) — verbindlicher Vertrag</a></li>
+<li style="margin-left:16px"><a href="#31-1-datenform">31.1 Datenform</a></li>
+<li style="margin-left:16px"><a href="#31-2-ablauf-und-benotung">31.2 Ablauf und Benotung</a></li>
+<li style="margin-left:16px"><a href="#31-3-projektmappe">31.3 Projektmappe</a></li>
+<li style="margin-left:16px"><a href="#31-4-grenzen">31.4 Grenzen</a></li>
 </ul>
 </nav><h1 id="architektur-netzwerk-labor">🧱 Architektur – Netzwerk-Labor</h1>
 <p>⬆️ <a href="Liesmich.html">Netzwerk-Labor</a> · Spezifikation: <a href="entwicklung/Konzept%20%E2%80%93%20Netzwerk-Labor.html">Konzept – Netzwerk-Labor</a></p>
@@ -770,6 +789,72 @@ Sitzung = {
 <ol><li><code>tests/ipv6-adressen.test.js</code>: RFC-5952-Fälle, <code>::</code>, <code>::1</code>, eingebettete IPv4, EUI-64, Solicited-Node, Grenzen (<code>/0</code>, <code>/128</code>, ungültige Präfixe).</li><li><code>tests/ipv6-pilot.test.js</code>: Zwei Hosts an einem Switch; Ping6 erzeugt NS → NA → Echo Request → Echo Reply; ohne Adresse <code>NO_IP6</code>; ohne Nachbar <code>NDP_NO_REPLY</code>.</li><li><code>tests/cli-ipv6.test.js</code>: <code>ipv6 address</code>, <code>show ipv6 interface brief</code>, <code>show ipv6 neighbors</code>, <code>ping ipv6</code>, <code>no ipv6 address</code>; Roundtrip <code>running-config</code>.</li><li><code>tests/wirkung-ipv6.test.js</code>: Ticket → Konsole → Simulation → Ziel erfüllt (Wirkung vor Grün).</li></ol>
 <h3 id="28-8-grenzen-ehrlich">28.8 Grenzen (ehrlich)</h3>
 <ul><li>Der Pilot simuliert <strong>einen Link</strong>, kein IPv6-Routing. Ein Ticket, das Routing verlangt, ist erst nach dem Nachtrag zulässig.</li><li>DAD ist vereinfacht; ein echter Adresskonflikt wird im Piloten nicht erkannt.</li><li>SLAAC nutzt EUI-64, keine Privacy Extensions (RFC 4941).</li><li>Die Windows-/Linux-Terminals zeigen IPv6 nur, soweit der Pilot es kann; <code>ip -6</code> ist additiv.</li></ul>
+<h2 id="29-fassung-4-0-ospfv2-28-11-2026-verbindlicher-vertrag">29 · Fassung 4.0 — OSPFv2 (28.11.2026) — verbindlicher Vertrag</h2>
+<p><strong>Anlass.</strong> CCNA „IP Connectivity" (25 %) verlangt dynamisches Routing; FISI AP2 fragt Routing-Protokolle und Konvergenz. Der Simulator kann heute nur statisch routen.</p>
+<p><strong>Geltung.</strong> IPv4, OSPFv2, Single-Area <strong>und</strong> Multi-Area. Kein OSPFv3, keine virtuellen Links, keine Stub/NSSA-Gebiete, keine OSPF-Authentifizierung, kein Graceful Restart. Wer das braucht, findet es im Wiki als „echtes Gerät", nicht als Simulation.</p>
+<h3 id="29-1-datenform-additiv">29.1 Datenform (additiv)</h3>
+<pre><code class="sprache-js">// Router
+running.ospf = {
+  prozess: 1,
+  routerId: "1.1.1.1",                 // leer = höchste aktive Loopback-/Interface-Adresse
+  netze: [{ netz: "10.0.0.0", wc: "0.0.0.255", area: 0 }],
+  passive: ["Gi0/2"],
+  defaultOriginate: false
+}
+// Schnittstelle (optional, sonst aus netze abgeleitet)
+ifc.ospf = { area: 0, cost: null, priority: 1, hello: 10, dead: 40, passive: false }</code></pre>
+<p>Laufzeit (nicht im Spielstand): <code>netz.zustand[id].ospf = { neighbors, lsdb, routes, seq }</code>. <code>running</code> bleibt reine Konfiguration; die Nachbarschaft ist Laufzeit wie ARP/MAC.</p>
+<h3 id="29-2-pakete-und-multicast">29.2 Pakete und Multicast</h3>
+<p><code>f.ip = {src, dst, ttl: 1, proto: "OSPF"}</code>, <code>f.ospf = {typ: "hello"|"dbd"|"lsr"|"lsu"|"lsack", ...}</code>. Ziele: <code>224.0.0.5</code> (AllSPFRouters), <code>224.0.0.6</code> (AllDRouters); MAC <code>01:00:5e:00:00:05/06</code>. <strong>Voraussetzung:</strong> Multicast-Empfang auf Hosts/Routern/Switches (heute verwerfen Empfänger Multicast-MACs). Der OSPF-Squad erweitert <code>Sim._empfangen</code>/<code>Sim.ipv6.empfangen</code> nicht; er nutzt eine gemeinsame Multicast-Prüfung in <code>Sim.l3</code> (neu: <code>Sim.l3.istMulticastMac(mac)</code>).</p>
+<h3 id="29-3-nachbarschaft-und-konvergenz">29.3 Nachbarschaft und Konvergenz</h3>
+<p>Zustände: Down · Init · 2-Way · ExStart · Exchange · Loading · Full. Hello 10 s, Dead 40 s (über <code>Sim.vergehen</code>), Priorität 1–255, DR/BDR-Wahl auf Multiaccess, kein DR auf Point-to-Point. SPF nach Dijkstra; Kosten = <code>reference / bandwidth</code> (Referenz 100 Mbit/s, Cost 1–65535). Routen: <code>O</code> (intra-area), <code>O IA</code> (inter-area), <code>O*E2</code> (Default über <code>default-information originate</code>), Administrative Distanz <strong>110</strong>. Die Routingtabelle führt statische und OSPF-Routen zusammen; bei gleichem Präfix gewinnt die niedrigere AD, bei gleicher AD die niedrigere Metrik.</p>
+<h3 id="29-4-grunde-bereits-in-sim-gruende">29.4 Gründe (bereits in <code>Sim.GRUENDE</code>)</h3>
+<p><code>OSPF_NEIGHBOR_DOWN</code> · <code>OSPF_AREA_MISMATCH</code> · <code>OSPF_MTU_MISMATCH</code> · <code>OSPF_PASSIVE</code>. Jeder Grund braucht Lehrtext E/AP1/AP2, Wiki-Abschnitt, Hilfe und mindestens einen Test.</p>
+<h3 id="29-5-konsole">29.5 Konsole</h3>
+<p><code>router ospf &lt;1-65535&gt;</code> (neuer Modus <code>config-router</code>) · <code>network &lt;netz&gt; &lt;wildcard&gt; area &lt;id&gt;</code> · <code>passive-interface &lt;if&gt;</code> · <code>default-information originate</code> · <code>ip ospf cost &lt;1-65535&gt;</code> · <code>ip ospf priority &lt;0-255&gt;</code> · <code>ip ospf hello-interval &lt;1-65535&gt;</code> · <code>ip ospf dead-interval &lt;1-65535&gt;</code> · <code>show ip ospf neighbor</code> · <code>show ip ospf database</code> · <code>show ip ospf interface</code> · <code>show ip protocols</code> · <code>show ip route</code> (mit <code>O</code>/<code>O IA</code>/<code>O*E2</code>).</p>
+<h3 id="29-6-inhalt-und-grenzen">29.6 Inhalt und Grenzen</h3>
+<p>4 Handtickets (2 OSPF, 1 Konvergenz, 1 Multi-Area), 1 Training <code>lab.route</code>, Wiki-Abschnitt „OSPF: Nachbarn, LSDB, SPF", 1 Hilfe, 1 Injektor (<code>ospf-area</code>). Der Pilot routet IPv4; IPv6-OSPF (OSPFv3) ist <strong>nicht</strong> gebaut.</p>
+<hr>
+<h2 id="30-fassung-4-0-spanning-tree-und-etherchannel-28-11-2026-verbindlicher-vertrag">30 · Fassung 4.0 — Spanning Tree und EtherChannel (28.11.2026) — verbindlicher Vertrag</h2>
+<p><strong>Anlass.</strong> CCNA „Network Access" (20 %) verlangt STP/RSTP und Link-Aggregation; heute endet eine Schleife nur im Broadcast-Sturm. FISI AP2 fragt redundante Netze und Schleifenschutz.</p>
+<p><strong>Geltung.</strong> PVST+ und Rapid-PVST vereinfacht, pro VLAN; Root-Wahl, Port-Rollen/-Zustände, PortFast, BPDU Guard, Root Guard; EtherChannel mit LACP (active/passive/on). Kein MST, kein PVST+-Interop mit echtem Cisco, kein UplinkFast/BackboneFast, kein Loop Guard.</p>
+<h3 id="30-1-datenform-additiv">30.1 Datenform (additiv)</h3>
+<pre><code class="sprache-js">// Switch
+running.stp = { modus: "pvst"|"rapid-pvst", prioritäten: { "1": 32768 } }
+running.ports[port].stp = { portfast: false, bpduguard: false, rootguard: false, cost: null, priority: 128 }
+running.channels = [{ id: "Po1", ports: ["Gi0/1","Gi0/2"], modus: "active"|"passive"|"on" }]</code></pre>
+<p>Laufzeit: <code>netz.zustand[id].stp = { rootId, bridgeId, ports: {port: {rolle, zustand, cost}}, ... }</code>.</p>
+<h3 id="30-2-bpdus-und-verhalten">30.2 BPDUs und Verhalten</h3>
+<p>BPDU-Ziel <code>01:80:c2:00:00:00</code>, <code>f.bpdu = {typ:"config"|"tcn"|"rstp", rootId, bridgeId, cost, portId, timers}</code>. Switches senden alle 2 s, altern 20 s. Root Bridge = niedrigste Priorität, bei Gleichstand niedrigste MAC. Jeder Nicht-Root wählt <strong>einen</strong> Root-Port (niedrigste Kosten), jedes Segment einen Designated Port; alle anderen sind Blocking/Alternate. Nur Forwarding-Ports leiten Datenframes; BPDUs werden <strong>nie</strong> als Daten weitergeleitet. RSTP konvergiert über Proposal/Agreement schneller (vereinfacht), PVST über Forward Delay 15 s.</p>
+<h3 id="30-3-etherchannel">30.3 EtherChannel</h3>
+<p><code>channel-group &lt;1-48&gt; mode active|passive|on</code> fasst Ports zu einem logischen Link zusammen. LACP verhandelt (active/passive); <code>on</code> erzwingt. Das Bündel zählt für STP als <strong>ein</strong> Link; fällt ein Mitglied aus, bleibt das Bündel aktiv, solange ein Port up ist. <code>show etherchannel summary</code> zeigt <code>SU</code> (in use) / <code>SD</code> (down).</p>
+<h3 id="30-4-grunde-bereits-in-sim-gruende">30.4 Gründe (bereits in <code>Sim.GRUENDE</code>)</h3>
+<p><code>STP_BLOCKED</code> · <code>STP_ROOT_MISMATCH</code> · <code>BPDU_GUARD</code> · <code>ETHERCHANNEL_DOWN</code>. Jeder Grund braucht Lehrtext, Wiki, Hilfe und mindestens einen Test.</p>
+<h3 id="30-5-konsole">30.5 Konsole</h3>
+<p><code>spanning-tree mode pvst|rapid-pvst</code> · <code>spanning-tree vlan &lt;id&gt; priority &lt;0-61440&gt;</code> · <code>spanning-tree portfast</code> · <code>spanning-tree bpduguard enable</code> · <code>spanning-tree rootguard</code> · <code>channel-group &lt;1-48&gt; mode active|passive|on</code> · <code>show spanning-tree</code> · <code>show spanning-tree summary</code> · <code>show etherchannel summary</code>.</p>
+<h3 id="30-6-inhalt-und-grenzen">30.6 Inhalt und Grenzen</h3>
+<p>4 Handtickets (Schleife, falsche Root Bridge, BPDU Guard, EtherChannel), 1 Training <code>lab.stp</code>, Wiki-Abschnitt „STP: Root, Rollen, Zustände", 1 Hilfe, 2 Injektoren (<code>schleife-rot</code>, <code>root-falsch</code>). Der Broadcast-Sturm bleibt als <strong>Notfall</strong> erhalten, wenn STP aus ist; mit STP blockiert der Port.</p>
+<h2 id="31-fassung-4-0-prufungsmodus-ap1-ap2-wiso-projekt-28-11-2026-verbindlicher-vertrag">31 · Fassung 4.0 — Prüfungsmodus AP1/AP2/WiSo/Projekt (28.11.2026) — verbindlicher Vertrag</h2>
+<p><strong>Anlass.</strong> 60 % der AP2-Endnote (Projekt 50 %, WiSo 10 %) haben im Produkt keinen Inhalt; der bisherige Prüfungstag (3 Aufgaben/25 min) ist nicht IHK-nah.</p>
+<p><strong>Geltung.</strong> Neue Prüfungsformen sind <strong>additiv</strong>. <code>Spiel.pruefung</code> (3 Aufgaben/25 min) bleibt unverändert und wird nicht umgebaut; der neue Modus lebt in eigenen Dateien.</p>
+<h3 id="31-1-datenform">31.1 Datenform</h3>
+<pre><code class="sprache-js">DATEN.pruefung40 = {
+  ap1: [ { id, titel, bereich, typ, punkte, aufgabe, loesung, bewertung } ],
+  ap2: [ { teil: 1|2, ... } ],
+  wiso: [ { id, bereich, frage, optionen:[...], richtig, punkte, erklaerung } ]
+}
+DATEN.projekt = {
+  vorlagen: [ { id, titel, kunde, lastenheft, pflichtenheft, nutzwertanalyse,
+                kalkulation, umsetzung, doku, praesentation, fachgespraech, rubrik } ]
+}</code></pre>
+<p><code>typ</code> ist einer von <code>ungebunden</code>, <code>gebunden</code>, <code>handlungsschritte</code>, <code>kalkulation</code>, <code>begruendung</code>. Jede Aufgabe trägt ihre Punkte und eine nachvollziehbare Bewertung (Teilpunkte, keine Blackbox).</p>
+<h3 id="31-2-ablauf-und-benotung">31.2 Ablauf und Benotung</h3>
+<div class="dk-tabelle"><table><thead><tr><th>Teil</th><th style="text-align:right">Dauer</th><th>Inhalt</th><th style="text-align:right">Gewicht</th></tr></thead><tbody><tr><td>AP1</td><td style="text-align:right">90 min</td><td>3–4 Aufgaben, 100 Punkte</td><td style="text-align:right">20 %</td></tr><tr><td>AP2 Teil 1</td><td style="text-align:right">90 min</td><td>Konzeption/Administration, 100 Punkte</td><td style="text-align:right">10 %</td></tr><tr><td>AP2 Teil 2</td><td style="text-align:right">90 min</td><td>Analyse/Entwicklung Netzwerke, 100 Punkte</td><td style="text-align:right">10 %</td></tr><tr><td>WiSo</td><td style="text-align:right">60 min</td><td>60 Fragen, 100 Punkte</td><td style="text-align:right">10 %</td></tr><tr><td>Projekt</td><td style="text-align:right">–</td><td>Doku, Präsentation, Fachgespräch</td><td style="text-align:right">50 %</td></tr></tbody></table></div>
+<p>Notenschlüssel (IHK): 100–92 sehr gut · 91–81 gut · 80–67 befriedigend · 66–50 ausreichend · 49–30 mangelhaft · 29–0 ungenügend. Der Modus zeigt Punkte je Aufgabe und eine Schwachstellenliste mit Übungsbutton; Lösungen erscheinen erst nach Abgabe.</p>
+<h3 id="31-3-projektmappe">31.3 Projektmappe</h3>
+<p>Lastenheft → Pflichtenheft → Nutzwertanalyse → Kalkulation/Angebot → Umsetzung → Doku → 15-min Präsentation → 20-min Fachgespräch. Jede Station hat eine Rubrik mit Punktwerten und Musterantworten; die Mappe ist als Ganzes speicherbar und exportierbar.</p>
+<h3 id="31-4-grenzen">31.4 Grenzen</h3>
+<p>Keine Bewertung durch einen Server, kein KI-Tutor, keine Note ohne nachvollziehbare Punkte. WiSo-Fragen sind eigene Formulierungen; Quellen (IHK-Rahmenplan, Gesetzestexte) werden genannt. Die Aufgaben sind Übungsmaterial, keine echten IHK-Prüfungen.</p>
 </main>
 <footer class="dk-fuss">
 <span>Netzwerk-Labor · Doku aus dem Repositorium erzeugt (<code>tools/seite.py</code>)</span>

@@ -11,6 +11,13 @@ Sim.l3 = (() => {
   const ttlStart = g => { const os = Modell.osVon(g); return TTL[os === "windows" || os === "linux" ? os : g.typ] || 64; };
   const sviMac = g => IP.macAus(Sim._hash(g.id + "/svi"));
   const gueltig = (ip, m) => IP.gueltig(ip) && IP.maskeGueltig(m) && IP.hostAdresse(ip, m);
+  /* Multicast-MACs (Architektur § 29.2): 01:00:5e:00:00:05/06 (OSPF AllSPFRouters/AllDRouters)
+     und der allgemeine IPv4-Multicast-Bereich 01:00:5e:0x:xx:xx. Switches fluten solche Frames;
+     Router und Hosts nehmen sie an, statt sie als „fremde MAC“ zu verwerfen. */
+  function istMulticastMac(mac){
+    const m = String(mac == null ? "" : mac).toLowerCase();
+    return /^01:00:5e:[0-9a-f]{2}:[0-9a-f]{2}:[0-9a-f]{2}$/.test(m);
+  }
 
   /* IPv6-Adressen einer Schnittstelle (Architektur § 28.1). Die Link-Local-Adresse entsteht
      automatisch aus der MAC (EUI-64); eine ausdrücklich konfigurierte hat Vorrang. */
@@ -277,6 +284,16 @@ Sim.l3 = (() => {
         if (r.aus || t.some(x => x !== r && IP.imNetz(r.nh, x.netz, x.maske))) { t.push(r); offen.splice(offen.indexOf(r), 1); }
       }
     }
+    /* OSPF (Architektur § 29.3): erst Nachbarschaft/LSDB sicherstellen, dann die Routen mit AD 110
+       übernehmen. Bei gleichem Präfix gewinnt die niedrigere Administrative Distanz, also eine
+       bestehende Route mit AD ≤ 110; sonst ersetzt die OSPF-Route eine schlechtere (z. B. AD 200). */
+    if (g.typ === "router" && Sim.ospf) {
+      Sim.ospf.bereit(L, g);
+      for (const r of Sim.ospf.routen(L, g) || []) {
+        if (t.some(x => x.netz === r.netz && x.maske === r.maske && x.ad <= r.ad)) continue;
+        t.push({netz: r.netz, maske: r.maske, praefix: r.praefix, nh: r.nh, aus: r.aus, ad: r.ad, typ: r.typ, metrik: r.metrik});
+      }
+    }
     return (c[g.id] = t);
   }
   function suche(L, g, dst, tiefe){
@@ -293,7 +310,9 @@ Sim.l3 = (() => {
     if (!w) return null;
     return {route: best, ifc: w.ifc, nh: w.route.typ === "C" ? best.nh : w.nh};
   }
-  const routeText = r => r.typ === "C" ? `direkt verbunden an ${r.aus}` : (r.praefix === 0 ? "Default-Route" : "statische Route") + (r.nh ? ` über ${r.nh}` : ` an ${r.aus}`);
+  const routeText = r => r.typ === "C" ? `direkt verbunden an ${r.aus}` :
+    (r.typ && String(r.typ).startsWith("O")) ? `OSPF (${r.typ === "O*E2" ? "extern Typ 2" : r.typ === "O IA" ? "Inter-Area" : "Intra-Area"}) über ${r.nh}${r.aus ? ` an ${r.aus}` : ""}` :
+    (r.praefix === 0 ? "Default-Route" : "statische Route") + (r.nh ? ` über ${r.nh}` : ` an ${r.aus}`);
 
   /* ---- Broadcast-Domäne (aus der Konfiguration, für Diagnosen): alle L3-Schnittstellen, die ein
           ungetaggter Frame von gid:port aus erreichen würde ---- */
@@ -355,7 +374,7 @@ Sim.l3 = (() => {
     return Sim.router.ipSenden(L, g, f, opt);
   }
 
-  return {ttlStart, sviMac, schnittstellen, ifName, ifFuerPort, eigeneIfc, sviOben,
+  return {ttlStart, sviMac, istMulticastMac, schnittstellen, ifName, ifFuerPort, eigeneIfc, sviOben,
           arpTab, arpGet, arpSet, arpVerwirft, raus, anfragen, aufloesen, aufgeloest, arpEmpfangen,
           socket, zustellen, lokalerFehler, icmpFehler, echoAntwort,
           routen, suche, routeText, domaene, segmentMaske, dhcpAnbieter, senden};

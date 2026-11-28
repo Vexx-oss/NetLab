@@ -24,10 +24,11 @@ gruppe("Tickets", () => {
   });
   /* Welle 2 · S4 (Architektur § 17.3): Die Stufen 5 und 6 waren mit 4/3 Tickets zu dünn;
      Ziel ist ≥10/≥8 mit echten Themen (Firewall/Log, DMZ, Port-Security, NAS/Sicherung, STP). */
-  /* Welle 3 · S7 (Architektur § 17.5): Zielzahl des 2.1-Plans ist 76 Handtickets. */
-  pruefe("genau 76 handgeschriebene Tickets (2.1-Plan §4) – S7-Ausbau in tickets-3-5.js", () => {
-    erwarte.gleich(DATEN.tickets.length, 76, "Handticket-Bestand");
-    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 76, "IDs bleiben eindeutig");
+  /* Welle 3 · S7 (Architektur § 17.5): Zielzahl des 2.1-Plans ist 76 Handtickets.
+     4.0: OSPF-Welle ergänzt zwei Handtickets (ospf-01/ospf-02) → 78. */
+  pruefe("genau 78 handgeschriebene Tickets (2.1-Plan §4 + OSPF-Welle) – S7-Ausbau in tickets-3-5.js", () => {
+    erwarte.gleich(DATEN.tickets.length, 78, "Handticket-Bestand");
+    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 78, "IDs bleiben eindeutig");
   });
   pruefe("die drei S7-Tickets sind da, spielbar und tragen Lernziel, Quelle und Test", () => {
     const ids = ["storage-09", "storage-10", "storage-11"];
@@ -89,7 +90,10 @@ gruppe("Tickets", () => {
        Kommt ein Code hinzu, wird dieser Test rot – dann fehlt entweder ein Auftrag oder ein Eintrag hier. */
     const simulationOhneAusgabe = ["STORM", "TTL_EXPIRED", "HOST_UNREACHABLE", "PORT_CLOSED", "DHCP_ROGUE_OFFER",
       /* IPv6-Pilot (§ 28.4): eigener Test tests/ipv6-pilot.test.js; Handtickets folgen mit der IPv6-Welle. */
-      "IPV6_DISABLED", "NO_IP6", "NDP_NO_REPLY", "RA_MISSING", "NO_IP6_ROUTE"];
+      "IPV6_DISABLED", "NO_IP6", "NDP_NO_REPLY", "RA_MISSING", "NO_IP6_ROUTE",
+      /* OSPF/STP (§ 29/§ 30): eigene Tests der Welle; Handtickets folgen im selben Squad. */
+      "OSPF_NEIGHBOR_DOWN", "OSPF_AREA_MISMATCH", "OSPF_MTU_MISMATCH", "OSPF_PASSIVE",
+      "STP_BLOCKED", "STP_ROOT_MISMATCH", "BPDU_GUARD", "ETHERCHANNEL_DOWN"];
     const erreicht = {};
     for (const def of DATEN.tickets) {
       let netz; try { netz = def.netz(Zufall(1)); } catch (e) { continue; }

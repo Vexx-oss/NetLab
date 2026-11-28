@@ -344,6 +344,7 @@ gruppe("Spiel: Stufensystem", () => {
 
     /* sechs Hilfen am Azubi-Ticket: alle gedeckt -> kein Hilfe-Abzug, fünf Sterne (§ 2.1) */
     const a = ticket();
+    a.leiter = {check: true};                    /* L2: eigener Versuch öffnet 4–6 */
     /* Nullprobe entfällt: die Sternzahl hing am Niveau des offenen Tickets, nicht am Vorrat. */
     for (let n = 0; n < 6; n++) Spiel.hilfe(a);
     erwarte.gleich(a.hilfeStufe, 6, "sechs Sprossen gezogen");
@@ -356,6 +357,7 @@ gruppe("Spiel: Stufensystem", () => {
 
     /* ein Meister-Ticket hat keinen Vorrat -> dieselben Sprossen kosten wie bisher */
     const m = ticket("meister");
+    m.leiter = {check: true};                    /* L2: eigener Versuch öffnet 4–6 */
     for (let n = 0; n < 6; n++) Spiel.hilfe(m);
     erwarte.gleich(m.hilfen.map(h => h.frei), [false, false, false, false, false, false], "kein Vorrat: nichts gedeckt");
     erwarte.gleich(Spiel.hilfeAbzuege(m).map(x => x.sterne), [0.5, 0.5, 1], "ungedeckt = kostet");

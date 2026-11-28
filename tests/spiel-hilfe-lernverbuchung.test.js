@@ -64,6 +64,7 @@ gruppe("Spiel: Hilfe-Lernverbuchung", () => {
     const p = zweiSkills();
     erwarte.wahr(!!p, "kein generiertes Ticket mit zwei Fertigkeiten gefunden");
     const {inst, def} = p;
+    inst.leiter = {check: true};                 /* L2: eigener Versuch öffnet 4–6 */
     for (let n = 0; n < 6; n++) Spiel.hilfe(inst);
     erwarte.gleich(inst.hilfen.map(h => h.stufe), [1, 2, 3, 4, 5, 6], "sechs Sprossen, keine Phantom-Sprosse");
     erwarte.gleich(inst.hilfen.map(h => h.skill), Array(6).fill(def.skills[0]), "ohne zweiten Parameter: die Hauptfertigkeit");
@@ -79,6 +80,7 @@ gruppe("Spiel: Hilfe-Lernverbuchung", () => {
     const p = zweiSkills();
     erwarte.wahr(!!p, "kein Ticket mit zwei Fertigkeiten");
     const {inst, def} = p;
+    inst.leiter = {check: true};                 /* L2: eigener Versuch öffnet 4–6 */
     const [a, b] = def.skills;
     for (let n = 0; n < 6; n++) Spiel.hilfe(inst);          /* alle sechs zur Hauptfertigkeit a */
     erwarte.wahr(Spiel.hilfeFuerSkill(inst, def, a), "geholfene Fertigkeit: Hilfe zählt");
@@ -164,6 +166,7 @@ gruppe("Spiel: Hilfe-Lernverbuchung", () => {
   pruefe("Spiel.hilfe bleibt ohne zweiten Parameter aufrufbar (Rückwärtsverträglichkeit der Aufrufer)", () => kapsel(() => {
     const inst = Spiel.instanzErstellen({ticketId: "salon-01", quelle: "postfach"});
     const def = Spiel.defVon(inst);
+    inst.leiter = {check: true};                 /* L2: eigener Versuch öffnet 4–6 */
     const r = Spiel.hilfe(inst);                              /* so rufen ui/spiel.js und ui/netzplan.js */
     erwarte.gleich(r.stufe, 1, "wie bisher der Inhalt der Sprosse");
     erwarte.gleich(inst.hilfen[0].skill, (def.skills || [])[0] || null, "Fertigkeit automatisch aus der Aufgabe");

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lernplan – FISI LF1–12 und AP1/AP2 (Entwurf für 4.0) · Netzwerk-Labor</title>
+<meta name="description" content="- AP1: 90 min, 20 % der Endnote.">
+<style>
+:root{--bg:#ffffff;--panel:#f5f7fa;--linie:#d7dde5;--text:#16202c;--leise:#5b6b7d;--akzent:#0b6ea8;--code:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111823;--panel:#18212e;--linie:#2b3949;--text:#e6ecf5;--leise:#9fb0c4;--akzent:#63b8e8;--code:#1d2735}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--akzent)}
+.dk-kopf,.dk-fuss{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--linie)}
+.dk-fuss{border-bottom:0;border-top:1px solid var(--linie);color:var(--leise);font-size:14px;margin-top:32px}
+.dk-marke{font-weight:700;text-decoration:none;color:var(--text)}
+.dk-kopf a,.dk-fuss a{text-decoration:none}
+.dk-kopf a:hover,.dk-fuss a:hover{text-decoration:underline}
+.dk-innen{max-width:60rem;margin:0 auto;padding:24px 20px 0}
+.dk-toc{background:var(--panel);border:1px solid var(--linie);border-radius:10px;padding:12px 16px;margin:0 0 24px}
+.dk-toc p{margin:0 0 8px;font-weight:700;font-size:14px;color:var(--leise)}
+.dk-toc ul{margin:0;padding-left:20px}
+.dk-toc li{margin:2px 0}
+.dk-toc a{text-decoration:none}
+.dk-toc a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:24px 0 8px}
+h1{margin-top:0;font-size:30px}
+h2{font-size:24px;border-bottom:1px solid var(--linie);padding-bottom:6px}
+h3{font-size:19px}
+h4,h5,h6{font-size:16px}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:24px}
+li{margin:4px 0}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--linie);border-radius:10px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:14px}
+blockquote{margin:0 0 12px;padding:4px 16px;border-left:4px solid var(--akzent);background:var(--panel);border-radius:0 10px 10px 0}
+blockquote p:last-child{margin-bottom:0}
+hr{border:0;border-top:1px solid var(--linie);margin:24px 0}
+.dk-tabelle{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--linie);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+img{max-width:100%;height:auto}
+.dk-tot{border-bottom:1px dotted var(--leise);color:var(--leise);cursor:help}
+.dk-liste{display:grid;gap:12px;margin:16px 0 24px;padding:0;list-style:none}
+.dk-liste li{margin:0}
+.dk-karte{display:block;border:1px solid var(--linie);border-radius:10px;padding:12px 16px;background:var(--panel);text-decoration:none;color:var(--text)}
+.dk-karte:hover{border-color:var(--akzent)}
+.dk-karte b{display:block;margin-bottom:4px}
+.dk-karte span{color:var(--leise);font-size:14px}
+.dk-hinweis{color:var(--leise);font-size:14px}
+</style>
+</head>
+<body>
+<header class="dk-kopf">
+<a class="dk-marke" href="../index.html">Netzwerk-Labor · Doku</a>
+<span class="dk-hinweis">Lernplan – FISI LF1–12 und AP1/AP2 (Entwurf für 4.0)</span>
+<a href="../../index.html">Zum Spiel</a>
+<a href="https://vexx-oss.github.io/NetLab/">Online</a>
+</header>
+<main class="dk-innen">
+<nav class="dk-toc" aria-label="Inhalt">
+<p>Inhalt</p>
+<ul>
+<li><a href="#1-zuordnung-der-30-fertigkeiten">1 · Zuordnung der 30 Fertigkeiten</a></li>
+<li><a href="#2-lernpfad-uber-drei-jahre">2 · Lernpfad über drei Jahre</a></li>
+<li><a href="#3-ap1-ap2-gewichte-verbindlich-fur-den-prufungsmodus">3 · AP1/AP2-Gewichte (verbindlich für den Prüfungsmodus)</a></li>
+<li><a href="#4-was-das-produkt-daraus-macht">4 · Was das Produkt daraus macht</a></li>
+<li><a href="#5-grenzen">5 · Grenzen</a></li>
+</ul>
+</nav><h1 id="lernplan-fisi-lf1-12-und-ap1-ap2-entwurf-fur-4-0">Lernplan – FISI LF1–12 und AP1/AP2 (Entwurf für 4.0)</h1>
+<blockquote>
+<p><strong>Status:</strong> Entwurf, noch nicht im Produkt. Grundlage: KMK-Rahmenplan Fachinformatiker Systemintegration (2020) und IHK-Prüfungskatalog. Die Zuordnung ist didaktisch, nicht amtlich; Schulen können sie über <code>DATEN.lehrplan</code> überschreiben.</p>
+</blockquote>
+<h2 id="1-zuordnung-der-30-fertigkeiten">1 · Zuordnung der 30 Fertigkeiten</h2>
+<div class="dk-tabelle"><table><thead><tr><th>Fertigkeit</th><th>LF</th><th>AP</th><th>Begründung</th></tr></thead><tbody><tr><td><code>lab.link</code></td><td>3</td><td>AP1</td><td>Physische Ebene, Kabel, Link</td></tr><tr><td><code>lab.ip</code></td><td>3</td><td>AP1</td><td>Adressierung eines Clients</td></tr><tr><td><code>lab.netz</code></td><td>3</td><td>AP1</td><td>Maske/Netz zuordnen</td></tr><tr><td><code>lab.gateway</code></td><td>3</td><td>AP1</td><td>Client ins Netz einbinden</td></tr><tr><td><code>lab.arp</code></td><td>3</td><td>AP1</td><td>Nachbarschaft auf Schicht 2</td></tr><tr><td><code>lab.ping</code></td><td>3/6</td><td>AP1</td><td>Diagnose und Serviceanfrage</td></tr><tr><td><code>lab.switch</code></td><td>3/9</td><td>AP1</td><td>Switching im LAN</td></tr><tr><td><code>lab.subnetz</code></td><td>3/9</td><td>AP1</td><td>Adressplanung</td></tr><tr><td><code>lab.dhcp</code></td><td>3/9</td><td>AP1</td><td>automatische Adressvergabe</td></tr><tr><td><code>lab.dns</code></td><td>3/9</td><td>AP1</td><td>Namensauflösung</td></tr><tr><td><code>lab.ports</code></td><td>3/9</td><td>AP1</td><td>Dienste und Ports</td></tr><tr><td><code>lab.tcp</code></td><td>9</td><td>AP2</td><td>Transport, Handshake</td></tr><tr><td><code>lab.cli</code></td><td>3/6</td><td>AP2</td><td>Geräteadministration</td></tr><tr><td><code>lab.speichern</code></td><td>6/11</td><td>AP2</td><td>Konfiguration sichern</td></tr><tr><td><code>lab.vlan</code></td><td>9</td><td>AP1</td><td>Netztrennung</td></tr><tr><td><code>lab.trunk</code></td><td>9</td><td>AP2</td><td>802.1Q</td></tr><tr><td><code>lab.rostick</code></td><td>9</td><td>AP2</td><td>Inter-VLAN-Routing</td></tr><tr><td><code>lab.acl</code></td><td>4/9</td><td>AP2</td><td>Schutz durch Filter</td></tr><tr><td><code>lab.route</code></td><td>9</td><td>AP2</td><td>statisches/dynamisches Routing</td></tr><tr><td><code>lab.ttl</code></td><td>9</td><td>AP2</td><td>Weg und Lebenszeit</td></tr><tr><td><code>lab.nat</code></td><td>9</td><td>AP2</td><td>Adressübersetzung</td></tr><tr><td><code>lab.portfwd</code></td><td>4/9</td><td>AP2</td><td>Dienste erreichbar machen</td></tr><tr><td><code>lab.fw</code></td><td>4/9</td><td>AP2</td><td>Zonen und Regeln</td></tr><tr><td><code>lab.dmz</code></td><td>4/9</td><td>AP2</td><td>geschützter Bereich</td></tr><tr><td><code>lab.portsec</code></td><td>4/9</td><td>AP2</td><td>Port-Sicherheit</td></tr><tr><td><code>lab.stp</code></td><td>9</td><td>AP2</td><td>redundante Netze</td></tr><tr><td><code>lab.storage</code></td><td>8/10</td><td>AP2</td><td>NAS/SAN, Daten bereitstellen</td></tr><tr><td><code>lab.ipv6</code></td><td>3/9</td><td>AP1</td><td>Adressierung und NDP</td></tr><tr><td><code>lab.betrieb</code></td><td>6/11</td><td>AP2</td><td>Überwachung, Backup, Verfügbarkeit</td></tr><tr><td><code>lab.wlan</code></td><td>3/9</td><td>AP1</td><td>Funkzugang und Sicherheit</td></tr></tbody></table></div>
+<h2 id="2-lernpfad-uber-drei-jahre">2 · Lernpfad über drei Jahre</h2>
+<div class="dk-tabelle"><table><thead><tr><th>Jahr</th><th>Lernfelder</th><th>Fertigkeiten</th><th>Meilenstein</th></tr></thead><tbody><tr><td>1</td><td>1–5</td><td>link, ip, netz, gateway, arp, ping, switch, subnetz, dhcp, dns, ports, cli</td><td>AP1-Teilaufgabe (90 min)</td></tr><tr><td>2</td><td>6–9</td><td>vlan, trunk, rostick, acl, route, ttl, nat, portfwd, fw, dmz, portsec, ipv6, wlan</td><td>AP1 komplett + Laborprüfung</td></tr><tr><td>3</td><td>10–12</td><td>tcp, speichern, stp, storage, betrieb, OSPF/STP NEU, Prüfungsmodus</td><td>AP2 + Projektmappe</td></tr></tbody></table></div>
+<h2 id="3-ap1-ap2-gewichte-verbindlich-fur-den-prufungsmodus">3 · AP1/AP2-Gewichte (verbindlich für den Prüfungsmodus)</h2>
+<ul><li>AP1: 90 min, 20 % der Endnote.</li><li>AP2 Teil 1 „Konzeption und Administration von IT-Systemen": 90 min, 10 %.</li><li>AP2 Teil 2 „Analyse und Entwicklung von Netzwerken": 90 min, 10 %.</li><li>WiSo: 60 min, 10 %.</li><li>Projekt: 50 % (Doku 25 %, Präsentation + Fachgespräch 25 %).</li></ul>
+<h2 id="4-was-das-produkt-daraus-macht">4 · Was das Produkt daraus macht</h2>
+<ul><li><code>DATEN.lehrplan = { lf: [{id, titel, skills:[...], jahr}], ap: {...} }</code>.</li><li>UI-Filter „Lernfeld" im Lernstand; jedes Ticket zeigt sein LF.</li><li>Prüfungsmodus wählt Aufgaben nach LF/AP-Gewicht.</li><li>Lehrkraft kann eine eigene Zuordnung importieren (JSON), ohne Server.</li></ul>
+<h2 id="5-grenzen">5 · Grenzen</h2>
+<p>Die Zuordnung ersetzt keinen schulischen Rahmenplan. LF7 (cyber-physische Systeme), LF5 (Datenbanken) und LF1 (Unternehmensrolle) bleiben in 4.0 dünn; das steht im Produkt.</p>
+</main>
+<footer class="dk-fuss">
+<span>Netzwerk-Labor · Doku aus dem Repositorium erzeugt (<code>tools/seite.py</code>)</span>
+<a href="../index.html">Übersicht</a>
+<a href="../../index.html">Zum Spiel</a>
+</footer>
+</body>
+</html>

@@ -196,6 +196,11 @@ Spiel.hilfe = function(inst, o){
   const wahl = (o && o.skill) || null;
   const alt = inst.hilfeStufe || 0;
   const neu = Math.min(6, alt + 1);
+  /* Zentrale Sperre (L2): Sprossen 4–6 erst nach einem eigenen Versuch. Die Oberfläche sperrt
+     schon; hier gilt es auch für programmatische Aufrufe (netzplan, Tests, spätere Bausteine). */
+  if (neu >= 4 && typeof Spiel.hilfeErlaubt === "function" && !Spiel.hilfeErlaubt(inst, neu)) {
+    return {fehler: "versuch", grund: "Erst selbst versuchen: Die konkrete Hilfe gibt es nach einem eigenen Versuch (Verdacht oder Häkchen in der Leiter)."};
+  }
   if (neu > alt) {
     inst.hilfeStufe = neu;
     if (!Array.isArray(inst.hilfen)) inst.hilfen = [];

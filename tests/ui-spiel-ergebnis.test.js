@@ -248,7 +248,7 @@ gruppe("UI: Ergebnis kopieren" + UES_ZUSATZ, () => {
 
   /* Kapsel wie in tests/spiel-*.test.js: eigener Wegwerf-Stand, danach alles zurück (auch der
      geliehene Bus – die geladenen Dateien melden Hörer an, die sonst in fremde Tests feuerten). */
-  function uesFenster(fn, ticketId = "salon-05"){
+  function uesFenster(fn, ticketId = "salon-05", vorFenster = null){
     const welt = uesWelt();
     const alt = {st: Spiel._st, einst: Spiel._einst, lz: Spiel._lz, trocken: Spiel._trocken};
     try {
@@ -266,12 +266,14 @@ gruppe("UI: Ergebnis kopieren" + UES_ZUSATZ, () => {
       erwarte.wahr(ab.bestanden === true && erg.bestanden === true, "der Auftrag ist bestanden (sonst prüfte der Fall das falsche Fenster)");
       welt.zustand.ab = ab; welt.zustand.erg = erg;
       welt.UI.spiel._S.inst = inst;                                 /* der Auftrag, den das Fenster abschließt */
+      if (typeof vorFenster === "function") vorFenster(welt, {inst, def, ab, erg});
       welt.fensterOeffnen();
       const fenster = uesFinde(welt.dokument.body, ".sp-ergebnis")[0];
       erwarte.wahr(!!fenster, "das Abschlussfenster ist aufgeschlagen");
       fn({welt, fenster, inst, def, ab, erg});
     } finally {
       welt.abmelden();
+      if (welt.zustand.__klassenraumZurueck) Spiel.klassenraum = welt.zustand.__klassenraumZurueck;
       Spiel._st = alt.st; Spiel._einst = alt.einst; Spiel._lz = alt.lz; Spiel._trocken = alt.trocken;
       if (jetzt && typeof jetzt.frei === "function") jetzt.frei();
     }
@@ -370,6 +372,57 @@ gruppe("UI: Ergebnis kopieren" + UES_ZUSATZ, () => {
     erwarte.wahr(knoepfe.includes("Ergebnis kopieren") && knoepfe.includes("Übersicht"), "Knöpfe unverändert");
     erwarte.gleich(uesFinde(fenster, ".sp-knoepfe").length, 1, "genau EINE Fußzeile (keine Knöpfe in den Karten)");
     for (const karte of [hero, lohn, ruf, kenn, weg, merke, mehr]) if (karte) erwarte.falsch(klassen(karte).includes("sp-block"), "keine sp-block-Klasse auf Bentokarten");
+  }));
+
+  /* S1/S2 (Fleet 4.0, Review Lernwirkung): Der Ergebnisbildschirm zeigt höchstens drei Blöcke –
+     Sterne/Lohn · Dein Weg · Merke. Abzeichen, Wochenziel, Fehlerdex und Einstiegsabschluss liegen
+     unter „Mehr“. Der Ergebnis-Code ist über „Meine Ergebnisse“ nachträglich erneut kopierbar. */
+  pruefe("S1: drei sichtbare Blöcke, der Rest steckt unter „Mehr“", () => uesFenster(({fenster}) => {
+    const raster = uesFinde(fenster, ".erg-raster")[0];
+    erwarte.wahr(!!raster, "das Raster steht");
+    const bloecke = (raster.kinder || []).filter(k => k && k.tag === "section");
+    erwarte.gleich(bloecke.length, 3, "genau drei sichtbare Blöcke");
+    erwarte.gleich(bloecke.map(b => uesKlassen(b).find(c => c === "erg-block-1" || c === "erg-weg" || c === "erg-merke")), ["erg-block-1", "erg-weg", "erg-merke"], "Sterne/Lohn · Dein Weg · Merke");
+    const block1 = bloecke[0];
+    for (const anker of [".erg-hero", ".erg-lohn", ".erg-ruf", ".erg-kenn"])
+      erwarte.wahr(uesFinde(block1, anker).length === 1, anker + " gehört zum Block Sterne/Lohn");
+    const mehr = uesFinde(raster, ".erg-mehr-block")[0];
+    erwarte.wahr(!!mehr, "der „Mehr“-Block ist da");
+    erwarte.gleich(mehr.tag, "details", "„Mehr“ ist ein natives details (Tastatur/Screenreader)");
+    erwarte.falsch(!!mehr.attrs.open, "„Mehr“ ist zugeklappt");
+    erwarte.wahr(uesFinde(mehr, "summary").length === 1, "mit Summary als Schalter");
+    erwarte.wahr(uesFinde(mehr, ".erg-mehr").length <= 1, "Abzeichen/Wochenziel/Dex liegen darin");
+  }));
+
+  pruefe("S2: „Meine Ergebnisse“ zeigt den Klartext erneut und kopiert ihn", () => uesFenster(({welt, inst, erg}) => {
+    const knoepfe = uesFinde(welt.dokument.body, "button").map(b => uesText(b).trim());
+    erwarte.wahr(knoepfe.includes("Meine Ergebnisse"), "der Knopf steht im Ergebnisdialog");
+    welt.knopfKlick("Meine Ergebnisse");
+    const dialog = uesFinde(welt.dokument.body, ".sp-meine-ergebnisse")[0];
+    erwarte.wahr(!!dialog, "der Dialog „Meine Ergebnisse“ ist offen");
+    erwarte.gleich(uesText(uesFinde(dialog, ".sp-erg-text")[0]), Spiel.ergebnisText(inst, erg), "derselbe Klartext wie beim ersten Kopieren");
+    welt.knopfKlick("Text kopieren");
+    erwarte.gleich(welt.kopiert.length, 1, "genau ein Kopieraufruf");
+    erwarte.gleich(welt.kopiert[0], Spiel.ergebnisText(inst, erg), "kopiert den Klartext");
+    erwarte.wahr(uesFinde(welt.dokument.body, ".sp-meine-ergebnisse").length === 1, "der Dialog bleibt zum Weiterlesen offen");
+  }));
+
+  pruefe("S2: der Klassenraum-Ergebnis-Code bleibt in „Meine Ergebnisse“ kopierbar", () => uesFenster(({welt}) => {
+    welt.knopfKlick("Meine Ergebnisse");
+    const dialog = uesFinde(welt.dokument.body, ".sp-meine-ergebnisse")[0];
+    erwarte.wahr(!!dialog, "der Dialog ist offen");
+    const code = uesFinde(dialog, ".sp-erg-code")[0];
+    erwarte.wahr(!!code, "der Ergebnis-Code steht im Dialog");
+    erwarte.enthaelt(uesText(code), "E-ABCD-EFG", "der Code ist der echte Codec-Code");
+    welt.knopfKlick("Code kopieren");
+    erwarte.gleich(welt.kopiert[0], "E-ABCD-EFG", "kopiert genau den Code");
+  }, "salon-05", (welt, {inst}) => {
+    /* Klassenraum-Kontext und ein echter Codec-Stub: der Code entsteht NUR aus einer bestandenen
+       Abnahme; hier wird die öffentliche Schnittstelle benutzt, nicht das private Fenster. */
+    const alt = Spiel.klassenraum;
+    inst.klassenraum = {sitzung: 3, platz: 7, code: "NL-XXXX-XX"};
+    Spiel.klassenraum = Object.assign({}, alt, {ergebnisCode: () => "E-ABCD-EFG"});
+    welt.zustand.__klassenraumZurueck = alt;
   }));
 
   /* Wirkung vor Grün (task-27): `Spiel.ergebnisKurz` hatte KEINEN Aufrufer im Programm — nur Tests

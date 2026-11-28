@@ -64,6 +64,8 @@ UI.app = (() => {
   const abschnitte = [];
   let root = null, el = {}, aktiv = null, gebaut = new Map(), wert = {euro: null, ruf: null, stufe: null, offen: null}, dialog = null;
   let modus = null, tastenAn = false, fensterHorer = null;
+  /* Offene modale Flächen (Stapel). Der oberste Eintrag ist `dialog`; alle darunter werden inert. */
+  const dialoge = [];
 
   /* ---------- Thema ---------- */
   const einst = () => store.get("einst", {}) || {};
@@ -99,6 +101,9 @@ UI.app = (() => {
     if (a && a.akzent && a.akzent !== "cyan") d.dataset.akzent = a.akzent; else delete d.dataset.akzent;
     if (a && a.leiste && a.leiste !== "standard") d.dataset.leiste = a.leiste; else delete d.dataset.leiste;
     d.dataset.bewegung = UI.bewegung();
+    /* Schriftgröße (A11y): „Groß“ setzt die Grundschrift auf 18 px. Die Skala liegt in basis.css,
+       damit jede Ansicht mitwächst; die Kachelmaße bleiben flexibel (kein fester Zeilenumbruch). */
+    if (einst().schrift === "gross") d.dataset.schrift = "gross"; else delete d.dataset.schrift;
     if (el.thema) { const dunkel = istDunkel(); el.thema.replaceChildren(UI.symbol(dunkel ? "sonne" : "mond", 18)); el.thema.title = dunkel ? "Helle Darstellung" : "Dunkle Darstellung"; }
   }
   function istDunkel(){
@@ -345,20 +350,111 @@ UI.app = (() => {
     tastenEinrichten();
   }
   function abbauen(){
-    dialogZu();
+    while (dialoge.length) dialogZu();
     if (fensterHorer) { try { fensterHorer(); } catch (e) { console.error(e); } fensterHorer = null; }
     for (const [n] of gebaut) { try { ansichten.get(n)?.verlassen?.(); } catch (e) { console.error(e); } }
     gebaut = new Map();
     root?.remove(); root = null; el = {};
   }
 
-  /* ---------- Dialoge: Einstellungen und Tastenkürzel ---------- */
+  /* ---------- Dialoge: ein gemeinsamer Baustein für alle modalen Flächen ----------
+     Einstellungen/Tastenkürzel (`.dialog-huelle`), Ergebnis und Vorhersage (`.sp-overlay`),
+     Hub-Rätsel und Übergabe benutzen denselben Rahmen. Er trägt, was A11y verlangt:
+       · Startfokus auf das erste Bedienelement (oder ein ausdrücklich genanntes),
+       · Fokusfalle (Tab/Shift+Tab bleiben im Kasten),
+       · Escape schließt die oberste Fläche,
+       · Fokus-Rückgabe an den Auslöser,
+       · `inert` für alles andere im Hintergrund (auch eine darunterliegende Fläche).
+     Der Stapel erlaubt „Meine Ergebnisse“ ÜBER dem Ergebnis, ohne das Ergebnis zu schließen. */
+  const FOKUS_SELECTOR = "button, input, select, textarea, a[href], summary, [tabindex]";
+  function fokusListe(kasten){
+    try {
+      return Array.from(kasten.querySelectorAll(FOKUS_SELECTOR)).filter(x => {
+        if (!x || x.disabled === true || (typeof x.getAttribute === "function" && x.getAttribute("disabled") !== null)) return false;
+        if (x.hidden) return false;
+        if (x.getAttribute("aria-hidden") === "true") return false;
+        if (x.getAttribute("tabindex") === "-1") return false;
+        return true;
+      });
+    } catch (e) { return []; }
+  }
+  function inertSetzen(huelle){
+    const gesetzt = [];
+    for (const kind of Array.from(document.body.children || [])) {
+      if (!kind || kind === huelle || kind.nodeType !== 1) continue;
+      if (typeof kind.hasAttribute === "function" && kind.hasAttribute("inert")) continue;
+      if (typeof kind.setAttribute === "function") { kind.setAttribute("inert", ""); gesetzt.push(kind); }
+    }
+    return gesetzt;
+  }
+  function dialogRahmen(inhalt, opt = {}){
+    const huelle = h("div", {class: opt.huelleKlasse || "dialog-huelle"});
+    const kasten = h("div", {class: opt.kastenKlasse || "dialog", role: "dialog", "aria-modal": "true", tabindex: "-1"});
+    if (Array.isArray(inhalt)) kasten.append(...inhalt.filter(Boolean)); else if (inhalt) kasten.append(inhalt);
+    let titel = opt.titel || "";
+    if (!titel) { try { const k = kasten.querySelector("h1, h2, h3"); if (k) titel = String(k.textContent || "").trim(); } catch (e) { titel = ""; } }
+    if (titel) kasten.setAttribute("aria-label", titel);
+    huelle.append(kasten);
+    const vorher = document.activeElement;
+    const eintrag = {huelle, kasten, vorher, inert: inertSetzen(huelle), geschlossen: false};
+    let timer = 0;
+    function zu(){
+      if (eintrag.geschlossen) return;
+      eintrag.geschlossen = true;
+      huelle.classList.remove("da");
+      const i = dialoge.indexOf(eintrag); if (i >= 0) dialoge.splice(i, 1);
+      dialog = dialoge[dialoge.length - 1] || null;
+      try { document.removeEventListener("keydown", eintrag.dokEsc, true); } catch (e) { /* ohne Dokument */ }
+      clearTimeout(timer);
+      timer = setTimeout(() => huelle.remove(), Math.max(0, typeof UI.zeit === "function" ? UI.zeit("dauer") : 160));
+      for (const k of eintrag.inert) if (k && typeof k.removeAttribute === "function") k.removeAttribute("inert");
+      if (vorher && vorher.isConnected !== false && typeof vorher.focus === "function") {
+        try { vorher.focus({preventScroll: true}); } catch (e) { try { vorher.focus(); } catch (e2) { /* ohne Fokus */ } }
+      }
+      try { opt.onZu?.(eintrag); } catch (e) { console.error("Dialog schließen", e); }
+    }
+    eintrag.zu = zu;
+    /* Escape zusätzlich am Dokument: manche Aufrufer (und Tests) schicken die Taste dorthin, und ein
+       Klick außerhalb darf den Fokus nicht aus dem Dialog tragen. Nur die oberste Fläche reagiert. */
+    const dokEsc = e => {
+      if (e.key !== "Escape" || dialoge[dialoge.length - 1] !== eintrag) return;
+      e.preventDefault(); e.stopPropagation(); zu();
+    };
+    try { document.addEventListener("keydown", dokEsc, true); } catch (e) { /* ohne Dokument */ }
+    eintrag.dokEsc = dokEsc;
+    /* Escape und Fokusfalle liegen auf der Hülle: jeder Fokus im Dialog läuft durch diesen Hörer. */
+    huelle.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); zu(); return; }
+      if (e.key !== "Tab") return;
+      const f = fokusListe(kasten);
+      if (!f.length) { e.preventDefault(); try { kasten.focus({preventScroll: true}); } catch (err) { /* ohne Fokus */ } return; }
+      const erste = f[0], letzte = f[f.length - 1], aktiv = document.activeElement;
+      const drin = typeof kasten.contains === "function" ? kasten.contains(aktiv) : false;
+      if (!drin) { e.preventDefault(); (e.shiftKey ? letzte : erste).focus({preventScroll: true}); }
+      else if (e.shiftKey && aktiv === erste) { e.preventDefault(); letzte.focus({preventScroll: true}); }
+      else if (!e.shiftKey && aktiv === letzte) { e.preventDefault(); erste.focus({preventScroll: true}); }
+    });
+    if (opt.aussenZu) huelle.addEventListener("pointerdown", e => { if (e.target === huelle) zu(); });
+    dialoge.push(eintrag);
+    dialog = eintrag;
+    document.body.append(huelle);
+    requestAnimationFrame(() => { if (!eintrag.geschlossen) huelle.classList.add("da"); });
+    const ziel = (typeof opt.start === "function" ? opt.start() : opt.start) || fokusListe(kasten)[0] || kasten;
+    requestAnimationFrame(() => {
+      if (eintrag.geschlossen || !ziel || typeof ziel.focus !== "function") return;
+      try { ziel.focus({preventScroll: true}); } catch (e) { try { ziel.focus(); } catch (e2) { /* ohne Fokus */ } }
+    });
+    try { opt.onBereit?.(eintrag); } catch (e) { console.error("Dialog bereit", e); }
+    return eintrag;
+  }
   function dialogOeffnen(titel, inhalt, klasse = ""){
-    dialogZu();
-    const zu = h("button", {type: "button", class: "dialog-zu", title: "Schließen (Esc)", "aria-label": "Schließen", onclick: () => dialogZu()}, UI.symbol("schliessen", 18));
-    const kasten = h("div", {class: "dialog " + klasse, role: "dialog", "aria-modal": "true", "aria-label": titel},
-      h("div", {class: "dialog-kopf"}, h("h2", {}, titel), zu), h("div", {class: "dialog-inhalt"}, inhalt));
-    const huelle = h("div", {class: "dialog-huelle", onpointerdown: e => { if (e.target === huelle) dialogZu(); }}, kasten);
+    let eintrag = null;
+    const zu = h("button", {type: "button", class: "dialog-zu", title: "Schließen (Esc)", "aria-label": "Schließen", onclick: () => eintrag?.zu()}, UI.symbol("schliessen", 18));
+    eintrag = dialogRahmen([
+      h("div", {class: "dialog-kopf"}, h("h2", {}, titel), zu),
+      h("div", {class: "dialog-inhalt"}, inhalt)
+    ], {titel, kastenKlasse: "dialog " + klasse, start: () => zu, aussenZu: true});
+    const kasten = eintrag.kasten;
     /* Ziehen am KOPF (Nutzerbefund: der Auftragsdialog stand starr in der Mitte und verdeckte genau
        die Fläche, die man beim Lesen sehen will). Pointer-Events — Maus, Finger und Stift gleich;
        NICHT am Inhalt, sonst könnte man Text nicht mehr markieren. Geklemmt, damit kein Dialog aus
@@ -393,25 +489,12 @@ UI.app = (() => {
       kopf.addEventListener("pointerup", loslassen);
       kopf.addEventListener("pointercancel", loslassen);
     });
-    huelle.addEventListener("keydown", e => {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); dialogZu(); }
-      if (e.key === "Tab") {         /* Fokus im Dialog halten */
-        const f = $$("button:not([disabled]), input:not([disabled]), select, [tabindex='0']", kasten);
-        if (!f.length) return;
-        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
-        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
-      }
-    });
-    dialog = {huelle, vorher: document.activeElement};
-    document.body.append(huelle);
-    requestAnimationFrame(() => { huelle.classList.add("da"); zu.focus({preventScroll: true}); });
     return kasten;
   }
+  /* Schließt immer die OBERSTE Fläche – der Stapel gibt den Fokus an die darunter zurück. */
   function dialogZu(){
-    if (!dialog) return;
-    const d = dialog; dialog = null;
-    d.huelle.remove();
-    if (d.vorher?.isConnected) d.vorher.focus?.({preventScroll: true});
+    const d = dialoge[dialoge.length - 1];
+    if (d) d.zu();
   }
   function einstellungAbschnitt(titel, fn){
     const i = abschnitte.findIndex(a => a.titel === titel);
@@ -452,6 +535,8 @@ UI.app = (() => {
       zeile("Farbschema", "Dunkel ist der Leitstand-Look. „System“ folgt der Einstellung des Betriebssystems.",
         wahl("Farbschema", [["hell", "Hell"], ["dunkel", "Dunkel"], ["system", "System"]],
           eigenesTheme(e.thema) ? "" : (e.thema || "dunkel"), v => { einstSetzen({thema: v}); themaAnwenden(); })),
+      zeile("Schriftgröße", "„Groß“ hebt die Grundschrift auf 18 px (statt 16). Fließtexte und Bedienelemente wachsen mit; die Ansichten bleiben bedienbar.",
+        wahl("Schriftgröße", [["normal", "Normal"], ["gross", "Groß"]], e.schrift || "normal", v => { einstSetzen({schrift: v}); themaAnwenden(); })),
       zeile("Theme", "Fünf zusätzliche Themes mit eigenem Charakter – POLARIS bleibt der Standard. Ein Theme ersetzt das Farbschema.",
         wahl("Theme", [["", "POLARIS"], ...THEMEN.map(x => [x.id, x.titel])], eigenesTheme(e.thema) ? e.thema : "",
           v => { einstSetzen({thema: v || "dunkel"}); themaAnwenden(); })),
@@ -554,7 +639,7 @@ UI.app = (() => {
   }
 
   return {registrieren, ansicht, status, einstellungen, einstellungAbschnitt, hilfe, aktualisieren, liste, aufbauen, abbauen,
-          themaAnwenden, themaUmschalten, istDunkel, dialogOeffnen, dialogZu, modusSetzen,
+          themaAnwenden, themaUmschalten, istDunkel, dialogOeffnen, dialogRahmen, dialogZu, modusSetzen,
           get aktuell(){ return aktiv; }, get modus(){ return modus; }, get werte(){ return {...wert}; }};
 })();
 

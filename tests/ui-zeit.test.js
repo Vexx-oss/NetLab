@@ -43,7 +43,7 @@ gruppe("UI: Zeit-Tokens (U07)", () => {
   pruefe("Genau EINE Funktion UI.zeit() liest die Tokens per getComputedStyle", () => {
     if (!hatRequire) return;
     const alle = uiDateien();
-    const definitionen = alle.filter(f => /UI\.zeit\s*=/.test(f.text)).map(f => f.name);
+    const definitionen = alle.filter(f => /UI\.zeit\s*=(?!=)/.test(f.text)).map(f => f.name);
     erwarte.gleich(definitionen, ["dom.js"], "UI.zeit wird nur in src/ui/dom.js definiert");
     const dom = lies("src/ui/dom.js");
     erwarte.enthaelt(dom, "getComputedStyle(document.documentElement).getPropertyValue(TOKEN[schluessel])", "der Token-Zugriff fehlt");

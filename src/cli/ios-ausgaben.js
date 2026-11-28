@@ -261,8 +261,11 @@
      Der frühere Eigenbau zeigte Routen über Schnittstellen ohne IP als aktiv, obwohl die Sim sie nicht nutzt. */
   function simRouten(netz, g, sim){
     const tab = sim.routingTabelle(netz, g.id) || [];
+    let ospf = [];
+    try { if (sim.ospf && typeof sim.ospf.tabelle === "function") ospf = sim.ospf.tabelle(netz, g.id) || []; } catch (e) { ospf = []; }
     const r = tab.map(x => ({code: x.typ === "S" ? (x.netz === "0.0.0.0" && x.maske === "0.0.0.0" ? "S*" : "S") : (x.typ || "C"),
-      netz: x.netz, p: x.praefix, aus: x.aus || null, nh: x.nh || null, ad: x.ad == null ? 0 : x.ad}));
+      netz: x.netz, p: x.praefix, aus: x.aus || null, nh: x.nh || null, ad: x.ad == null ? 0 : x.ad,
+      metrik: (() => { const o = ospf.find(y => y.netz === x.netz && y.maske === x.maske); return o ? o.metrik : null; })()}));
     const ifs = typeof sim.schnittstellen === "function" ? sim.schnittstellen(netz, g.id) : [];
     for (const i of ifs) if (i.oben && i.ip && tab.some(x => x.aus === i.name)) r.push({code: "L", netz: i.ip, p: 32, aus: i.name});
     return r.sort((a, b) => IP.zuZahl(a.netz) - IP.zuZahl(b.netz) || b.p - a.p);
@@ -294,7 +297,8 @@
   function routeText(e){
     const ziel = `${e.netz}/${e.p}`;
     if (e.code === "C" || e.code === "L" || (e.aus && !e.nh)) return `${ziel} is directly connected, ${h.langName(e.aus)}`;
-    return `${ziel} [${e.ad}/0] via ${e.nh}` + (e.aus ? `, ${h.langName(e.aus)}` : "");
+    const metrik = e.metrik != null ? e.metrik : 0;
+    return `${ziel} [${e.ad}/${metrik}] via ${e.nh}` + (e.aus ? `, ${h.langName(e.aus)}` : "");
   }
   const CODES = ["Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP",
     "       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area",
@@ -312,7 +316,7 @@
               "Host               Gateway           Last Use    Total Uses  Interface", "ICMP redirect cache is empty"].join("\n");
     }
     const r = C.routen(s.netz, g), z = [...CODES, ""];
-    const def = r.find(e => e.code === "S*");
+    const def = r.find(e => e.code === "S*" || e.code === "O*E2");
     z.push(def ? `Gateway of last resort is ${def.nh || "0.0.0.0"} to network 0.0.0.0` : "Gateway of last resort is not set", "");
     const zahl = e => IP.zuZahl(e.netz), bloecke = [], gruppen = {};
     for (const e of r) {
@@ -332,6 +336,102 @@
     bloecke.sort((a, b) => a.sort - b.sort);
     for (const b of bloecke) z.push(...b.zeilen);
     return z.join("\n").replace(/\n+$/, "");
+  };
+
+  /* ---------- OSPF (Architektur § 29.5) ----------
+     Anzeige liest die Laufzeit (netz.zustand[id].ospf) und die Konfiguration (running.ospf).
+     Fehlt beides, sagt die Ausgabe das – sie erfindet keine Nachbarn. */
+  const ospfZustand = (netz, id) => (netz.zustand && netz.zustand[id] && netz.zustand[id].ospf) || null;
+  const sekundenText = ms => {
+    const s = Math.max(0, Math.round((ms || 0) / 1000));
+    return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+  };
+  const nichtAktiv = g => `% OSPF ist auf ${g.running.hostname || g.name} nicht eingeschaltet (kein „router ospf“ in der Konfiguration).`;
+  Z.ospfNeighbor = s => {
+    const g = G(s), o = g.running.ospf;
+    if (!o) return nichtAktiv(g);
+    const z = ospfZustand(s.netz, s.id), jetzt = uhr(s.netz), zeilen = [];
+    for (const n of Object.values((z && z.neighbors) || {})) {
+      const dr = ((z.dr || {})[n.ifc] || {});
+      const zustand = !/^Full/.test(n.state) ? String(n.state).toUpperCase()
+        : n.routerId === dr.dr ? "FULL/DR" : n.routerId === dr.bdr ? "FULL/BDR" : "FULL/DROTHER";
+      zeilen.push(links(n.routerId, 16) + rechts(n.prioritaet, 3) + "   " + links(zustand, 16) +
+        rechts(sekundenText(n.zuletzt + n.dead - jetzt), 9) + "     " + links(n.ip, 16) + h.langName(n.ifc));
+    }
+    const kopf = [links("Neighbor ID", 16) + rechts("Pri", 3) + "   " + links("State", 16) + rechts("Dead Time", 9) + "     " + links("Address", 16) + "Interface"];
+    if (!zeilen.length) kopf.push(`(keine Nachbarn – ${o.netz && o.netz.length ? "Hello senden, Area/Passive prüfen" : "noch kein network konfiguriert"})`);
+    return kopf.concat(zeilen).join("\n");
+  };
+  Z.ospfDatabase = s => {
+    const g = G(s), o = g.running.ospf;
+    if (!o) return nichtAktiv(g);
+    const z = ospfZustand(s.netz, s.id), l = (z && Object.values(z.lsdb || {})) || [];
+    const eigeneId = (z && z.routerId) || o.routerId || "0.0.0.0";
+    if (!l.length) return `            OSPF Router with ID (${eigeneId}) (Process ID ${o.prozess})\n\n% Die LSDB ist noch leer – es gab noch keinen Lauf mit dieser Nachbarschaft.`;
+    const kopf = [`            OSPF Router with ID (${eigeneId}) (Process ID ${o.prozess})`, ""];
+    const gebiete = [...new Set(l.map(x => x.area))].sort((a, b) => a - b);
+    for (const area of gebiete) {
+      kopf.push(`\t\tRouter Link States (Area ${area})`, "",
+        links("Link ID", 16) + links("ADV Router", 16) + rechts("Age", 12) + links("Seq#", 11) + links("Checksum", 11) + "Link count");
+      for (const x of l.filter(y => y.area === area)) {
+        const summe = (Sim._hash(`lsa|${x.adv}|${x.area}|${x.seq}`) >>> 0).toString(16).toUpperCase().padStart(4, "0").slice(-4);
+        kopf.push(links(x.id || x.adv, 16) + links(x.adv, 16) + rechts(Math.max(0, Math.floor(uhr(s.netz) / 1000)) % 3600, 12) +
+          "0x" + (x.seq >>> 0).toString(16).toUpperCase().padStart(8, "0") + " 0x" + summe + "    " + (x.links || []).length);
+      }
+      kopf.push("");
+    }
+    return kopf.join("\n").replace(/\n+$/, "");
+  };
+  Z.ospfInterface = (s, name) => {
+    const g = G(s), o = g.running.ospf;
+    if (!o) return nichtAktiv(g);
+    const sim = h.sim && h.sim();
+    let liste = [];
+    try {
+      if (sim && sim.ospf && typeof sim.ospf.ifcListe === "function") {
+        const L = sim._lauf ? sim._lauf(s.netz, {art: "lesen"}) : null;
+        if (L) liste = sim.ospf.ifcListe(L, g) || [];
+      }
+    } catch (e) { liste = []; }
+    if (name) liste = liste.filter(x => x.ifc.name === name);
+    if (!liste.length) return `% ${name ? h.langName(name) + " ist" : "Keine Schnittstelle ist"} an OSPF beteiligt (network/passive-interface prüfen).`;
+    const z = ospfZustand(s.netz, s.id), jetzt = uhr(s.netz), aus = [];
+    const eigeneId = (z && z.routerId) || o.routerId || "";
+    for (const x of liste) {
+      const st = C.ifStatus(s.netz, g, x.ifc.name);
+      const nachbarn = Object.values((z && z.neighbors) || {}).filter(n => n.ifc === x.ifc.name);
+      const dr = ((z && z.dr && z.dr[x.ifc.name]) || {});
+      aus.push(`${h.langName(x.ifc.name)} is ${st.status}, line protocol is ${st.protokoll}`,
+        `  Internet Address ${x.ifc.ip}/${IP.praefix(x.ifc.maske)}, Area ${x.area}${x.passiv ? ", Passive interface (No Hellos)" : ""}`,
+        `  Process ID ${o.prozess}, Router ID ${eigeneId || "0.0.0.0"}, Network Type BROADCAST, Cost: ${x.kosten}`,
+        `  Transmit Delay is 1 sec, State ${x.passiv ? "PASSIVE" : dr.dr === eigeneId ? "DR" : dr.bdr === eigeneId ? "BDR" : "DROTHER"}, Priority ${x.priority}`,
+        `  Designated Router (ID) ${dr.dr || "0.0.0.0"}, Interface address ${dr.dr && dr.dr === eigeneId ? x.ifc.ip : "0.0.0.0"}`,
+        `  Timer intervals configured, Hello ${Math.round(x.hello / 1000)}, Dead ${Math.round(x.dead / 1000)}, Wait ${Math.round(x.dead / 1000)}, Retransmit 5`,
+        x.passiv ? "    No Hellos (Passive interface)" : `    Hello due in ${sekundenText(Math.max(0, (z && z.letzterHello ? z.letzterHello + x.hello : jetzt + x.hello) - jetzt))}`,
+        `  Neighbor Count is ${nachbarn.length}, Adjacent neighbor count is ${nachbarn.filter(n => /^Full/.test(n.state)).length}`, "");
+    }
+    return aus.join("\n").replace(/\n+$/, "");
+  };
+  Z.ipProtocols = s => {
+    const g = G(s), o = g.running.ospf;
+    if (!o) return "% Zurzeit läuft kein Routing-Protokoll (nur direkt angeschlossene und statische Routen).";
+    const z = ospfZustand(s.netz, s.id);
+    const eigeneId = (z && z.routerId) || o.routerId || "0.0.0.0";
+    const aus = [`Routing Protocol is "ospf ${o.prozess}"`,
+      "  Outgoing update filter list for all interfaces is not set",
+      "  Incoming update filter list for all interfaces is not set",
+      `  Router ID ${eigeneId}`,
+      `  Number of areas in this router is ${new Set((o.netze || []).map(n => +n.area)).size}. ${new Set((o.netze || []).map(n => +n.area)).size} normal 0 stub 0 nssa`,
+      "  Maximum path: 4", "  Routing for Networks:"];
+    for (const n of o.netze || []) aus.push(`    ${n.netz} ${n.wc} area ${+n.area}`);
+    aus.push("  Passive Interface(s):");
+    if ((o.passive || []).length) for (const p of o.passive) aus.push(`    ${h.langName(p)}`);
+    else aus.push("    (keine)");
+    aus.push("  Routing Information Sources:", "    Gateway         Distance      Last Update");
+    for (const n of Object.values((z && z.neighbors) || {}))
+      aus.push("    " + links(n.ip, 16) + rechts(110, 12) + "      " + sekundenText(uhr(s.netz) - n.zuletzt));
+    aus.push("  Distance: (default is 110)");
+    return aus.join("\n");
   };
 
   /* ---------- ARP ---------- */
@@ -795,6 +895,13 @@
     if (k.aclOut) z.push(` ip access-group ${k.aclOut} out`);
     for (const x of k.helper || []) z.push(` ip helper-address ${x}`);
     if (k.nat) z.push(` ip nat ${k.nat}`);
+    /* OSPF-Schnittstellenwerte (Architektur § 29.5) – nur was vom Standard abweicht, sonst kein Roundtrip-Verlust. */
+    if (k.ospf && typeof k.ospf === "object") {
+      if (k.ospf.cost != null) z.push(` ip ospf cost ${k.ospf.cost}`);
+      if (k.ospf.priority != null && +k.ospf.priority !== 1) z.push(` ip ospf priority ${k.ospf.priority}`);
+      if (k.ospf.hello != null && +k.ospf.hello !== 10) z.push(` ip ospf hello-interval ${k.ospf.hello}`);
+      if (k.ospf.dead != null && +k.ospf.dead !== 40) z.push(` ip ospf dead-interval ${k.ospf.dead}`);
+    }
     /* Router-Ports und SVIs sind ab Werk administrativ aus; der Up-Zustand muss als no shutdown
        in der Anzeige stehen, sonst verliert der Roundtrip ihn (§ 6.1). Switch-Ports sind ab Werk an. */
     if (art === "phys" || art === "svi") z.push(k.shutdown ? " shutdown" : " no shutdown");
@@ -881,6 +988,14 @@
     if (k.domainLookup === false) z.push("no ip domain-lookup", "!");
     if (k.domainName) z.push(`ip domain-name ${k.domainName}`, "!");
     if (r && k.ipv6 && k.ipv6.unicastRouting) z.push("ipv6 unicast-routing", "!");
+    /* OSPFv2 (Architektur § 29.1/§ 29.5): der ganze Prozess in IOS-Schreibweise, wiedereinspielbar. */
+    if (r && k.ospf && k.ospf.prozess) {
+      z.push(`router ospf ${k.ospf.prozess}`);
+      if (k.ospf.routerId) z.push(` router-id ${k.ospf.routerId}`);
+      for (const n of k.ospf.netze || []) z.push(` network ${n.netz} ${n.wc} area ${+n.area}`);
+      for (const p of k.ospf.passive || []) z.push(` passive-interface ${h.langName(p)}`);
+      z.push(...(k.ospf.defaultOriginate ? [" default-information originate"] : []), "!");
+    }
     /* D3: ip ssh version 2 kennt der Parser heute nicht – ehrlich als Kommentar statt als Scheinbefehl. */
     if (k.sshSchluessel) z.push("! SSH aktiv – „ip ssh version 2“ folgt in 3.1 (CLI-05)");
     if (!r) {

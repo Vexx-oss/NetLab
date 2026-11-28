@@ -62,7 +62,9 @@ const Modell = (() => {
         /* dhcp.an: IOS hat den DHCP-Dienst standardmäßig an – fehlendes `an` gilt als an (alte Spielstände). */
         return {hostname: hn, enableSecret: null, banner: "", if: ifs, routen: [], acls: {}, nat: {statisch: [], dynamisch: []},
                 dhcp: {an: true, ausgeschlossen: [], pools: []},
-                ipv6: {unicastRouting: false}, ra: {an: false, praefix: null}};
+                ipv6: {unicastRouting: false}, ra: {an: false, praefix: null},
+                /* OSPFv2 (Architektur § 29.1): fehlend/null = kein OSPF (alte Spielstände bleiben gültig). */
+                ospf: null};
       }
       case "firewall": {
         const ifs = {}; for (const p of PORTS.firewall) ifs[p] = {ip: "", maske: "", zone: null, shutdown: false, ip6: []};
@@ -226,6 +228,9 @@ const Modell = (() => {
     if (s[0] === "if" && (s[2] === "dhcp" || s[2] === "ip" || s[2] === "maske") && z.dhcp) delete z.dhcp[s[1]];
     if (s[0] === "ports" && (s[2] === "shutdown" || s[2] === "modus" || s[2] === "accessVlan")) macsVergessen(netz, id, s[1]);
     if (s[0] === "nat") z.nat = [];
+    /* OSPF (Architektur § 29): jede Änderung an OSPF oder an einer beteiligten Schnittstelle
+       verwirft die Laufzeit-Nachbarschaft; der nächste Lauf verhandelt neu (deterministisch). */
+    if (s[0] === "ospf" || (s[0] === "if" && (s[2] === "ospf" || s[2] === "ip" || s[2] === "maske" || s[2] === "shutdown"))) delete z.ospf;
   }
   function geraetSetzen(netz, id, feld, wert){
     const g = netz.geraete[id];

@@ -283,6 +283,7 @@ const CLI = (() => {
     ext:    {prompt: "(config-ext-nacl)#", baum: "ext", eltern: "config", konfig: true},
     dhcp:   {prompt: "(dhcp-config)#", baum: "dhcp", eltern: "config", konfig: true},
     dhcpHost: {prompt: "(dhcp-config-host)#", baum: "dhcpHost", eltern: "dhcp", konfig: true},
+    router: {prompt: "(config-router)#", baum: "router", eltern: "config", konfig: true},
     fwUser: {prompt: ">", baum: "fw"},
     fwPriv: {prompt: "#", baum: "fw"},
   };

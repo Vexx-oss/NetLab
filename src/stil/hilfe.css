@@ -1,43 +1,45 @@
 /* ---------- Terminal-Hilfe: Vorschlagsstreifen unter dem Schirm (Vertrag § 4.1, Präfix hl-) ----------
    Sitzt zwischen Schirm und Hilfezeile der Konsole: „Was geht hier?", die sechs Sprossen der
-   Werkzeugleiter, anklickbare Vorschläge und die Syntax-Brücke. Alles ist per Maus bedienbar;
-   der Streifen nimmt keinen Fokus (erst ein Klick setzt den Befehl in die Eingabe). Farben und
-   Abstände kommen wie überall aus den Tokens in basis.css. */
+   Werkzeugleiter, anklickbare Vorschläge und die Syntax-Brücke. Alles ist per Maus UND Tastatur
+   bedienbar (native Knöpfe, Fokusring aus basis.css, 44 px Trefferfläche, Fließtext 14 px);
+   ein Klick setzt den Befehl in die Eingabe. Farben und Abstände kommen aus basis.css. */
 .hl-huelle{display:block; min-height:0; background:var(--panel); flex:0 0 auto}
 .hl-huelle:not(.hl-mit){display:none}
-.hl-streifen{display:flex; flex-direction:column; gap:8px; padding:8px 12px; max-height:200px; overflow:auto;
-  border-top:1px solid var(--line); background:var(--panel); font-size:var(--fs-2)}
+/* Fließtext 14 px (fs-3): 12,5 px (fs-2) war die belegte Sackgasse aus dem A11y-Audit. Labels
+   dürfen klein bleiben, alles Lesbare nicht. */
+.hl-streifen{display:flex; flex-direction:column; gap:8px; padding:8px 12px; max-height:240px; overflow:auto;
+  border-top:1px solid var(--line); background:var(--panel); font-size:var(--fs-3); scroll-padding-block:8px}
 .hl-kopf{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .hl-titel{color:var(--accent); font:700 var(--fs-1)/1 var(--body); letter-spacing:.08em; text-transform:uppercase}
 .hl-stufe{border:1px solid var(--line-2); border-radius:999px; padding:0 8px; color:var(--muted); font-size:var(--fs-1)}
 .hl-konto{color:var(--faint); font-size:var(--fs-1)}
 .hl-vorrat-leer{color:var(--warn); font-weight:700; letter-spacing:.04em}
-.hl-geruest{margin:0; color:var(--ink); line-height:1.5; white-space:pre-line}
+.hl-geruest{margin:0; color:var(--ink); font-size:var(--fs-3); line-height:1.5; white-space:pre-line}
 .hl-frage{color:var(--accent); font-weight:700}
 .hl-fehler{display:flex; flex-direction:column; gap:4px; padding:8px; border-left:2px solid var(--bad);
   border-radius:var(--radius-xs); background:var(--bad-soft)}
 .hl-fehler-titel{color:var(--bad); font-weight:700}
-.hl-fehler-text{color:var(--ink); line-height:1.5}
+.hl-fehler-text{color:var(--ink); font-size:var(--fs-3); line-height:1.5}
 .hl-leiter{display:flex; flex-wrap:wrap; gap:4px 8px; margin:0; padding:0; list-style:none}
-.hl-sprosse{display:flex; align-items:baseline; gap:4px; min-width:0}
-.hl-sprosse-knopf{border:1px solid var(--line-2); border-radius:var(--radius-xs); padding:0 8px; min-height:24px;
-  background:var(--panel-2); color:var(--ink); font-size:var(--fs-2)}
+.hl-sprosse{display:flex; align-items:center; gap:4px; min-width:0}
+.hl-sprosse-knopf{border:1px solid var(--line-2); border-radius:var(--radius-xs); padding:0 10px; min-width:44px; min-height:44px;
+  background:var(--panel-2); color:var(--ink); font-size:var(--fs-3)}
 .hl-sprosse-knopf:hover{border-color:var(--accent); color:var(--accent)}
 .hl-sprosse-titel{color:var(--muted); font-weight:700}
-.hl-sprosse-text{color:var(--faint)}
+.hl-sprosse-text{color:var(--faint); font-size:var(--fs-3)}
 .hl-dran .hl-sprosse-titel{color:var(--warn)}
 .hl-vorschlaege{display:flex; flex-direction:column; gap:8px}
 .hl-vorschlag{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:8px; border-left:2px solid var(--accent);
   border-radius:var(--radius-xs); background:var(--accent-soft)}
 .hl-bereich{color:var(--accent); font-size:var(--fs-1); letter-spacing:.08em; text-transform:uppercase}
-.hl-knopf{border:1px solid var(--accent); border-radius:var(--radius-s); padding:0 8px; min-height:24px; background:var(--panel); color:var(--ink)}
-.hl-knopf code{font:600 var(--fs-2)/1.4 var(--mono)}
+.hl-knopf{border:1px solid var(--accent); border-radius:var(--radius-s); padding:0 10px; min-height:44px; background:var(--panel); color:var(--ink)}
+.hl-knopf code{font:600 var(--fs-3)/1.4 var(--mono)}
 .hl-knopf:hover{background:var(--accent); color:var(--accent-ink)}
-.hl-lauf{border:1px dashed var(--line-2); border-radius:var(--radius-s); padding:0 8px; min-height:24px; background:transparent; color:var(--muted); font-size:var(--fs-1)}
+.hl-lauf{border:1px dashed var(--line-2); border-radius:var(--radius-s); padding:0 10px; min-height:44px; background:transparent; color:var(--muted); font-size:var(--fs-3)}
 .hl-lauf:hover{border-color:var(--accent); color:var(--accent); background:var(--panel-3)}
-.hl-syntax{color:var(--muted); flex-basis:100%}
-.hl-erklaerung{color:var(--ink); flex-basis:100%}
-.hl-warum{color:var(--faint); flex-basis:100%; font-size:var(--fs-1)}
+.hl-syntax{color:var(--muted); flex-basis:100%; font-size:var(--fs-3)}
+.hl-erklaerung{color:var(--ink); flex-basis:100%; font-size:var(--fs-3)}
+.hl-warum{color:var(--faint); flex-basis:100%; font-size:var(--fs-2)}
 .hl-bruecke{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:8px; border:1px solid var(--warn);
   border-radius:var(--radius-s); background:var(--panel-2)}
 .hl-bruecke-titel{color:var(--warn); font-weight:700}
@@ -45,9 +47,17 @@
 .hl-bruecke-beispiel{color:var(--muted)}
 .hl-bruecke-hinweis{color:var(--faint); flex-basis:100%}
 
+/* L2: gesperrte Sprossen 4–6 sind sichtbar, aber nicht bedienbar – der Grund steht am Knopf und
+   als ruhiger Satz über der Leiter. Kein Verstecken: der Weg ist erkennbar. */
+.sp-hilfe .sp-hilfe-sperre{margin:0 0 4px; padding:6px 8px; border-left:2px solid var(--warn); background:var(--warn-soft); font-size:var(--fs-3); line-height:1.45}
+.sp-hilfe .sp-leiter li.gesperrt button:disabled{opacity:.55; cursor:not-allowed}
+
+/* Fokusführung: der Fokusring (basis.css) bleibt, der Streifen scrollt das Ziel ins Bild. */
+.hl-streifen :focus-visible{scroll-margin-block:8px}
+
 /* Aufklapp-Zeile (task-21): im Fehlerfall liegt Gerüst, Werkzeugleiter und Muster hier drin. */
 .hl-mehr{display:flex; flex-direction:column; gap:4px}
-.hl-klappe{align-self:flex-start; border:1px dashed var(--line-2); border-radius:var(--radius-s); padding:0 8px; min-height:24px;
-  background:transparent; color:var(--accent); font-size:var(--fs-1)}
+.hl-klappe{align-self:flex-start; border:1px dashed var(--line-2); border-radius:var(--radius-s); padding:0 10px; min-height:44px;
+  background:transparent; color:var(--accent); font-size:var(--fs-3)}
 .hl-klappe:hover{border-color:var(--accent); background:var(--panel-2)}
 .hl-klappinhalt{display:flex; flex-direction:column; gap:8px; padding-left:12px; border-left:1px solid var(--line)}

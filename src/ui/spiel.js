@@ -418,15 +418,29 @@ UI.spiel = (() => {
   function hilfePanel(inst, def, naechste){
     const stufe = inst.hilfeStufe || 0;
     const zeigen = S.hilfeAnsicht ?? stufe;
-    const leiter = h("ol", {class: "sp-leiter", "aria-label": "Hilfestufen"}, Spiel.HILFE.slice(1).map(x => h("li", {class: (x.stufe <= stufe ? "frei" : "") + (x.stufe === zeigen ? " an" : "")},
-      h("button", {type: "button", disabled: x.stufe > stufe, title: x.name + (x.kosten ? ` (−${x.kosten === 0.5 ? "½" : x.kosten} ★)` : " (frei)"),
-        "aria-label": `Stufe ${x.stufe}: ${x.name}`, onclick: () => { S.hilfeAnsicht = x.stufe; UI.labor.auftragNeu(); }}, x.stufe),
-      h("span", {}, x.name))));
+    /* L2 (Didaktik): Die bezahlten Sprossen 4–6 öffnen sich erst nach einem EIGENEN Versuch –
+       Verdacht abgegeben oder mindestens ein Häkchen in der Fehlersuche-Leiter. Die Entscheidung
+       liegt als reine Regel in Spiel.hilfeErlaubt (lernen.js) und wird hier nur angezeigt. */
+    const erlaubt = s => typeof Spiel.hilfeErlaubt !== "function" || Spiel.hilfeErlaubt(inst, s);
+    const gesperrt = s => s >= 4 && !erlaubt(s);
+    const leiter = h("ol", {class: "sp-leiter", "aria-label": "Hilfestufen"}, Spiel.HILFE.slice(1).map(x => {
+      const zu = x.stufe > stufe || gesperrt(x.stufe);
+      const grund = x.stufe > stufe ? "erst nach der vorigen Sprosse"
+        : gesperrt(x.stufe) ? "erst nach einem eigenen Versuch: Verdacht eintragen oder ein Häkchen in der Leiter setzen" : null;
+      return h("li", {class: (x.stufe <= stufe ? "frei" : "") + (x.stufe === zeigen ? " an" : "") + (gesperrt(x.stufe) ? " gesperrt" : "")},
+        h("button", {type: "button", disabled: zu, title: x.name + (x.kosten ? ` (−${x.kosten === 0.5 ? "½" : x.kosten} ★)` : " (frei)") + (grund ? " – " + grund : ""),
+          "aria-label": `Stufe ${x.stufe}: ${x.name}` + (grund ? " – " + grund : ""), onclick: () => { S.hilfeAnsicht = x.stufe; UI.labor.auftragNeu(); }}, x.stufe),
+        h("span", {}, x.name));
+    }));
     const inhalt = h("div", {class: "sp-hilfe-inhalt"});
     if (zeigen === 0) inhalt.append(h("div", {class: "sp-hilfe-block"},
       h("p", {class: "sp-hilfe-lead"}, "Die Hilfe beginnt kostenlos: Checkliste, Werkzeugtipp, eine Frage vom Senior. Erst danach kostet sie Sterne – und selbst die vorgeführte Lösung ist kein Scheitern.")));
     else inhalt.append(hilfeInhalt(inst, Spiel.hilfeInhalt(inst, zeigen)));
-    const knopf = naechste ? h("button", {type: "button", class: "knopf" + (naechste.kosten ? "" : " primaer"), onclick: () => {
+    const naechsteGesperrt = !!naechste && gesperrt(naechste.stufe);
+    const knopf = naechste ? h("button", {type: "button", class: "knopf" + (naechste.kosten ? "" : " primaer") + (naechsteGesperrt ? " gesperrt" : ""),
+      disabled: naechsteGesperrt, title: naechsteGesperrt ? "Erst selbst versuchen: Verdacht eintragen oder ein Häkchen in der Fehlerleiter setzen." : null,
+      onclick: () => {
+        if (naechsteGesperrt) return;
         const r = Spiel.hilfe(inst); S.hilfeAnsicht = r.stufe;
         UI.labor.auffrischen?.();                              /* AP1: ab Hilfestufe 2 erscheinen die „!“-Warnungen */
         if (r.stufe === 4 && r.bereich?.length) UI.labor.hervorheben(r.bereich, 6000);
@@ -439,6 +453,8 @@ UI.spiel = (() => {
           h("span", {class: "bn-kicker"}, "Hilfeleiter"),
           h("strong", {class: "sp-hilfe-name"}, zeigen === 0 ? "Diagnose-Assistent" : Spiel.HILFE[zeigen].name)),
         leiter),
+      naechsteGesperrt ? h("p", {class: "sp-hilfe-meta sp-hilfe-sperre"},
+        "Die Sprossen 4–6 öffnen sich nach deinem ersten eigenen Versuch: trag in der Akte einen Verdacht ein oder hak in der Checkliste ab, was du schon geprüft hast.") : null,
       inhalt,
       h("div", {class: "sp-hilfe-fuss"}, knopf,
         h("button", {type: "button", class: "knopf geist", onclick: () => { S.hilfeOffen = false; UI.labor.auftragNeu(); }}, "Schließen")));
@@ -448,7 +464,7 @@ UI.spiel = (() => {
       case 1: return h("div", {class: "sp-hilfe-block"},
         h("p", {class: "sp-hilfe-meta"}, "Von unten nach oben – hak ab, was du geprüft hast:"),
         h("ul", {class: "sp-check"}, r.leiter.map(s => h("li", {}, h("label", {},
-          h("input", {type: "checkbox", checked: s.erledigt, onchange: e => Spiel.leiterHaken(inst, s.id, e.target.checked)}),
+          h("input", {type: "checkbox", checked: s.erledigt, onchange: e => { Spiel.leiterHaken(inst, s.id, e.target.checked); UI.labor.auftragNeu(); }}),
           h("span", {}, h("b", {}, s.titel + ": "), s.frage, h("span", {class: "sp-check-werkzeug"}, "Werkzeug: " + s.werkzeug)))))));
       case 2: return h("div", {class: "sp-hilfe-block"},
         h("div", {class: "sp-naechste"},
@@ -563,12 +579,20 @@ UI.spiel = (() => {
     S.inst = null; S.demo = null; S.live = null;
     S.mappe.offen = false; S.mappe.erstes = false; S.mappe.ausloeser = null; mappeUmgebung();
   }
+  /* Ergebnis, Vorhersage, Blatt und „Meine Ergebnisse“ laufen über den gemeinsamen Dialog-Rahmen
+     (`UI.app.dialogRahmen`, app.js: Startfokus · Fokusfalle · Esc · Fokus-Rückgabe · inert).
+     Die Gestaltungsanker `.sp-overlay`/`.sp-karte` bleiben unverändert. Fehlt der Rahmen (schmale
+     Prüfstände), greift derselbe Ablauf in klein – ohne `inert`, aber mit Esc. */
   function overlay(inhalt, klasse = "", {aussenZu = false} = {}){
+    if (typeof UI.app?.dialogRahmen === "function") {
+      const e = UI.app.dialogRahmen(inhalt, {huelleKlasse: "sp-overlay " + klasse, kastenKlasse: "sp-karte", aussenZu});
+      return e.zu;
+    }
     const o = h("div", {class: "sp-overlay " + klasse, role: "dialog", "aria-modal": "true"}, h("div", {class: "sp-karte"}, inhalt));
     document.body.append(o);
     requestAnimationFrame(() => o.classList.add("da"));
-    const zu = () => { o.classList.remove("da"); setTimeout(() => o.remove(), UI.zeit("dauer")); document.removeEventListener("keydown", esc); };
     const esc = e => { if (e.key === "Escape") zu(); };
+    const zu = () => { o.classList.remove("da"); setTimeout(() => o.remove(), UI.zeit("dauer")); document.removeEventListener("keydown", esc); };
     document.addEventListener("keydown", esc);
     if (aussenZu) o.addEventListener("click", e => { if (e.target === o) zu(); });
     return zu;
@@ -584,7 +608,45 @@ UI.spiel = (() => {
     const ok = await UI.kopieren(Spiel.ergebnisText(inst, erg));
     UI.toast(ok ? "Ergebnis kopiert – einfach einfügen." : "Kopieren ging nicht – markier den Text und kopier ihn selbst.", ok ? "ok" : "warn", {id: "kopieren", dauer: 3000});
   }
+  /* Ergebnis-Code des Klassenraums (B § 7) – derselbe Code, den der 20-s-Toast zeigt. Er wird hier
+     erneut aus der Abnahme gebaut, damit „Meine Ergebnisse“ ihn später noch kopieren kann. */
+  function ergebnisCode(erg){
+    try {
+      if (!erg || !erg.inst || !erg.inst.klassenraum || !Spiel.klassenraum) return null;
+      const c = Spiel.klassenraum.ergebnisCode(erg.inst, erg.abnahme);
+      return typeof c === "string" && /^E-[0-9A-Z]{4}-[0-9A-Z]{3}$/.test(c) ? c : null;
+    } catch (e) { return null; }
+  }
+  /* Das letzte Ergebnis bleibt lesbar und kopierbar – nicht nur die 20 Sekunden des Toasts. Liegt im
+     bestehenden Speicher (kein neues Spielstandsfeld im Modell, keine Migration). */
+  const ERGEBNIS_STORE = "ergebnis";
+  function ergebnisMerken(erg){
+    try {
+      const text = String(Spiel.ergebnisText(erg.inst, erg) || "");
+      if (!text) return;
+      const d = {text, code: ergebnisCode(erg), titel: (erg.def && erg.def.titel) || "", tag: heute(), sterne: erg.sterne || 0};
+      S.letztesErgebnis = d;
+      store.set(ERGEBNIS_STORE, d);
+    } catch (e) { /* die Anzeige darf daran nicht scheitern */ }
+  }
+  function eigeneErgebnisseZeigen(daten){
+    const d = daten || store.get(ERGEBNIS_STORE, null) || S.letztesErgebnis || null;
+    if (!d || !d.text) { UI.toast("Noch kein Ergebnis zum Kopieren – schließ zuerst einen Auftrag ab.", "info"); return null; }
+    const kopieren = (text, meldung) => UI.kopieren(String(text)).then(ok => UI.toast(
+      ok ? meldung : "Kopieren ging nicht – markier den Text und kopier ihn selbst.", ok ? "ok" : "warn", {id: "kopieren", dauer: 3000}));
+    const zu = overlay(h("div", {class: "sp-ergebnis sp-meine-ergebnisse"},
+      h("h2", {}, "Meine Ergebnisse"),
+      h("p", {class: "sp-leise"}, [d.titel, d.tag ? datumDe(d.tag) : null, d.sterne ? sterneText(+d.sterne) : null].filter(Boolean).join(" · ") || "Dein letztes Ergebnis"),
+      d.code ? h("p", {class: "sp-erg-code"}, "Ergebnis-Code: ", h("b", {}, d.code)) : null,
+      h("pre", {class: "sp-erg-text"}, d.text),
+      h("div", {class: "sp-knoepfe"},
+        h("button", {type: "button", class: "knopf primaer", onclick: () => kopieren(d.text, "Ergebnis kopiert – einfach einfügen.")}, "Text kopieren"),
+        d.code ? h("button", {type: "button", class: "knopf", onclick: () => kopieren(d.code, "Ergebnis-Code kopiert – gib ihn deiner Lehrkraft.")}, "Code kopieren") : null,
+        h("button", {type: "button", class: "knopf geist", onclick: () => zu()}, "Schließen"))), "meine-ergebnisse");
+    return zu;
+  }
   function ergebnisZeigen(erg){
+    ergebnisMerken(erg);
     const def = erg.def, k = kunde(erg.inst.kunde || def.kunde), niveau = erg.abnahme.niveau;
     if (!erg.bestanden) {
       const ab = erg.abnahme;
@@ -669,6 +731,9 @@ UI.spiel = (() => {
       lehrtexte.length ? h("div", {class: "sp-lehrtexte"}, h("h3", {}, "Zum Nachlesen"), h("div", {class: "sp-merke-fuss"}, lehrtexte)) : null) : null;
     const zu = overlay(h("div", {class: "sp-ergebnis erg-bento"},
       h("div", {class: "bn-raster erg-raster"},
+        /* Block 1 „Sterne/Lohn“: Hero mit Sternen, darunter Lohn, Ruf und die drei Kennzahlen.
+           Damit stehen sichtbar genau drei Blöcke – dieser, „Dein Weg“ und „Merke“. */
+        h("section", {class: "erg-block-1"},
         h("section", {class: "bn-k akzent erg-hero"},
           h("div", {class: "sp-erg-kopf erg-hero-text"},
             marke(k.name, k.farbe, {gross: true}),
@@ -688,7 +753,7 @@ UI.spiel = (() => {
           h("p", {class: "bn-meta"}, "Ansehen")),
         h("section", {class: "bn-k flach erg-kenn"},
           h("div", {class: "erg-kpis"},
-            kpi(dauerKpi, "Dauer"), kpi(hilfeStufe ? "Stufe " + hilfeStufe : "keine", "Hilfe"), kpi(niveauName, "Abnahme"))),
+            kpi(dauerKpi, "Dauer"), kpi(hilfeStufe ? "Stufe " + hilfeStufe : "keine", "Hilfe"), kpi(niveauName, "Abnahme")))),
         h("section", {class: "bn-k sp-weg erg-weg"},
           h("h3", {}, "Dein Weg"),
           erg.weg && erg.weg.length ? h("ol", {class: "sp-weg-chips"}, erg.weg.map((c, i) => [i ? h("li", {class: "sp-pfeil", "aria-hidden": "true"}, "→") : null,
@@ -700,14 +765,21 @@ UI.spiel = (() => {
             akteZeile(erg),
             erg.schuld ? h("p", {class: "sp-schuld"}, UI.symbol("provisorium", 15), ` Provisorium: In etwa drei Aufträgen meldet sich ${kunde(erg.inst.kunde || def.kunde).ansprechpartner?.name || "der Kunde"} wieder – die Änderung ist nicht gesichert.`) : null)),
         merkeKarte,
-        zeilen.length ? h("section", {class: "bn-k flach erg-mehr"}, h("div", {}, zeilen)) : null,
-        einstiegSchluss ? h("section", {class: "bn-k flach sp-einstieg sp-einstieg-schluss erg-einstieg"},
-          h("h3", {}, "Willkommen angekommen"),
-          h("p", {}, Spiel.EINSTIEG_TEXTE.SCHLUSS_LERNEN),
-          h("p", {}, Spiel.EINSTIEG_TEXTE.SCHLUSS_WEG)) : null),
+        /* S1/S2 (Didaktik): sichtbar bleiben höchstens drei Blöcke – Sterne/Lohn (Hero + Zahlen),
+           „Dein Weg“, „Merke“. Abzeichen, Wochenziel, Fehlerdex, Tagesziel und der Einstiegs-
+           abschluss liegen ruhig unter „Mehr“: kein Verlust, aber auch keine Wand aus Karten. */
+        (zeilen.length || einstiegSchluss) ? h("details", {class: "erg-mehr-block"},
+          h("summary", {}, UI.symbol("mappe", 16), " Mehr: Abzeichen, Wochenziel, Fehlerdex"),
+          h("div", {class: "erg-mehr-inhalt"},
+            zeilen.length ? h("section", {class: "bn-k flach erg-mehr"}, h("div", {}, zeilen)) : null,
+            einstiegSchluss ? h("section", {class: "bn-k flach sp-einstieg sp-einstieg-schluss erg-einstieg"},
+              h("h3", {}, "Willkommen angekommen"),
+              h("p", {}, Spiel.EINSTIEG_TEXTE.SCHLUSS_LERNEN),
+              h("p", {}, Spiel.EINSTIEG_TEXTE.SCHLUSS_WEG)) : null)) : null),
       h("div", {class: "sp-knoepfe erg-fuss"},
         weiterKnopf,
         h("button", {type: "button", class: "knopf geist", onclick: () => ergebnisKopieren(erg.inst, erg)}, "Ergebnis kopieren"),
+        h("button", {type: "button", class: "knopf geist", onclick: () => eigeneErgebnisseZeigen()}, "Meine Ergebnisse"),
         h("button", {type: "button", class: "knopf" + (weiterKnopf ? "" : " primaer"), onclick: () => { zu(); UI.sandbox?.laden?.(); UI.app.ansicht("heute"); }}, "Übersicht"),
         feierabend ? h("button", {type: "button", class: "knopf", title: "Das Programm wird zur kleinen Leiste am Bildschirmrand", onclick: () => { zu(); UI.modus("leiste"); }}, UI.symbol("feierabend", 16), " Feierabend: zur Leiste") : null)),
       "erfolg erg-bento");
@@ -1140,6 +1212,16 @@ UI.spiel = (() => {
   (UI.startHaken ||= []).push(() => {
     UI.app.registrieren("postfach", {titel: "Postfach", symbol: "postfach", zeigen: c => postfachAnsicht(c), wieder: c => postfachAnsicht(c),
       zaehler: () => Spiel._st ? Spiel.ungelesen() : 0});
+    /* Nachträglich erreichbar: das letzte Ergebnis (und ein Klassenraum-Ergebnis-Code) bleibt
+       kopierbar, auch nachdem der Ergebnisdialog geschlossen und der 20-s-Toast verschwunden ist. */
+    if (UI.app && typeof UI.app.einstellungAbschnitt === "function") UI.app.einstellungAbschnitt("Meine Ergebnisse", c => {
+      const d = store.get(ERGEBNIS_STORE, null);
+      c.append(h("div", {class: "einst-zeile"},
+        h("div", {class: "einst-text"}, h("strong", {}, "Letztes Ergebnis"),
+          h("span", {}, d ? `${d.titel || "Auftrag"}${d.tag ? " · " + datumDe(d.tag) : ""}${d.code ? " · Code " + d.code : ""}` : "Noch kein abgeschlossener Auftrag auf diesem Rechner.")),
+        h("div", {class: "einst-steuer"},
+          h("button", {type: "button", class: "knopf", disabled: !d, onclick: () => eigeneErgebnisseZeigen(d)}, "Ansehen und kopieren"))));
+    });
   });
   Bus.an("ui-bereit", () => {
     try {

@@ -13,7 +13,12 @@
    (Entwurf – Runde 6 § 2): {id, titel, frage, lage:[{label,wert}], optionen:[{text,richtig}],
    erklaerung, ort}. Damit ist die Prüfung unabhängig davon, wann der echte Generator (W1) landet,
    und der Rückfall ohne Modul bleibt messbar. Ohne require im Testbereich steigen die Tests
-   sichtbar aus – der Name sagt es. */
+   sichtbar aus – der Name sagt es.
+
+   ABSICHTLICHE SEMANTIKÄNDERUNG (A11y W3, 28.11.2026): Die Antwortflächen waren „nur Maus“
+   (`tabindex="-1"`) und 32 px hoch. Beides ist die belegte Tastatur-/Trefferflächen-Lücke; seit
+   dem A11y-Fix sind sie Tab-Ziele und 44 px hoch. Die 44-px-Regel steht als Override in basis.css
+   (die Leisten-Basis bleibt 32), deshalb liest der Test beide Dateien. */
 
 /* ================= Umgebung ================= */
 const KF_KANN_LADEN = (() => {
@@ -240,15 +245,17 @@ gruppe("UI: Leisten-Kurzübung mit Kontextfrage und Lage-Block (Runde 6)", () =>
     erwarte.falsch(/\.lk-kurz-lage-wert\{[^}]*text-overflow:ellipsis/.test(css), "am Lage-Wert steht KEIN text-overflow:ellipsis");
   });
 
-  pruefe("Die Antwortflächen sind mindestens 32 px hoch – groß genug für zwei Zeilen" + KF_ZUSATZ, () => {
+  pruefe("Die Antwortflächen sind mindestens 44 px hoch – Tastatur und Finger treffen sie" + KF_ZUSATZ, () => {
     if (!KF_KANN_LADEN) return;
     const css = kf2Css();
-    erwarte.passt(css, /\.lk-kurz-opt\{[^}]*min-height:32px/, "min-height 32 px steht in der Regel");
+    const basis = require("fs").readFileSync(require("path").join(__dirname, "..", "src", "stil", "basis.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    erwarte.passt(css, /\.lk-kurz-opt\{[^}]*min-height:32px/, "die Leisten-Basis steht weiter in der Regel");
+    erwarte.passt(basis, /\.leiste-wurzel \.lk-kurz-opt\{min-height:44px\}/, "der A11y-Override hebt sie auf 44 px");
     erwarte.passt(css, /\.lk-kurz-opt\{[^}]*text-align:left/, "Antworttext steht links (besser lesbar als zentriert)");
-    /* Kein Fokusklau: die Optionen tragen tabindex -1 (nur Maus, wie die ganze Leiste). */
+    /* Tastatur: die Optionen sind Tab-Ziele, kein abgeschaltetes Tab-Ziel mehr. */
     const p = kf2Aufbauen({});
     kf2Oeffnen(p);
-    for (const o of kf2Uebung(p).querySelectorAll(".lk-kurz-opt")) erwarte.gleich(o.getAttribute("tabindex"), "-1", "Antwort ohne Tastaturfokus");
+    for (const o of kf2Uebung(p).querySelectorAll(".lk-kurz-opt")) erwarte.gleich(o.getAttribute("tabindex"), null, "Antwort ist per Tab erreichbar");
   });
 
   pruefe("Ein Klick zeigt die Erklärung, markiert richtig/falsch und sperrt weitere Versuche" + KF_ZUSATZ, () => {

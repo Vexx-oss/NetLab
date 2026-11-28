@@ -1870,3 +1870,173 @@ IOS-Muster (`% Invalid input detected at '^' marker.`).
 - DAD ist vereinfacht; ein echter Adresskonflikt wird im Piloten nicht erkannt.
 - SLAAC nutzt EUI-64, keine Privacy Extensions (RFC 4941).
 - Die Windows-/Linux-Terminals zeigen IPv6 nur, soweit der Pilot es kann; `ip -6` ist additiv.
+
+## 29 · Fassung 4.0 — OSPFv2 (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** CCNA „IP Connectivity" (25 %) verlangt dynamisches Routing; FISI AP2 fragt
+Routing-Protokolle und Konvergenz. Der Simulator kann heute nur statisch routen.
+
+**Geltung.** IPv4, OSPFv2, Single-Area **und** Multi-Area. Kein OSPFv3, keine virtuellen Links,
+keine Stub/NSSA-Gebiete, keine OSPF-Authentifizierung, kein Graceful Restart. Wer das braucht,
+findet es im Wiki als „echtes Gerät", nicht als Simulation.
+
+### 29.1 Datenform (additiv)
+
+```js
+// Router
+running.ospf = {
+  prozess: 1,
+  routerId: "1.1.1.1",                 // leer = höchste aktive Loopback-/Interface-Adresse
+  netze: [{ netz: "10.0.0.0", wc: "0.0.0.255", area: 0 }],
+  passive: ["Gi0/2"],
+  defaultOriginate: false
+}
+// Schnittstelle (optional, sonst aus netze abgeleitet)
+ifc.ospf = { area: 0, cost: null, priority: 1, hello: 10, dead: 40, passive: false }
+```
+
+Laufzeit (nicht im Spielstand): `netz.zustand[id].ospf = { neighbors, lsdb, routes, seq }`.
+`running` bleibt reine Konfiguration; die Nachbarschaft ist Laufzeit wie ARP/MAC.
+
+### 29.2 Pakete und Multicast
+
+`f.ip = {src, dst, ttl: 1, proto: "OSPF"}`, `f.ospf = {typ: "hello"|"dbd"|"lsr"|"lsu"|"lsack", ...}`.
+Ziele: `224.0.0.5` (AllSPFRouters), `224.0.0.6` (AllDRouters); MAC `01:00:5e:00:00:05/06`.
+**Voraussetzung:** Multicast-Empfang auf Hosts/Routern/Switches (heute verwerfen Empfänger
+Multicast-MACs). Der OSPF-Squad erweitert `Sim._empfangen`/`Sim.ipv6.empfangen` nicht; er nutzt
+eine gemeinsame Multicast-Prüfung in `Sim.l3` (neu: `Sim.l3.istMulticastMac(mac)`).
+
+### 29.3 Nachbarschaft und Konvergenz
+
+Zustände: Down · Init · 2-Way · ExStart · Exchange · Loading · Full. Hello 10 s, Dead 40 s
+(über `Sim.vergehen`), Priorität 1–255, DR/BDR-Wahl auf Multiaccess, kein DR auf Point-to-Point.
+SPF nach Dijkstra; Kosten = `reference / bandwidth` (Referenz 100 Mbit/s, Cost 1–65535).
+Routen: `O` (intra-area), `O IA` (inter-area), `O*E2` (Default über `default-information originate`),
+Administrative Distanz **110**. Die Routingtabelle führt statische und OSPF-Routen zusammen;
+bei gleichem Präfix gewinnt die niedrigere AD, bei gleicher AD die niedrigere Metrik.
+
+### 29.4 Gründe (bereits in `Sim.GRUENDE`)
+
+`OSPF_NEIGHBOR_DOWN` · `OSPF_AREA_MISMATCH` · `OSPF_MTU_MISMATCH` · `OSPF_PASSIVE`.
+Jeder Grund braucht Lehrtext E/AP1/AP2, Wiki-Abschnitt, Hilfe und mindestens einen Test.
+
+### 29.5 Konsole
+
+`router ospf <1-65535>` (neuer Modus `config-router`) · `network <netz> <wildcard> area <id>` ·
+`passive-interface <if>` · `default-information originate` · `ip ospf cost <1-65535>` ·
+`ip ospf priority <0-255>` · `ip ospf hello-interval <1-65535>` · `ip ospf dead-interval <1-65535>` ·
+`show ip ospf neighbor` · `show ip ospf database` · `show ip ospf interface` ·
+`show ip protocols` · `show ip route` (mit `O`/`O IA`/`O*E2`).
+
+### 29.6 Inhalt und Grenzen
+
+4 Handtickets (2 OSPF, 1 Konvergenz, 1 Multi-Area), 1 Training `lab.route`, Wiki-Abschnitt
+„OSPF: Nachbarn, LSDB, SPF", 1 Hilfe, 1 Injektor (`ospf-area`). Der Pilot routet IPv4; IPv6-OSPF
+(OSPFv3) ist **nicht** gebaut.
+
+---
+
+## 30 · Fassung 4.0 — Spanning Tree und EtherChannel (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** CCNA „Network Access" (20 %) verlangt STP/RSTP und Link-Aggregation; heute endet
+eine Schleife nur im Broadcast-Sturm. FISI AP2 fragt redundante Netze und Schleifenschutz.
+
+**Geltung.** PVST+ und Rapid-PVST vereinfacht, pro VLAN; Root-Wahl, Port-Rollen/-Zustände,
+PortFast, BPDU Guard, Root Guard; EtherChannel mit LACP (active/passive/on). Kein MST, kein
+PVST+-Interop mit echtem Cisco, kein UplinkFast/BackboneFast, kein Loop Guard.
+
+### 30.1 Datenform (additiv)
+
+```js
+// Switch
+running.stp = { modus: "pvst"|"rapid-pvst", prioritäten: { "1": 32768 } }
+running.ports[port].stp = { portfast: false, bpduguard: false, rootguard: false, cost: null, priority: 128 }
+running.channels = [{ id: "Po1", ports: ["Gi0/1","Gi0/2"], modus: "active"|"passive"|"on" }]
+```
+
+Laufzeit: `netz.zustand[id].stp = { rootId, bridgeId, ports: {port: {rolle, zustand, cost}}, ... }`.
+
+### 30.2 BPDUs und Verhalten
+
+BPDU-Ziel `01:80:c2:00:00:00`, `f.bpdu = {typ:"config"|"tcn"|"rstp", rootId, bridgeId, cost,
+portId, timers}`. Switches senden alle 2 s, altern 20 s. Root Bridge = niedrigste Priorität,
+bei Gleichstand niedrigste MAC. Jeder Nicht-Root wählt **einen** Root-Port (niedrigste Kosten),
+jedes Segment einen Designated Port; alle anderen sind Blocking/Alternate. Nur Forwarding-Ports
+leiten Datenframes; BPDUs werden **nie** als Daten weitergeleitet. RSTP konvergiert über
+Proposal/Agreement schneller (vereinfacht), PVST über Forward Delay 15 s.
+
+### 30.3 EtherChannel
+
+`channel-group <1-48> mode active|passive|on` fasst Ports zu einem logischen Link zusammen.
+LACP verhandelt (active/passive); `on` erzwingt. Das Bündel zählt für STP als **ein** Link;
+fällt ein Mitglied aus, bleibt das Bündel aktiv, solange ein Port up ist. `show etherchannel summary`
+zeigt `SU` (in use) / `SD` (down).
+
+### 30.4 Gründe (bereits in `Sim.GRUENDE`)
+
+`STP_BLOCKED` · `STP_ROOT_MISMATCH` · `BPDU_GUARD` · `ETHERCHANNEL_DOWN`.
+Jeder Grund braucht Lehrtext, Wiki, Hilfe und mindestens einen Test.
+
+### 30.5 Konsole
+
+`spanning-tree mode pvst|rapid-pvst` · `spanning-tree vlan <id> priority <0-61440>` ·
+`spanning-tree portfast` · `spanning-tree bpduguard enable` · `spanning-tree rootguard` ·
+`channel-group <1-48> mode active|passive|on` · `show spanning-tree` ·
+`show spanning-tree summary` · `show etherchannel summary`.
+
+### 30.6 Inhalt und Grenzen
+
+4 Handtickets (Schleife, falsche Root Bridge, BPDU Guard, EtherChannel), 1 Training `lab.stp`,
+Wiki-Abschnitt „STP: Root, Rollen, Zustände", 1 Hilfe, 2 Injektoren (`schleife-rot`, `root-falsch`).
+Der Broadcast-Sturm bleibt als **Notfall** erhalten, wenn STP aus ist; mit STP blockiert der Port.
+
+## 31 · Fassung 4.0 — Prüfungsmodus AP1/AP2/WiSo/Projekt (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** 60 % der AP2-Endnote (Projekt 50 %, WiSo 10 %) haben im Produkt keinen Inhalt;
+der bisherige Prüfungstag (3 Aufgaben/25 min) ist nicht IHK-nah.
+
+**Geltung.** Neue Prüfungsformen sind **additiv**. `Spiel.pruefung` (3 Aufgaben/25 min) bleibt
+unverändert und wird nicht umgebaut; der neue Modus lebt in eigenen Dateien.
+
+### 31.1 Datenform
+
+```js
+DATEN.pruefung40 = {
+  ap1: [ { id, titel, bereich, typ, punkte, aufgabe, loesung, bewertung } ],
+  ap2: [ { teil: 1|2, ... } ],
+  wiso: [ { id, bereich, frage, optionen:[...], richtig, punkte, erklaerung } ]
+}
+DATEN.projekt = {
+  vorlagen: [ { id, titel, kunde, lastenheft, pflichtenheft, nutzwertanalyse,
+                kalkulation, umsetzung, doku, praesentation, fachgespraech, rubrik } ]
+}
+```
+
+`typ` ist einer von `ungebunden`, `gebunden`, `handlungsschritte`, `kalkulation`, `begruendung`.
+Jede Aufgabe trägt ihre Punkte und eine nachvollziehbare Bewertung (Teilpunkte, keine Blackbox).
+
+### 31.2 Ablauf und Benotung
+
+| Teil | Dauer | Inhalt | Gewicht |
+|---|---:|---|---:|
+| AP1 | 90 min | 3–4 Aufgaben, 100 Punkte | 20 % |
+| AP2 Teil 1 | 90 min | Konzeption/Administration, 100 Punkte | 10 % |
+| AP2 Teil 2 | 90 min | Analyse/Entwicklung Netzwerke, 100 Punkte | 10 % |
+| WiSo | 60 min | 60 Fragen, 100 Punkte | 10 % |
+| Projekt | – | Doku, Präsentation, Fachgespräch | 50 % |
+
+Notenschlüssel (IHK): 100–92 sehr gut · 91–81 gut · 80–67 befriedigend · 66–50 ausreichend ·
+49–30 mangelhaft · 29–0 ungenügend. Der Modus zeigt Punkte je Aufgabe und eine Schwachstellenliste
+mit Übungsbutton; Lösungen erscheinen erst nach Abgabe.
+
+### 31.3 Projektmappe
+
+Lastenheft → Pflichtenheft → Nutzwertanalyse → Kalkulation/Angebot → Umsetzung → Doku →
+15-min Präsentation → 20-min Fachgespräch. Jede Station hat eine Rubrik mit Punktwerten und
+Musterantworten; die Mappe ist als Ganzes speicherbar und exportierbar.
+
+### 31.4 Grenzen
+
+Keine Bewertung durch einen Server, kein KI-Tutor, keine Note ohne nachvollziehbare Punkte.
+WiSo-Fragen sind eigene Formulierungen; Quellen (IHK-Rahmenplan, Gesetzestexte) werden genannt.
+Die Aufgaben sind Übungsmaterial, keine echten IHK-Prüfungen.

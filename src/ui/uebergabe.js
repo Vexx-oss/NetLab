@@ -14,6 +14,9 @@ UI.uebergabe = (() => {
      Escape-Hörer, weil genau der dort einmal fehlte (Befund vom 06.10.2026: „Prüfung AP1“ und
      „Mini-Ticket“ blieben nach Escape offen, während spiel.js und hub.js korrekt schlossen). */
   function overlay(inhalt){
+    if (typeof UI.app?.dialogRahmen === "function") {
+      return UI.app.dialogRahmen(inhalt, {huelleKlasse: "sp-overlay", kastenKlasse: "sp-karte"}).zu;
+    }
     const o = h("div", {class: "sp-overlay", role: "dialog", "aria-modal": "true"}, h("div", {class: "sp-karte"}, inhalt));
     document.body.append(o);
     requestAnimationFrame(() => o.classList.add("da"));

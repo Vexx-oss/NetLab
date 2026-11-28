@@ -70,8 +70,28 @@ Spiel.hilfeFuerSkill = function(inst, def, id){
   return stufe(eigene) >= 1 && kasten === 0;
 };
 
+/* Eigener Versuch vor bezahlter Hilfe (L2, Didaktik): Ein Verdacht in der Akte oder ein Häkchen in
+   der Fehlersuche-Leiter zählt. Sprossen 4–6 (Bereich, konkreter Hinweis, Lösung) öffnen sich erst
+   danach; die Sprossen 1–3 bleiben immer frei. Reine Regel, ohne DOM – geprüft in
+   tests/didaktik-hilfe.test.js. */
+Spiel.eigenerVersuch = function(inst){
+  if (!inst || typeof inst !== "object") return false;
+  if (inst.verdacht && typeof inst.verdacht === "object" ? Object.keys(inst.verdacht).length > 0 : !!inst.verdacht) return true;
+  const leiter = inst.leiter;
+  return !!leiter && typeof leiter === "object" && Object.keys(leiter).some(k => !!leiter[k]);
+};
+Spiel.hilfeErlaubt = function(inst, stufe){
+  const s = Math.max(0, +stufe || 0);
+  if (s < 4) return true;
+  return Spiel.eigenerVersuch(inst);
+};
+
 /* Lernmotor nach einer Abnahme. bestanden → je Fertigkeit L.ueben(id, true, {hilfe}); nicht bestanden →
-   einmal je Instanz L.ueben(id, false) und je fehlgeschlagenem Ziel ein Eintrag im Fehlerheft.
+   NUR die fehlgeschlagenen Fertigkeiten werden zurückgestuft (L1, Didaktik), und höchstens um EINEN
+   Kasten: Teilziele und unbeteiligte Fertigkeiten bleiben als Teilbeherrschung erhalten. Früher lief
+   L.ueben(id, false) über ALLE Fertigkeiten, und der Lernmotor setzte jeden Kasten > 1 hart auf 1
+   (`fremd/lernmotor.js:63`) – aus Kasten 4 wurde 1. Die Datei des Motors bleibt unverändert; die
+   Korrektur passiert hier nach dem Aufruf über die öffentliche Zustandsfläche (`L.get`/`L.st`).
    Die Hilfe wird JE FERTIGKEIT entschieden (task-19): früher galt „hilfeStufe >= 4" für alle
    Fertigkeiten des Tickets gleich — eine mit der OSI-Checkliste gelöste Fertigkeit stieg damit im
    Leitner-Plan wie eine selbst gelöste. */
@@ -88,13 +108,34 @@ Spiel.lernenNachAbnahme = function(inst, def, abnahme){
   } else {
     inst.lernFehler ||= [];
     const schonGewertet = inst.lernFehler.includes("#ueben");
+    /* Welche Fertigkeit ist wirklich gescheitert? Die Abnahme kennt den Grund je Ziel; `fehlschlaege`
+       ordnet ihn über Sim.GRUENDE einer Fertigkeit zu. Ohne Zuordnung gilt die Hauptfertigkeit. */
+    const fehlschlaege = Spiel.fehlschlaege(abnahme);
+    const betroffen = [...new Set(fehlschlaege.map(f => f.skill).filter(id => skills.includes(id)))];
+    const rueckstufig = betroffen.length ? betroffen : skills.slice(0, 1);
     for (const id of skills) {
       const vorher = L.box(id);
-      const r = schonGewertet ? {vorher, nachher: vorher} : L.ueben(id, false);
-      ergebnis.push({id, name: Spiel.skill(id).name, vorher: r.vorher, nachher: r.nachher, stufe: L.stufeName(id)});
+      let nachher = vorher;
+      if (!schonGewertet && rueckstufig.includes(id)) {
+        const r = L.ueben(id, false);
+        const u = L.get(id);
+        /* Höchstens −1: den harten Sprung auf 1 nimmt diese Zeile zurück. Der Motor hat due bereits
+           auf heute gesetzt (die Wiederholung bleibt also fällig) und f mitgezählt. */
+        if (u && vorher > 0 && u.box < vorher - 1) {
+          u.box = vorher - 1;
+          /* Kein direkter store-Zugriff (Lernmotor-Wache): die Korrektur liegt im selben Objekt,
+             das der Motor im Verschluss hält. Der folgende L.fehler()-Aufruf ruft save() und
+             schreibt damit auch den korrigierten Kasten. */
+        }
+        nachher = u ? u.box : r.nachher;
+      }
+      ergebnis.push({id, name: Spiel.skill(id).name, vorher, nachher, stufe: L.stufeName(id)});
     }
     if (!schonGewertet) inst.lernFehler.push("#ueben");
-    for (const f of Spiel.fehlschlaege(abnahme)) {
+    /* Ohne konkreten Fehlschlag (z. B. nur ein Arbeitsziel ohne Grund) trotzdem speichern:
+       L.fehler() ist der öffentliche Schreibweg des Motors und legt den Fehlversuch ins Fehlerheft. */
+    if (!fehlschlaege.length && !schonGewertet) L.fehler("labor", rueckstufig[0], "Auftrag nicht bestanden");
+    for (const f of fehlschlaege) {
       const schluessel = f.skill + "|" + f.text;
       if (inst.lernFehler.includes(schluessel)) continue;
       inst.lernFehler.push(schluessel);

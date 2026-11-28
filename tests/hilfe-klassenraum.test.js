@@ -142,11 +142,11 @@
         erwarte.enthaelt(suche, w, "Suchwort „" + w + "“ ist hinterlegt");
     });
 
-    pruefe("5 · Die 47 Hilfe-Vorschläge bleiben unberührt – und tragen keinen Klassenraum-Eintrag" + ZUSATZ, () => {
+    pruefe("5 · Die 48 Hilfe-Vorschläge bleiben unberührt – und tragen keinen Klassenraum-Eintrag" + ZUSATZ, () => {
       if (!KANN_LADEN) return;
       const V = DATEN.hilfen.VORSCHLAEGE;
-      erwarte.gleich(V.length, 47, "47 Vorschläge: die 44 bestehenden plus je einer für lab.ipv6/lab.betrieb/lab.wlan (§ 17.1)");
-      erwarte.gleich(V.filter(v => v.ebene === 2).length, 15, "weiterhin 15 auf Ebene 2");
+      erwarte.gleich(V.length, 48, "48 Vorschläge: 44 bestehende, je einer für lab.ipv6/lab.betrieb/lab.wlan (§ 17.1) und einer für OSPF (§ 29)");
+      erwarte.gleich(V.filter(v => v.ebene === 2).length, 16, "weiterhin 16 auf Ebene 2 (15 + OSPF)");
       erwarte.gleich(DATEN.skills.filter(s => !V.some(v => (v.skills || []).includes(s.id))).length, 0, "jede der 30 Fertigkeiten ist versorgt");
       /* Der Klassenraum hat keinen Konsolenbefehl – ein Vorschlag dort wäre ein Vertragsbruch.
          Deshalb: gemessen KEIN Eintrag, und das bleibt so. */
@@ -203,7 +203,7 @@
       if (!KANN_LADEN) return;
       /* Vier Häuser geprüft: Wiki, Flächen, Führung, Vorschläge. Keine Lücke → nichts ergänzt. */
       erwarte.gleich([DATEN.wiki.klassenraum ? 1 : 0, quelle.length > 0 ? 1 : 0, typeof Spiel.naechster === "function" ? 1 : 0, DATEN.hilfen.VORSCHLAEGE.length].join("/"),
-        "1/1/1/47", "Wiki da · Flächen lesbar · Führung da · 47 Vorschläge (44 + 3 für § 17.1)");
+        "1/1/1/48", "Wiki da · Flächen lesbar · Führung da · 48 Vorschläge (44 + 3 für § 17.1 + OSPF)");
       erwarte.gleich(Object.keys(DATEN.wiki).length, DATEN.skills.length + DATEN.wikiZusatz.length, "je Fertigkeit eine Wiki-Seite plus Zusatzseiten (§ 17.5: 30 + 7)");
       erwarte.wahr(DATEN.wikiZusatz.length >= 2, "mindestens die beiden Zusatzseiten klassenraum und uebergabe");
       erwarte.gleich(DATEN.skills.length, 30, "30 Fertigkeiten (append-only nach § 17.1)");

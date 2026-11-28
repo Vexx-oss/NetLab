@@ -26,7 +26,9 @@
      schrumpft die Karte (240 ms ab 80 ms Versatz = 320 ms). Die OS-Fenstergröße zieht beim Zuklappen
      NACH der Karten-Animation nach, beim Aufklappen VORHER (sonst schnitte das Fenster ab).
      „Bewegung aus"/reduzierte Bewegung: sofort, ohne Wartezeit.
-   · Kein Fokusklau, nur Maus (tabindex -1 wie bisher), keine erfundenen Zahlen: alles aus zustand
+   · Tastaturfähig (A11y-Fix W3): alle Knöpfe sind Tab-Ziele mit Fokusring, der Griff reagiert auf
+     Enter/Leertaste, Auf-/Zuklappen meldet `aria-expanded`; der zugeklappte Bereich ist `inert`,
+     damit Tab nicht in unsichtbare Knöpfe läuft. Keine erfundenen Zahlen: alles aus zustand
      (UI.leiste.status), Spiel.* oder DATEN.
    Vertrag: docs/Architektur.md § 22/§ 23 · Entwurf – Runde 5 § 2 C · tests/spiel-leiste-hilfe.test.js */
 UI.leiste = (() => {
@@ -67,24 +69,16 @@ UI.leiste = (() => {
   const alsText = x => x == null ? "" : String(x);
   const klemme0 = (x, a, b) => Math.min(b, Math.max(a, x));
 
-  /* Nur Maus, kein Fokusklau: auch die Knöpfe, die Baustein C in die Bereiche zeichnet, nehmen
-     keinen Tastaturfokus (pointerdown verhindert das Fokussieren; der Klick selbst bleibt). */
-  function fokusFrei(bereich){
-    if (bereich && typeof bereich.addEventListener === "function")
-      bereich.addEventListener("pointerdown", e => { const t = e.target; if (t && typeof t.closest === "function" && t.closest("button")) e.preventDefault(); });
-    return bereich;
-  }
-  /* Auch die Knöpfe, die Baustein C in den Mini-Bereich zeichnet, bekommen kein Tab-Ziel. */
-  function fokusAus(bereich){
-    if (!bereich || typeof bereich.querySelectorAll !== "function") return;
-    for (const b of bereich.querySelectorAll("button")) if (!b.getAttribute("tabindex")) b.setAttribute("tabindex", "-1");
-  }
+  /* Tastatur statt reiner Maus (A11y-Fix W3): alle Knöpfe sind normale Tab-Ziele, Enter und
+     Leertaste lösen sie aus (native button-Semantik). Kein `tabindex="-1"` mehr – das war eine
+     Sackgasse für Tastatur und Screenreader. Der Fokus wird auch nicht mehr beim Zeigen geklaut:
+     die Leiste öffnet erst auf Klick/Enter, nicht schon beim Vorbeifahren mit der Maus. */
   const miniEl = () => {
-    if (!mini) { mini = fokusFrei(h("div", {class: "lk-mini", "aria-label": "Mini-Ticket", tabindex: "-1"})); miniBeobachten(); }
+    if (!mini) { mini = h("div", {class: "lk-mini", "aria-label": "Mini-Ticket", role: "group"}); miniBeobachten(); }
     return mini;
   };
   /* Eigener Bereich unter dem Ticket: der Hilfe-Knopf soll beim Scrollen nicht verschwinden (§ 5). */
-  const hilfeEl = () => hilfe ||= fokusFrei(h("div", {class: "lk-mini-hilfe", "aria-label": "Denkhilfe und Lernanker"}));
+  const hilfeEl = () => hilfe ||= h("div", {class: "lk-mini-hilfe", "aria-label": "Denkhilfe und Lernanker", role: "group"});
 
   const einstLeiste = () => Object.assign({deckkraft: 0.92, ecke: "ur"}, (store.get("einst", {}) || {}).leiste);
   const FARBE = {gruen: "ok", ok: "ok", green: "ok", gelb: "warn", warn: "warn", yellow: "warn", orange: "warn", rot: "bad", bad: "bad", red: "bad"};
@@ -248,8 +242,8 @@ UI.leiste = (() => {
   /* ---------- Kleine Bausteine (nur Maus, kein Fokusklau) ---------- */
   const kicker = text => h("span", {class: "lk-kicker"}, text);
   function knopf(klasse, text, titel, fn, ...kinder){
-    return h("button", {type: "button", class: klasse, tabindex: "-1", title: titel || text, "aria-label": titel || text,
-      onmousedown: e => e.preventDefault(), onclick: fn}, ...(kinder.length ? kinder : [text]));
+    return h("button", {type: "button", class: klasse, title: titel || text, "aria-label": titel || text,
+      onclick: fn}, ...(kinder.length ? kinder : [text]));
   }
   /* Echter Weg in die Vollansicht; optional danach ein Aufruf (z. B. UI.spiel.oeffnen). */
   function zumVoll(name, danach){
@@ -404,8 +398,8 @@ UI.leiste = (() => {
     const knoepfe = optionen.map((o, i) => {
       const richtig = !!(o && o.richtig);
       const klasse = "lk-kurz-opt" + (antwort ? (richtig ? " richtig" : (i === antwort.i ? " falsch" : "")) : "");
-      return h("button", {type: "button", class: klasse, tabindex: "-1", disabled: !!antwort,
-        onmousedown: e => e.preventDefault(), onclick: () => kurzWaehlen(i)}, alsText(o && o.text));
+      return h("button", {type: "button", class: klasse, disabled: !!antwort,
+        onclick: () => kurzWaehlen(i)}, alsText(o && o.text));
     });
     const antwortTeil = antwort ? h("div", {class: "lk-kurz-antwort"},
       h("p", {class: "lk-kurz-erklaerung"},
@@ -641,8 +635,12 @@ UI.leiste = (() => {
     const drag = {"data-tauri-drag-region": ""};
     /* Zugeklappt die ruhige Statuskapsel: links der Griff (Ziehen + Auf-/Zuklappen),
        daneben Stufe · Rolle über den drei Werten, rechts Mini-Signal, Hilfe und „öffnen". */
-    el.griff = h("div", {class: "lk-griff", title: "Aufklappen (Ziehen verschiebt die Leiste)", role: "button", "aria-label": "Leiste aufklappen",
-      "aria-expanded": "false", onclick: () => (auf ? zuklappen() : aufklappen()), ...drag});
+    el.griff = h("div", {class: "lk-griff", title: "Aufklappen (Ziehen verschiebt die Leiste)", role: "button", tabindex: "0",
+      "aria-label": "Leiste aufklappen", "aria-expanded": "false",
+      onclick: () => (auf ? zuklappen() : aufklappen()),
+      /* Enter und Leertaste wie ein Knopf – ein role=button allein ist keine Bedienung. */
+      onkeydown: e => { if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); if (auf) zuklappen(); else aufklappen(); } },
+      ...drag});
     el.ampeln = h("div", {class: "lk-ampeln", ...drag});
     el.euro = h("span", {class: "lk-wert lk-euro", title: "Einnahmen je Stunde aus Wartungsverträgen", ...drag});
     el.ruf = h("span", {class: "lk-wert lk-ruf", title: "Ruf bei deinen Kunden", ...drag});
@@ -652,19 +650,19 @@ UI.leiste = (() => {
        von overflow:hidden abgeschnitten und erst nach 280 ms Mausberührung erreichbar
        (Review Auffindbarkeit, Befund 5). Er klappt den vorhandenen Bereich UI.leiste.miniHilfe auf;
        Inhalt und Stufenregel bleiben bei Baustein C (UI.karriere.miniZeichnen). Nur Maus, kein Fokusklau. */
-    el.hilfeKnopf = h("button", {type: "button", class: "lk-hilfe-knopf", tabindex: "-1",
+    el.hilfeKnopf = h("button", {type: "button", class: "lk-hilfe-knopf",
       "aria-label": "Denkhilfe und Lernanker öffnen", title: "Denkhilfe und Lernanker öffnen",
-      onmousedown: e => e.preventDefault(), onclick: () => hilfeOeffnen()}, UI.symbol("hilfe", 16));
+      "aria-expanded": "false", onclick: () => hilfeOeffnen()}, UI.symbol("hilfe", 16));
     /* Wartendes Mini-Ticket sichtbar machen: zugeklappt sah der Azubi nur €/h, Ruf und offene Tickets –
        kein Zeichen, dass eine Mail auf Antwort wartet (dieselbe Review, Befund 5). */
-    el.miniWartet = h("button", {type: "button", class: "lk-mini-wartet", tabindex: "-1", hidden: true,
+    el.miniWartet = h("button", {type: "button", class: "lk-mini-wartet", hidden: true, "aria-expanded": "false",
       "aria-label": "Mini-Ticket wartet auf Antwort", title: "Ein Mini-Ticket wartet auf Antwort – hier aufklappen",
-      onmousedown: e => e.preventDefault(), onclick: () => aufklappen()},
+      onclick: () => aufklappen()},
       h("span", {class: "lk-punkt"}), h("span", {}, "Mini"));
-    const oeffnen = h("button", {type: "button", class: "lk-oeffnen", tabindex: "-1", title: "Vollansicht öffnen", "aria-label": "Vollansicht öffnen",
-      onmousedown: e => e.preventDefault(), onclick: () => UI.modus("voll")}, UI.symbol("oeffnen", 18), h("span", {}, "öffnen"));
+    const oeffnen = h("button", {type: "button", class: "lk-oeffnen", title: "Vollansicht öffnen", "aria-label": "Vollansicht öffnen",
+      onclick: () => UI.modus("voll")}, UI.symbol("oeffnen", 18), h("span", {}, "öffnen"));
     const tray = Plattform.kann("tray");
-    const ausblenden = tray.ja ? h("button", {type: "button", class: "lk-klein", tabindex: "-1", title: "Ins Tray ausblenden", "aria-label": "Ins Tray ausblenden", onmousedown: e => e.preventDefault(),
+    const ausblenden = tray.ja ? h("button", {type: "button", class: "lk-klein", title: "Ins Tray ausblenden", "aria-label": "Ins Tray ausblenden",
       onclick: () => UI.modus("tray")}, "ausblenden") : null;
     el.ausblenden = ausblenden;
     /* Die Statuszeile: Reihenfolge und Klassen sind Vertrag (tests/spiel-leiste-hilfe.test.js). */
@@ -695,7 +693,9 @@ UI.leiste = (() => {
     el.schnell = h("div", {class: "lk-schnell", "aria-label": "Schnellaktionen"});
     el.lage = h("section", {class: "lk-modul lk-lage", "aria-label": "Lage"},
       h("div", {class: "lk-lage-zeile"}, el.lagePunkt, el.lageText, el.schnell));
-    el.auf = h("div", {class: "lk-auf"}, el.jetzt, el.uebung, el.lage);
+    /* Zugeklappt ist der aufgeklappte Bereich `inert`: Tab und Screenreader laufen nicht in
+       unsichtbare Knöpfe. Der Griff in der Statuszeile öffnet ihn (Klick, Enter, Leertaste). */
+    el.auf = h("div", {class: "lk-auf", inert: ""}, el.jetzt, el.uebung, el.lage);
     karte = h("div", {class: "leiste-karte"}, zeile, el.auf);
     root.append(karte);
     karte.addEventListener("pointerenter", () => {
@@ -742,6 +742,7 @@ UI.leiste = (() => {
   function aufklappen(){
     if (!karte || auf) return;
     auf = true;
+    if (el.auf) el.auf.removeAttribute("inert");
     clearTimeout(zuTimer); zuTimer = null;
     fensterHoehe(uebungOffen && uebungZweig !== "leer" ? zielHoehe() : HOEHE.ruhe);
     zeichnen();                      /* „Jetzt dran"/Mini/Schnellaktionen mit echtem Stand füllen */
@@ -763,8 +764,10 @@ UI.leiste = (() => {
     zuTimer = null;
     if (!karte || !auf || karte.classList.contains("hover")) return;
     auf = false;
+    if (el.auf) el.auf.setAttribute("inert", "");
     karte.classList.remove("auf", "hilfe-an");
     griffZeichnen();
+    if (el.hilfeKnopf) { el.hilfeKnopf.setAttribute("aria-expanded", "false"); el.hilfeKnopf.setAttribute("aria-label", "Denkhilfe und Lernanker öffnen"); }
     if (ruhig()) { gesetzteHoehe = 0; groesse(ZU); return; }
     const nach = zeit("lang", 320);
     clearTimeout(ziehTimer);
@@ -784,6 +787,7 @@ UI.leiste = (() => {
     el.griff.setAttribute("aria-expanded", String(auf));
     el.griff.title = auf ? "Zuklappen (Ziehen verschiebt die Leiste)" : "Aufklappen (Ziehen verschiebt die Leiste)";
     el.griff.replaceChildren(UI.symbol(auf ? "pfeilUnten" : "pfeilOben", 16));
+    if (el.miniWartet) el.miniWartet.setAttribute("aria-expanded", String(auf));
   }
   /* Der Knopf in der Statuszeile klappt den vorhandenen Hilfe-Bereich auf (nicht doppelt bauen: derselbe
      DOM-Bereich UI.leiste.miniHilfe, den Baustein C füllt). Er zeigt Denkhilfe oder Lernanker und
@@ -791,7 +795,11 @@ UI.leiste = (() => {
   function hilfeOeffnen(){
     hilfeEl();
     if (!auf) aufklappen();
-    if (karte) karte.classList.toggle("hilfe-an");
+    const an = karte ? karte.classList.toggle("hilfe-an") : false;
+    if (el.hilfeKnopf) {
+      el.hilfeKnopf.setAttribute("aria-expanded", String(an));
+      el.hilfeKnopf.setAttribute("aria-label", an ? "Denkhilfe und Lernanker schließen" : "Denkhilfe und Lernanker öffnen");
+    }
     setTimeout(miniVerdichten, zeit("mittel", 240));      /* geteilter Platz: Mini ggf. weiter verdichten */
   }
   /* „Mini wartet" heißt: im Mini-Bereich stehen unbeantwortete Antwortknöpfe (.mk-optionen).
@@ -809,7 +817,7 @@ UI.leiste = (() => {
   function miniBeobachten(){
     if (beobachter || !mini || typeof MutationObserver !== "function") return;
     try {
-      beobachter = new MutationObserver(() => { miniSignal(); fokusAus(mini); miniVerdichten(); });
+      beobachter = new MutationObserver(() => { miniSignal(); miniVerdichten(); });
       beobachter.observe(mini, {childList: true, subtree: true});
     } catch (e) { beobachter = null; }
   }

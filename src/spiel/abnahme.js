@@ -155,7 +155,12 @@ Spiel.abschliessen = function(inst, abnahme){
   /* E2: Kundenakte – Atlas, Vertrauen, Kapitel (vor instanzEntfernen: braucht das Startnetz der Laufzeit) */
   const kundenakte = Spiel.kundenakte ? Spiel.kundenakte.nachAbschluss(inst, def, {sterne, lohn}) : null;
   const flow = Spiel.flow ? Spiel.flow.nachAbschluss(inst, def, {sterne}) : null;           /* § 20 F6: Gerüst/Verwicklung für den nächsten */
-  st.erledigt.push({id: def.id, sterne, tag: heute(), hilfe: inst.hilfeStufe || 0, quelle: inst.quelle, niveau: abnahme.niveau, zeitMs: inst.zeitMs || 0, kunde: inst.kunde || def.kunde || null, form: Spiel.formVon(def)});
+  /* L2 (Didaktik): „mit Hilfe“ heißt ab hier erst ab Sprosse 4 (bezahlte/echte Hilfe). Die freien
+     Sprossen 1–3 (Checkliste, Werkzeugtipp, Senior-Frage) sind ausdrücklich erwünscht und dürfen
+     weder das Wochenziel „ohne Hilfe“ noch das Abzeichen „Selbst gefunden“ entwerten. Der Eintrag
+     behält die echte höchste Stufe nicht mehr, sondern 0 bei 1–3; alles ab 4 zählt weiter. */
+  const hilfeGezogen = Math.max(0, +inst.hilfeStufe || 0);
+  st.erledigt.push({id: def.id, sterne, tag: heute(), hilfe: hilfeGezogen >= 4 ? hilfeGezogen : 0, quelle: inst.quelle, niveau: abnahme.niveau, zeitMs: inst.zeitMs || 0, kunde: inst.kunde || def.kunde || null, form: Spiel.formVon(def)});
   if (st.erledigt.length > 2000) st.erledigt.splice(0, st.erledigt.length - 2000);
   if (inst.kunde) {
     const k = Spiel.kunde(inst.kunde);

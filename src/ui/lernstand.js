@@ -338,6 +338,26 @@ UI.lernstand = (() => {
       h("div", {class: "sp-knoepfe"}, h("button", {type: "button", class: "knopf primaer", onclick: () => { zu(); UI.app.ansicht("lernstand"); }}, "Zum Lernstand"))));
   }
 
+  /* ---------- Prüfungsmodus 4.0: Einstieg in AP1, AP2, WiSo und Projektmappe ----------
+     Die Ansichten melden sich selbst an (src/ui/pruefung40.js, src/ui/projekt.js). Fehlen sie,
+     bleibt der Einstieg sichtbar und erklärt ehrlich, dass der Baustein nicht geladen ist. */
+  function pruefung40Kachel(){
+    const p40 = typeof UI !== "undefined" && UI.pruefung40 && typeof UI.pruefung40.oeffnen === "function" ? UI.pruefung40 : null;
+    const proj = typeof UI !== "undefined" && UI.projekt && typeof UI.projekt.oeffnen === "function" ? UI.projekt : null;
+    const oeffnen = (fn, was) => { if (fn) fn(); else UI.toast(was + " ist in dieser Fassung nicht geladen.", "info"); };
+    return h("section", {class: "bn-k bn-s5", "data-pruefung40": "1"},
+      h("header", {class: "lern-kachel-kopf"},
+        h("span", {class: "bn-kicker"}, "Prüfungsmodus 4.0"),
+        h("span", {class: "lern-zahl"}, p40 ? "AP1 · AP2 · WiSo" : "nicht geladen")),
+      h("h3", {class: "bn-titel"}, "Prüfungsreif"),
+      h("p", {class: "bn-meta"}, "Vollständige Bögen mit Timer, Punkten je Aufgabe und IHK-Note: AP1 90 Minuten, AP2 zwei Teile à 90 Minuten, WiSo 60 Minuten. Die Projektmappe führt vom Lastenheft bis zum Fachgespräch."),
+      h("div", {class: "sp-knoepfe"},
+        h("button", {type: "button", class: "knopf klein", onclick: () => oeffnen(p40 ? () => p40.oeffnen("ap1") : null, "Die AP1-Prüfung")}, "AP1-Prüfung"),
+        h("button", {type: "button", class: "knopf klein", onclick: () => oeffnen(p40 ? () => p40.oeffnen("ap2") : null, "Die AP2-Prüfung")}, "AP2-Prüfung"),
+        h("button", {type: "button", class: "knopf klein", onclick: () => oeffnen(p40 ? () => p40.oeffnen("wiso") : null, "WiSo")}, "WiSo"),
+        h("button", {type: "button", class: "knopf klein geist", onclick: () => oeffnen(proj ? () => proj.oeffnen() : null, "Die Projektmappe")}, "Projektmappe")));
+  }
+
   /* ---------- Abzeichen: ruhig integriert, ohne Emoji (Zustand als Text + Form) ---------- */
   function abzeichenKachel(){
     let liste = [];
@@ -398,7 +418,7 @@ UI.lernstand = (() => {
   /* ---------- Die Ansicht ---------- */
   function lernstandAnsicht(c){
     if (!c || typeof c.replaceChildren !== "function") return c;
-    const kacheln = [naechsterKachel(), trainingKachel(), kompetenzkarte(), fehlerheft(), behaltenKachel(), pruefungKachel(), abzeichenKachel(), dexKachel()].filter(Boolean);
+    const kacheln = [naechsterKachel(), trainingKachel(), kompetenzkarte(), fehlerheft(), behaltenKachel(), pruefungKachel(), pruefung40Kachel(), abzeichenKachel(), dexKachel()].filter(Boolean);
     c.replaceChildren(h("div", {class: "kr-seite lern-seite"},
       kopf(),
       h("div", {class: "bn-raster lern-raster"}, kacheln)));

@@ -72,7 +72,7 @@ Sim.host = (() => {
     const ifc = L3().schnittstellen(L, g).find(i => i.port === port);
     if (!ifc || !f.eth) return;
     if (f.eth.vlan != null) { Sim._log(L, "verwerfen", g.id, port, f, `${g.name} erwartet ungetaggte Frames und verwirft den Frame mit 802.1Q-Tag (VLAN ${f.eth.vlan}).`, {grund: "DROP_VLAN"}); return; }
-    if (f.eth.dst !== ifc.mac && f.eth.dst !== IP.MAC_BROADCAST) { Sim._log(L, "verwerfen", g.id, port, f, `Der Frame ist an ${f.eth.dst} adressiert, nicht an ${g.name}. Die Netzwerkkarte verwirft ihn.`, {harmlos: true}); return; }
+    if (f.eth.dst !== ifc.mac && f.eth.dst !== IP.MAC_BROADCAST && !L3().istMulticastMac(f.eth.dst)) { Sim._log(L, "verwerfen", g.id, port, f, `Der Frame ist an ${f.eth.dst} adressiert, nicht an ${g.name}. Die Netzwerkkarte verwirft ihn.`, {harmlos: true}); return; }
     if (f.arp) return L3().arpEmpfangen(L, g, ifc, f);
     if (!f.ip) return;
     const ip = f.ip;

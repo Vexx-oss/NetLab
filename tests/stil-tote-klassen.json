@@ -46,17 +46,12 @@
   "pruefbedarf": [
     {
       "datei": "aussehen.css",
-      "klassen": [
-        "kr-tupfer"
-      ],
+      "klassen": ["kr-tupfer"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
       "datei": "bento.css",
-      "klassen": [
-        "bn-trenner",
-        "bn-zeile"
-      ],
+      "klassen": ["bn-trenner"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
@@ -93,9 +88,7 @@
     },
     {
       "datei": "juice.css",
-      "klassen": [
-        "ps-oben"
-      ],
+      "klassen": ["ps-oben"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
@@ -119,42 +112,27 @@
     },
     {
       "datei": "klassenraum.css",
-      "klassen": [
-        "kl-rot"
-      ],
+      "klassen": ["kl-rot"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
       "datei": "leiste.css",
-      "klassen": [
-        "f-bad",
-        "f-ok",
-        "f-warn",
-        "lk-beantwortet"
-      ],
+      "klassen": ["f-bad", "f-ok", "f-warn", "lk-beantwortet"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
       "datei": "lernstand.css",
-      "klassen": [
-        "lern-reife-fuss"
-      ],
+      "klassen": ["lern-reife-fuss"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
       "datei": "netzplan.css",
-      "klassen": [
-        "np-skizze"
-      ],
+      "klassen": ["np-skizze"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
       "datei": "spiel.css",
-      "klassen": [
-        "form-forensik",
-        "form-projekt",
-        "form-terminal"
-      ],
+      "klassen": ["form-forensik", "form-projekt", "form-terminal"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
@@ -169,13 +147,7 @@
     },
     {
       "datei": "zz-lagebild.css",
-      "klassen": [
-        "zone-a",
-        "zone-b",
-        "zone-c",
-        "zone-d",
-        "zone-e"
-      ],
+      "klassen": ["zone-a", "zone-b", "zone-c", "zone-d", "zone-e"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     },
     {
@@ -192,9 +164,7 @@
     },
     {
       "datei": "zzz-thema-keramik.css",
-      "klassen": [
-        "hb-karte"
-      ],
+      "klassen": ["hb-karte"],
       "grund": "Kein Erzeuger in src (JS/HTML) und kein dynamisches Muster nachweisbar; Altreste aus Redesigns — Pruefbedarf 3.1 mit Sichtpruefung, nicht sicher tot."
     }
   ]

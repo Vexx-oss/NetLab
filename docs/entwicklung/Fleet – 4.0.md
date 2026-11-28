@@ -109,6 +109,18 @@ Ticket → CLI → Sim → Ziel prüft, plus einen Screenshot der Oberfläche.
 | 9   | Browser-Gates nur Windows                | `.github/CI-GATES-3.0.md:47`                                             | W0    |
 | 10  | Keine Typen/Lint                         | kein `package.json`                                                      | W3    |
 
+## 7 · Laufender Stand (28.11.2026, nach W0)
+
+| Welle | Status     | Inhalt                                                                    |
+| ----- | ---------- | ------------------------------------------------------------------------- |
+| W0    | **fertig** | Modulquelle, Migration, Statik/Gate, Browser-Smoke, Hygiene, IPv6-Vertrag |
+| W1a   | **fertig** | IPv6-Pilot (IP6, NDP, Ping6, Konsole, Terminal, Inspektor)                |
+| W1b   | **läuft**  | OSPFv2 (Vertrag § 29)                                                     |
+| W2a   | **läuft**  | AP1/AP2/WiSo/Projekt (Vertrag § 31)                                       |
+| W3a   | **läuft**  | A11y + Didaktik L1/L2/S1/S2                                               |
+| W1c   | offen      | STP/RSTP + EtherChannel (Vertrag § 30)                                    |
+| W2b   | offen      | Lernfeld-Mapping, Classroom-Codec v2                                      |
+
 ## 8 · Messwerte W0 (28.11.2026, selbst gemessen)
 
 | Größe           |                      Vorher |                   Nach W0 |

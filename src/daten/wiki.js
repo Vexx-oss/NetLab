@@ -529,11 +529,28 @@ Object.assign(DATEN.wiki, {
         "<p>Routen gelten nur in eine Richtung. Kommt der Ping an, die Antwort aber nicht zurück, fehlt auf einem Router des Rückwegs die Route zum Netz des Absenders. Symptom: Zeitüberschreitung statt „nicht erreichbar“.</p>"},
       {titel: "Der längste Treffer gewinnt", html:
         "<p>Passen mehrere Routen zu einer Zieladresse, gewinnt die mit dem längsten Präfix – nicht die mit der kleinsten Metrik. Ein /24 schlägt also eine /16, und beide schlagen die Default-Route 0.0.0.0/0, die nur als letzter Ausweg dient. Deshalb ist die Default-Route kein Internet-Befehl, sondern die allgemeinste Regel der Tabelle.</p>"},
+      {titel: "OSPF: Nachbarn, LSDB, SPF", html:
+        "<p><b>OSPFv2</b> ist ein Link-State-Protokoll: Jeder Router beschreibt seine direkt angeschlossenen Netze in einer <b>LSA</b> (Link State Advertisement). Alle LSAs zusammen bilden die <b>LSDB</b> (Link-State-Datenbank). Aus ihr rechnet jeder Router mit dem <b>SPF</b>-Algorithmus (Dijkstra) selbst den kürzesten Weg – er übernimmt keine fremde Routingtabelle.</p>" +
+        "<p>Bevor LSAs fließen, müssen sich die Router auf einem Link als <b>Nachbarn</b> finden. Das Hello läuft als Multicast an <code>224.0.0.5</code> (MAC <code>01:00:5e:00:00:05</code>); Router, die DR/BDR werden dürfen, hören zusätzlich auf <code>224.0.0.6</code>. Ein Hello trägt Router-ID, Area, Hello-/Dead-Interval, Priorität und die bekannten Nachbarn.</p>" +
+        "<table><tr><th>Zustand</th><th>Bedeutung</th></tr>" +
+        "<tr><td>Down</td><td>noch kein Hello gehört</td></tr>" +
+        "<tr><td>Init</td><td>Hello empfangen, aber die eigene Router-ID steht noch nicht in dessen Nachbarliste</td></tr>" +
+        "<tr><td>2-Way</td><td>beide sehen sich; auf einem Multiaccess-Link wird DR/BDR gewählt</td></tr>" +
+        "<tr><td>ExStart / Exchange</td><td>DBD-Pakete beschreiben die LSDB, der Master bestimmt die Reihenfolge</td></tr>" +
+        "<tr><td>Loading</td><td>fehlende LSAs werden per LSR angefordert und per LSU geliefert</td></tr>" +
+        "<tr><td>Full</td><td>die LSDB ist abgeglichen – erst jetzt trägt der Nachbar Routen</td></tr></table>" +
+        "<p>Ein Flackern ist meist ein Zeitproblem: Bleibt der Nachbar auf <b>Init</b>, kommen nur Hellos in eine Richtung. Bleibt er auf <b>ExStart</b>, passen die MTU-Werte nicht. Ein <b>Area-Mismatch</b> verwirft das Hello sofort; eine <b>passive</b> Schnittstelle sendet gar keine Hellos.</p>" +
+        "<p>Die Kosten einer Schnittstelle sind <code>Referenzbandbreite / Bandbreite</code> (Referenz 100 Mbit/s, mindestens 1). Routen erscheinen in der Tabelle als <code>O</code> (intra-area), <code>O IA</code> (inter-area, über einen ABR) und <code>O*E2</code> (extern Typ 2, z. B. die Default-Route aus <code>default-information originate</code>). OSPF hat die <b>Administrative Distanz 110</b> – eine statische Route (AD 1) gewinnt bei gleichem Präfix.</p>" +
+        "<p><b>Konfiguration (Konsole):</b></p>" +
+        "<pre>configure terminal\nrouter ospf 1\n router-id 1.1.1.1\n network 10.0.1.0 0.0.0.255 area 0\n network 10.0.12.0 0.0.0.3 area 0\n passive-interface Gi0/2\n default-information originate\n!\ninterface Gi0/1\n ip ospf cost 10</pre>" +
+        "<p><b>Prüfen:</b></p>" +
+        "<pre>R1# show ip ospf neighbor\nR1# show ip ospf database\nR1# show ip ospf interface\nR1# show ip protocols\nR1# show ip route</pre>" +
+        "<p><b>Diagnose in dieser Reihenfolge:</b> Sind die Interfaces up und in einer <code>network</code>-Anweisung? Stimmen Area und MTU auf beiden Seiten? Ist eine Seite passiv? Erst wenn <code>show ip ospf neighbor</code> <b>FULL</b> zeigt, kann eine <code>O</code>-Route entstehen. Danach prüft <code>show ip route</code> das Ergebnis, und <code>show ip ospf database</code> zeigt, ob beide Router-IDs in der LSDB stehen.</p>"},
     ],
     merksatz: "Hin braucht eine Route, zurück auch.",
     pruefungstipp: "Default-Route = 0.0.0.0/0. Statisch: einfach, aber passt sich nicht an Ausfälle an; dynamisch: Router tauschen Routen per Protokoll.",
     quelle: "Fragen – Netzwerke planen",
-    belege: "Cisco IOS IP Routing: Static Routing Configuration Guide · Network – Lernfassung (§ 0)",
+    belege: "Cisco IOS IP Routing: Static Routing Configuration Guide · Network – Lernfassung (§ 0) · RFC 2328 (OSPFv2) · Cisco IOS IP Routing: OSPF Configuration Guide",
     siehe: ["lab.gateway", "lab.ttl", "lab.nat"],
   },
   "lab.ttl": {

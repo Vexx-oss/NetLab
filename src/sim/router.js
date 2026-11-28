@@ -30,7 +30,7 @@ Sim.router = (() => {
       return;
     }
     if (!ifc.oben) { Sim._log(L, "verwerfen", g.id, port, f, `${g.name} ${ifc.name} ist abgeschaltet (shutdown) und nimmt nichts an.`, {grund: "PORT_SHUTDOWN"}); return; }
-    if (f.eth.dst !== ifc.mac && f.eth.dst !== IP.MAC_BROADCAST) { Sim._log(L, "verwerfen", g.id, port, f, `Der Frame ist an ${f.eth.dst} adressiert, nicht an ${g.name}.`, {harmlos: true}); return; }
+    if (f.eth.dst !== ifc.mac && f.eth.dst !== IP.MAC_BROADCAST && !L3().istMulticastMac(f.eth.dst)) { Sim._log(L, "verwerfen", g.id, port, f, `Der Frame ist an ${f.eth.dst} adressiert, nicht an ${g.name}.`, {harmlos: true}); return; }
     if (f.arp) return L3().arpEmpfangen(L, g, ifc, f);
     if (!f.ip) return;
     if (!ifc.ip) { Sim._log(L, "verwerfen", g.id, port, f, `${g.name} ${ifc.name} hat keine IP-Adresse und verarbeitet keine IP-Pakete.`, {harmlos: true}); return; }

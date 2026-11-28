@@ -530,4 +530,17 @@ DATEN.trainings = [
    beschreibung: "Ohne Gerüst: Du bekommst Zonen und ein Regelwerk. Du entscheidest, welche Wege erlaubt sein müssen und welcher Weg aus der DMZ ins LAN auf keinen Fall offenstehen darf. Die konkreten Werte stehen im Auftrag.",
    tipp: "",
    quelle: "05-AP2-Infrastruktur-Sicherheit (DMZ-Regelwerk)"},
+  /* OSPF (Architektur § 29): Übung zur Routenwahl mit dynamischem Routing. Die Instanz kommt aus
+     dem Injektor „route-fehlt“ (lab.route, Vorlage standorte); geübt wird die Reihenfolge
+     der Prüfung – Nachbarschaft (bei OSPF show ip ospf neighbor), Routingtabelle, Rückweg. */
+  {id: "tr-route-ospf-nachbar", titel: "Dynamische Route: Nachbar, Tabelle, Rückweg", skill: "lab.route", injektor: "route-fehlt", geraet: "router",
+   art: "stoerung", minuten: 10, geruest: true, niveau: "AP1",
+   beschreibung: "Eine Route fehlt, obwohl die Leitung steht – bei OSPF wäre zuerst der Nachbarzustand zu prüfen, bei statischen Routen die Tabelle. Du gehst die Reihenfolge durch: Ist der Nachbar FULL, steht die Route in der Tabelle, und findet die Antwort den Rückweg? Die konkreten Werte stehen im Auftrag.",
+   tipp: "Dynamische Routen entstehen erst nach einer funktionierenden Nachbarschaft. Prüf zuerst den Nachbarn, dann die Tabelle, dann den Rückweg.",
+   schritte: ["Am Router den Nachbarn prüfen: bei OSPF `show ip ospf neighbor` (FULL?), sonst die Leitung.",
+     "`show ip route` lesen: Fehlt das Zielnetz, oder zeigt es auf den falschen Next Hop?",
+     "Die Gegenrichtung prüfen: Kennt der Zielrouter das Netz des Absenders?",
+     "Die fehlende Route ergänzen (statisch oder über OSPF) und speichern.",
+     "Erneut pingen und beide Routingtabellen gegenüberstellen."],
+   quelle: "RFC 2328 (OSPFv2) · Cisco IOS IP Routing: OSPF Configuration Guide · Network – Lernfassung (§ 0: die Antwort braucht ebenfalls einen Weg)"},
 ];

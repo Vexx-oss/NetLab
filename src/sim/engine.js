@@ -73,6 +73,15 @@ Sim.GRUENDE = {
   NDP_NO_REPLY:      {titel: "Keine NDP-Antwort",                   skill: "lab.ipv6",    schicht: 3},
   RA_MISSING:        {titel: "Kein Router Advertisement",           skill: "lab.ipv6",    schicht: 3},
   NO_IP6_ROUTE:      {titel: "Keine IPv6-Route",                    skill: "lab.ipv6",    schicht: 3},
+  /* Fassung 4.0: OSPF (Vertrag § 29) und Spanning Tree/EtherChannel (Vertrag § 30). */
+  OSPF_NEIGHBOR_DOWN:  {titel: "OSPF-Nachbar nicht erreichbar",       skill: "lab.route", schicht: 3},
+  OSPF_AREA_MISMATCH:  {titel: "OSPF-Area stimmt nicht überein",      skill: "lab.route", schicht: 3},
+  OSPF_MTU_MISMATCH:   {titel: "OSPF-MTU unterschiedlich",            skill: "lab.route", schicht: 3},
+  OSPF_PASSIVE:        {titel: "OSPF auf passiver Schnittstelle",     skill: "lab.route", schicht: 3},
+  STP_BLOCKED:         {titel: "Port von Spanning Tree blockiert",    skill: "lab.stp",   schicht: 2},
+  STP_ROOT_MISMATCH:   {titel: "Falsche Root Bridge",                 skill: "lab.stp",   schicht: 2},
+  BPDU_GUARD:          {titel: "BPDU Guard hat den Port abgeschaltet", skill: "lab.stp",  schicht: 2},
+  ETHERCHANNEL_DOWN:   {titel: "EtherChannel ist nicht aktiv",        skill: "lab.stp",   schicht: 2},
 };
 
 /* ---------- Lauf und Warteschlange ---------- */
@@ -111,6 +120,8 @@ Sim._proto = function(f){
   if (f.ndp) return "NDP";
   if (f.icmp6) return "ICMPv6";
   if (f.ip6) return "IPv6";
+  if (f.ospf) return "OSPF";
+  if (f.bpdu) return "STP";
   if (f.arp) return "ARP";
   if (f.ip) return f.ip.proto;
   return null;
@@ -149,6 +160,8 @@ Sim._frame = function(t){
   if (t.ip6) f.ip6 = t.ip6;
   if (t.icmp6) f.icmp6 = t.icmp6;
   if (t.ndp) f.ndp = t.ndp;
+  if (t.ospf) f.ospf = t.ospf;
+  if (t.bpdu) f.bpdu = t.bpdu;
   return f;
 };
 Sim._kopie = f => tief(f);
@@ -226,6 +239,8 @@ Sim._kurz = function(f){
   if (f.ndp) return f.ndp.typ === "ns" ? `eine NDP-Anfrage „Wer ist ${f.ndp.target}?“` : `eine NDP-Antwort „${f.ndp.target} ist an ${f.eth ? f.eth.src : "?"}“`;
   if (f.icmp6) return f.icmp6.typ === 128 ? "einen ICMPv6 Echo Request (Ping6)" : f.icmp6.typ === 129 ? "einen ICMPv6 Echo Reply" : "ein ICMPv6-Paket";
   if (f.ip6) return `ein IPv6-Paket an ${f.ip6.dst}`;
+  if (f.ospf) return `ein OSPF-Paket (${f.ospf.typ}) an ${f.ip ? f.ip.dst : "?"}`;
+  if (f.bpdu) return `eine BPDU (${f.bpdu.typ || "config"})`;
   if (f.arp) return f.arp.op === "request" ? `eine ARP-Anfrage „Wer hat ${f.arp.targetIp}?“` : `eine ARP-Antwort „${f.arp.senderIp} ist ${f.arp.senderMac}“`;
   if (f.app && f.app.info) return `„${f.app.info}“`;
   if (f.icmp) return {"echo-request": "einen Echo Request (Ping)", "echo-reply": "einen Echo Reply", unreachable: "ein ICMP „Destination unreachable“", "time-exceeded": "ein ICMP „Time exceeded“"}[f.icmp.typ] || "ein ICMP-Paket";
@@ -242,6 +257,7 @@ Sim._empfangen = function(L, gid, port, frame){
     if (Sim.ipv6) Sim.ipv6.empfangen(L, g, port, frame);
     return;
   }
+  if (frame.ospf && Sim.ospf) { Sim.ospf.empfangen(L, g, port, frame); return; }
   const m = Sim[Sim._modul(g.typ)];
   if (m && m.empfangen) m.empfangen(L, g, port, frame);
 };

@@ -10,7 +10,12 @@ UI.hub = (() => {
   const zahl = x => String(Math.round(x * 10) / 10).replace(".", ",");
   const sterneText = s => "★".repeat(Math.floor(s)) + (s % 1 ? "½" : "") + "☆".repeat(Math.max(0, 5 - Math.ceil(s)));
 
+  /* Gemeinsamer Dialog-Rahmen (app.js): Startfokus, Fokusfalle, Esc, Fokus-Rückgabe, inert.
+     Der Gestaltungsanker `.sp-overlay`/`.sp-karte` bleibt. */
   function overlay(inhalt, klasse = ""){
+    if (typeof UI.app?.dialogRahmen === "function") {
+      return UI.app.dialogRahmen(inhalt, {huelleKlasse: "sp-overlay " + klasse, kastenKlasse: "sp-karte"}).zu;
+    }
     const o = h("div", {class: "sp-overlay " + klasse, role: "dialog", "aria-modal": "true"}, h("div", {class: "sp-karte"}, inhalt));
     document.body.append(o);
     requestAnimationFrame(() => o.classList.add("da"));

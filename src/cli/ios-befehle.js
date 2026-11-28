@@ -192,6 +192,12 @@ CLI.baeumeBauen = function(){
       W("nat", "IP NAT information", "NAT", {nur: istRouter, k: [
         S("translations", "Translation entries", "aktuelle Übersetzungen innen ↔ außen", s => Z().natTrans(s)),
         S("statistics", "Translation statistics", "Zähler, innen/außen-Schnittstellen, Regeln", s => Z().natStatistik(s))]}),
+      W("ospf", "OSPF information", "OSPFv2: Nachbarn, LSDB, Schnittstellen", {nur: istRouter, k: [
+        S("neighbor", "OSPF neighbor list", "Nachbarn mit Zustand (Down … Full)", s => Z().ospfNeighbor(s)),
+        S("database", "Database summary", "Link-State-Datenbank (LSDB)", s => Z().ospfDatabase(s)),
+        S("interface", "OSPF interface status and configuration", "OSPF-Parameter je Schnittstelle", (s, a) => Z().ospfInterface(s, a.if), {cr: true, k: [
+          P("IF", "if", "if", "", "", {arten: ["phys", "sub"]})]})]}),
+      S("protocols", "Routing protocol status", "laufende Routing-Protokolle, Distanzen, Netzliste", s => Z().ipProtocols(s), {nur: istRouter}),
       S("route", "IP routing table", "Routingtabelle", s => Z().ipRoute(s)),
     ]}),
     W("ipv6", "IPv6 information", "IPv6 (Pilot: ein Link)", {nur: s => istRouter(s) || istSwitch(s), k: [
@@ -356,8 +362,73 @@ CLI.baeumeBauen = function(){
     if (i >= 0) liste[i] = r; else liste.push(r);
     h.setzen(s, "routen", liste); return "";
   }
-  function excluded(s, a){
-    const d = tief(K(s).dhcp || {ausgeschlossen: [], pools: []}), von = a.von, bis = a.bis || a.von;
+  /* ---------- OSPFv2 (Architektur § 29.5) ----------
+     running.ospf = {prozess, routerId, netze:[{netz,wc,area}], passive:[], defaultOriginate}
+     running.if[X].ospf = {cost, priority, hello, dead} (optional; fehlend = Standard) */
+  function areaWert(txt){
+    const t = String(txt == null ? "" : txt).trim();
+    if (/^\d+$/.test(t)) { const n = +t; return n <= 4294967295 ? n : null; }
+    if (IP.gueltig(t)) return IP.zuZahl(t);
+    return null;
+  }
+  function ospfWaehlen(s, a){
+    const k = K(s);
+    if (a.no) {
+      if (!k.ospf || (a.prozess != null && +k.ospf.prozess !== +a.prozess))
+        return fehler(`% OSPF-Prozess ${a.prozess == null ? "" : a.prozess} läuft nicht.`.replace("  ", " "));
+      h.setzen(s, "ospf", null); return "";
+    }
+    const prozess = +a.prozess;
+    if (!k.ospf || +k.ospf.prozess !== prozess)
+      h.setzen(s, "ospf", {prozess, routerId: "", netze: [], passive: [], defaultOriginate: false});
+    s.modus = "router"; s.kontext = {ospf: prozess};
+    return "";
+  }
+  const ospfDa = s => K(s).ospf || null;
+  function ospfNetz(s, a){
+    if (!ospfDa(s)) return fehler("% Erst „router ospf <1-65535>“ wählen.");
+    if (!IP.gueltig(a.netz) || !IP.gueltig(a.wc))
+      return fehler("% Invalid network/wildcard – Netz und Wildcard sind IPv4-Adressen (z. B. 10.0.0.0 0.0.0.255).",
+        "Die Wildcard ist die umgekehrte Maske: 0.0.0.255 bedeutet /24.");
+    const area = areaWert(a.area);
+    if (area == null) return fehler("% Invalid area id – Area als Zahl (0) oder als IPv4-Adresse (0.0.0.1).");
+    const netz = IP.zuText((IP.zuZahl(a.netz) & ~IP.zuZahl(a.wc)) >>> 0);
+    const liste = (ospfDa(s).netze || []).slice();
+    const i = liste.findIndex(x => x.netz === netz && x.wc === a.wc && +x.area === area);
+    if (a.no) {
+      if (i < 0) return fehler(`% Keine network-Anweisung ${netz} ${a.wc} area ${area}.`);
+      liste.splice(i, 1);
+    } else if (i < 0) liste.push({netz, wc: a.wc, area});
+    h.setzen(s, "ospf.netze", liste); return "";
+  }
+  function ospfPassiv(s, a){
+    if (!ospfDa(s)) return fehler("% Erst „router ospf <1-65535>“ wählen.");
+    const kurzIf = n => String(n).replace(/^GigabitEthernet/i, "Gi").replace(/^FastEthernet/i, "Fa");
+    const liste = (ospfDa(s).passive || []).slice(), name = a.if;
+    const i = liste.findIndex(x => kurzIf(x) === name);
+    if (a.no) { if (i < 0) return fehler(`% ${h.langName(name)} ist nicht passiv.`); liste.splice(i, 1); }
+    else if (i < 0) liste.push(name);
+    h.setzen(s, "ospf.passive", liste); return "";
+  }
+  function ospfDefault(s, a){
+    if (!ospfDa(s)) return fehler("% Erst „router ospf <1-65535>“ wählen.");
+    h.setzen(s, "ospf.defaultOriginate", !a.no); return "";
+  }
+  function ospfRouterId(s, a){
+    if (!ospfDa(s)) return fehler("% Erst „router ospf <1-65535>“ wählen.");
+    h.setzen(s, "ospf.routerId", a.no ? "" : a.id); return "";
+  }
+  function ospfIfFeld(feld, standard){
+    return (s, a) => jedeIf(s, (n, pf, k) => {
+      const alt = Object.assign({}, (k && k.ospf) || {});
+      if (a.no) delete alt[feld];
+      else alt[feld] = a.wert;
+      if (alt[feld] === standard) delete alt[feld];
+      h.setzen(s, pf + ".ospf", Object.keys(alt).length ? alt : null);
+      return "";
+    });
+  }
+  function excluded(s, a){    const d = tief(K(s).dhcp || {ausgeschlossen: [], pools: []}), von = a.von, bis = a.bis || a.von;
     if (IP.zuZahl(bis) < IP.zuZahl(von)) return fehler("% Invalid address range", "Erst die kleinere, dann die größere Adresse.");
     d.ausgeschlossen = (d.ausgeschlossen || []).filter(x => !(x.von === von && x.bis === bis));
     if (!a.no) d.ausgeschlossen.push({von, bis});
@@ -601,6 +672,10 @@ CLI.baeumeBauen = function(){
     ]}),
     W("ipv6", "IPv6 configuration subcommands", "IPv6 (Pilot: ein Link, kein Routing)", {nur: istRouter, k: [
       W("unicast-routing", "Enable unicast routing", "IPv6 weiterleiten (Pilot: nur Flag und show)", {f: ipv6Routing})]}),
+    /* OSPFv2 (Architektur § 29.5): „router ospf <1-65535>“ öffnet den Modus config-router. */
+    W("router", "Enable a routing process", "Routing-Protokoll konfigurieren (hier: OSPFv2)", {nur: istRouter, k: [
+      W("ospf", "Open Shortest Path First (OSPF)", "OSPFv2-Prozess starten und bearbeiten", {k: [
+        P("<1-65535>", "zahl", "prozess", "Process ID", "Prozessnummer, z. B. 1", {min: 1, max: 65535, f: ospfWaehlen})]})]}),
     W("crypto", "Encryption module", "Schlüssel (für SSH)", {nein: false, k: [W("key", "Long term key operations", "RSA-Schlüssel", {k: [
       W("generate", "Generate new keys", "neu erzeugen", {k: [W("rsa", "Generate RSA keys", "RSA-Schlüsselpaar – schaltet SSH ein", {cr: true, f: crypto, k: [
         W("general-keys", "Generate a general purpose RSA key pair", "Mehrzweck-Schlüssel", {cr: true, f: crypto, k: [
@@ -812,6 +887,15 @@ CLI.baeumeBauen = function(){
       W("nat", "NAT interface commands", "Rolle bei NAT", {nur: nurRouterIf, k: [
         W("inside", "Inside interface for address translation", "innen (privates Netz)", {n: "natRolle", v: "inside", f: natRolle}),
         W("outside", "Outside interface for address translation", "außen (Richtung Internet)", {n: "natRolle", v: "outside", f: natRolle})]}),
+      W("ospf", "OSPF interface commands", "OSPF-Einstellungen dieser Schnittstelle", {nur: nurRouterIf, k: [
+        W("cost", "Interface cost", "Kosten der Schnittstelle (1–65535, kleiner ist besser)", {noCr: true, f: ospfIfFeld("cost", null), k: [
+          P("<1-65535>", "zahl", "wert", "Interface cost", "z. B. 10", {min: 1, max: 65535})]}),
+        W("priority", "Router priority", "Priorität für die DR/BDR-Wahl (0 = nie DR)", {noCr: true, f: ospfIfFeld("priority", 1), k: [
+          P("<0-255>", "zahl", "wert", "Router priority", "0 bis 255 (Standard 1)", {min: 0, max: 255})]}),
+        W("hello-interval", "Time between HELLO packets", "Hello-Abstand in Sekunden (Standard 10)", {noCr: true, f: ospfIfFeld("hello", 10), k: [
+          P("<1-65535>", "zahl", "wert", "Seconds", "z. B. 10", {min: 1, max: 65535})]}),
+        W("dead-interval", "Interval after which a neighbor is declared dead", "Dead-Interval in Sekunden (Standard 40)", {noCr: true, f: ospfIfFeld("dead", 40), k: [
+          P("<1-65535>", "zahl", "wert", "Seconds", "z. B. 40", {min: 1, max: 65535})]})]}),
     ]}),
     W("ipv6", "IPv6 interface subcommands", "IPv6-Adressen dieser Schnittstelle", {nur: nurL3, k: [
       W("address", "Configure IPv6 address on interface", "statische IPv6-Adresse mit Präfix setzen bzw. entfernen", {noCr: true, f: ipv6Adresse, k: [
@@ -1044,6 +1128,24 @@ CLI.baeumeBauen = function(){
   );
 
 
+  /* ================= OSPF-Prozessmodus (config-router, Architektur § 29.5) ================= */
+  const routerOspf = {k: []};
+  routerOspf.k.push(
+    doN, ende, exitSub,
+    W("network", "Enable routing on an IP network", "Netz in OSPF aufnehmen (Netz, Wildcard, Area)", {noCr: true, f: ospfNetz, k: [
+      IPN("netz", "Network number", "z. B. 10.0.0.0", {k: [
+        IPN("wc", "OSPF wild card bits", "z. B. 0.0.0.255 (umgekehrte Maske)", {k: [
+          W("area", "Set the OSPF area ID", "Area dieses Netzes", {k: [
+            P("<0-4294967295>", "wort", "area", "OSPF area ID as a decimal value or A.B.C.D", "z. B. 0 oder 0.0.0.1")]})]})]})]}),
+    W("passive-interface", "Suppress routing updates on an interface", "Schnittstelle bewerben, aber keine Hellos/Nachbarschaft", {noCr: true, f: ospfPassiv, k: [
+      P("IF", "if", "if", "", "", {arten: ["phys", "sub"]})]}),
+    W("default-information", "Control distribution of default information", "Default-Route in OSPF bekannt machen", {noCr: true, f: ospfDefault, k: [
+      W("originate", "Distribute a default route", "0.0.0.0/0 als OSPF-Route (O*E2) annoncieren")]}),
+    W("router-id", "router-id for the OSPF process", "Router-ID festlegen (sonst höchste aktive Interface-Adresse)", {noCr: true, f: ospfRouterId, k: [
+      IPN("id", "OSPF router-id in IP address format", "z. B. 1.1.1.1")]}),
+    noN(() => routerOspf.k),
+  );
+
   /* ================= Firewall (Grundzüge: anzeigen und testen) ================= */
   const fwPriv = s => s.modus === "fwPriv";
   const fwConf = () => fehler("% Diese Firewall ist herstellerneutral: Regeln, Zonen und NAT stellst du im Inspektor ein.\n% Hier gibt es nur Anzeige- und Testbefehle (show, ping, traceroute).");
@@ -1064,5 +1166,5 @@ CLI.baeumeBauen = function(){
     traceroute,
   ]};
 
-  return {exec, config, if: ifb, vlan, line, std, ext, dhcp, dhcpHost, fw};
+  return {exec, config, if: ifb, vlan, line, std, ext, dhcp, dhcpHost, router: routerOspf, fw};
 };
