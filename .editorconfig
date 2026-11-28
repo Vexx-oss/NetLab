@@ -1,0 +1,24 @@
+# NetLab – Editor-Grundlagen (keine automatische Zeilenenden-Umstellung!)
+#
+# Die Quellen haben historisch gemischte Zeilenenden. Ein Editor, der beim Speichern
+# normalisiert, erzeugt Diffs über ganze Dateien (AGENTS.md, „Zeilenenden bewahren").
+# Deshalb steht hier bewusst KEIN end_of_line und KEIN trim_trailing_whitespace.
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+insert_final_newline = false
+
+[*.py]
+indent_size = 4
+
+[*.md]
+indent_size = 2
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab

@@ -48,3 +48,6 @@ Programm/**/*.idsig
 # Testpaket fuer Case-Tests (HTML + .exe, nicht ins Git)
 Testpaket/
 
+
+# Alter Komplett-Snapshot (11,8 MB) – liegt lokal, gehoert nicht ins Git.
+netlab_v4_fixed.zip
