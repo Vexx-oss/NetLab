@@ -111,7 +111,7 @@
 .in-werte{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; font-size:var(--fs-2)}
 .in-werte dt, .in-port, .in-lease-abgelaufen{color:var(--muted)}
 .in-werte dd{margin:0; font-family:var(--mono); font-size:var(--fs-2); font-variant-numeric:tabular-nums}
-.in-if-name{border:0; background:none; color:var(--ink); font:700 var(--fs-3)/1.2 var(--mono); padding:4px 0; text-align:left; cursor:pointer}
+.in-if-name{border:0; background:none; color:var(--ink); font:700 var(--fs-3)/1.2 var(--mono); display:inline-flex; align-items:center; min-height:44px; padding:0; text-align:left; cursor:pointer}
 .in-if-name small{color:var(--accent); font-weight:600}
 .in-if.sub{margin-left:12px; border-style:dashed}
 
@@ -181,7 +181,7 @@
 /* A (§ 18): leerer Inspektor als ruhige Mono-Liste statt zentrierter Werbeflaeche */
 .lb-insp-leer{display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:16px; text-align:left}
 .lb-insp-leer p{max-width:32ch}
-.lb-insp-leer-sym{display:none}
+.lb-insp-leer-sym, .in-leitfaden summary::-webkit-details-marker, .in-port:not(.auf) .in-port-felder{display:none}
 .lb-insp-leer strong{font:700 var(--fs-2)/1.3 var(--body); letter-spacing:.02em; color:var(--muted)}
 .lb-insp-leer strong::before{content:""; display:block; width:24px; height:2px; background:var(--accent); margin:0 0 8px}
 .lb-insp-leer p, .lb-insp-leer small{font:400 var(--fs-3)/1.5 var(--body); color:var(--muted); text-align:left}
@@ -211,3 +211,13 @@
 .in-kopf-text .bn-kicker{display:block; margin-bottom:0}
 .in-zone-kopf .in-kopf-text h3{font-family:var(--mono); font-size:var(--fs-6)}
 .in-kabel-kopf .in-kopf-text h3{font-family:var(--mono)}
+
+/* ---------- Leitfaden als eingeklappte Hilfe (4.2) ---------- */
+.in-leitfaden{margin:8px 0 0; border-top:1px solid var(--line); padding-top:8px}
+.in-leitfaden summary{list-style:none}
+
+.in-leitfaden-kopf{display:flex; align-items:center; gap:8px; min-height:44px; color:var(--muted); font:600 var(--fs-2)/1.3 var(--body); cursor:pointer}
+.in-leitfaden-kopf:hover{color:var(--ink)}
+
+/* Schmale Dock-Spalte: Adressfelder untereinander statt zwei gequetschte Spalten. */
+@container (max-width:420px){ .in-raster{grid-template-columns:minmax(0,1fr)} }

@@ -2,17 +2,21 @@
 /* ---------- Modell: Geräte, Ports, Kabel, Konfiguration als reine Daten ----------
    Vertrag: Architektur.md § 4. Kein DOM, keine Uhr. Alles hier ist JSON-sicher. */
 const Modell = (() => {
-  const TYPEN = ["pc", "server", "switch", "router", "firewall", "internet", "nas"];
-  const NAMEN = {pc: "PC", server: "Server", switch: "Switch", router: "Router", firewall: "Firewall", internet: "Internet", nas: "NAS"};
+  const TYPEN = ["pc", "server", "switch", "router", "firewall", "internet", "nas", "ap", "notebook"];
+  const NAMEN = {pc: "PC", server: "Server", switch: "Switch", router: "Router", firewall: "Firewall", internet: "Internet", nas: "NAS", ap: "AP", notebook: "Notebook"};
   const IOS = {switch: true, router: true, firewall: true};
-  const HOST = {pc: true, server: true, nas: true};
+  /* notebook ist ein Endgerät wie PC/Server/NAS (Adresse, DHCP-Client, Terminal), nur mit Funkkarte.
+     ap ist kein HOST: er hat keine eigene Adresse, er brückt (Architektur § 33). */
+  const HOST = {pc: true, server: true, nas: true, notebook: true};
   const range = (pre, a, b) => Array.from({length: b - a + 1}, (_, i) => pre + (a + i));
   const PORTS = {
-    pc: ["eth0"], server: ["eth0"], nas: ["eth0", "eth1"],
+    pc: ["eth0"], server: ["eth0"], nas: ["eth0", "eth1"], notebook: ["wlan0"],
     switch: [...range("Fa0/", 1, 24), "Gi0/1", "Gi0/2"],
     router: ["Gi0/0", "Gi0/1", "Gi0/2"],
     firewall: ["Gi0/0", "Gi0/1", "Gi0/2", "Gi0/3"],
     internet: ["wan0", "wan1", "wan2", "wan3"],
+    /* Der AP hat genau eine Kabel- und eine Funkseite (Vertrag § 33.1). */
+    ap: ["Gi0/0", "wlan0"],
   };
   /* Dienst → Transport/Port (Server-Seite) */
   const DIENSTPORTS = {
@@ -24,7 +28,7 @@ const Modell = (() => {
   const DEFAULT_VLANS = () => ({"1": {name: "default"}});
   /* Betriebssystem (Phase C): Endgeräte Windows oder Linux (Standard: PC Windows, Server/NAS Linux), Rest IOS-ähnlich.
      Gespeichert wird nur eine Abweichung vom Standard (geraet.os), alte Netze brauchen keine Migration. */
-  const OS_STANDARD = {pc: "windows", server: "linux", nas: "linux"};
+  const OS_STANDARD = {pc: "windows", server: "linux", nas: "linux", notebook: "windows"};
   function osVon(g){
     if (!g) return null;
     if (IOS[g.typ]) return "ios";
@@ -32,7 +36,7 @@ const Modell = (() => {
     return g.os === "linux" || g.os === "windows" ? g.os : OS_STANDARD[g.typ] || "windows";
   }
 
-  function hostIf(){ return {an: true, dhcp: false, ip: "", maske: "", gw: "", dns: "", ip6: [], ip6auto: false}; }
+  function hostIf(){ return {an: true, dhcp: false, ip: "", maske: "", gw: "", dns: "", ip6: [], ip6auto: false, gw6: ""}; }
   function switchPort(){ return {modus: "access", accessVlan: 1, trunkErlaubt: "all", nativeVlan: 1, shutdown: false, beschreibung: "", portSecurity: null}; }
   function routerIf(){ return {ip: "", maske: "", shutdown: true, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: [], ip6: []}; }
   function subIf(vlan){ return {vlan: vlan == null ? null : +vlan, nativ: false, ip: "", maske: "", shutdown: false, beschreibung: "", nat: null, aclIn: null, aclOut: null, helper: [], ip6: []}; }
@@ -40,16 +44,27 @@ const Modell = (() => {
   function werkszustand(typ, name){
     const hn = name || NAMEN[typ];
     switch (typ) {
-      case "pc": case "server": case "nas": {
+      case "pc": case "server": case "nas": case "notebook": {
         const k = {hostname: hn, if: {}, dienste: {}};
         for (const p of PORTS[typ]) k.if[p] = hostIf();
-        if (typ !== "pc") k.dienste = {
+        if (typ !== "pc" && typ !== "notebook") k.dienste = {
           http: {an: typ === "server"}, https: {an: false},
           dns: {an: false, eintraege: []},
           dhcp: {an: false, pools: []},
           datei: {an: typ === "nas"}, ssh: {an: false}, druck: {an: false},
         };
+        /* WLAN-Lite (Architektur § 33.1): Das Notebook kennt eine SSID und eine PSK.
+           Die Funkstrecke ist ein Kabel wlan0 ↔ wlan0; Modell.linkOben prüft die Anmeldung. */
+        if (typ === "notebook") k.wlan = {ssid: "Firma", psk: "firmen-wlan"};
         return k;
+      }
+      case "ap": {
+        /* AP als Brücke: wlan0 (ungetaggt) ↔ Gi0/0 (Trunk, Tag = VLAN der SSID).
+           Werkszustand: zwei SSIDs, wie sie ein Empfangs-AP üblicherweise hat. */
+        return {hostname: hn, wlan: {uplink: "Gi0/0", ssids: [
+          {name: "Firma", vlan: 10, security: "wpa2-psk", psk: "firmen-wlan"},
+          {name: "Gast", vlan: 20, security: "wpa2-psk", psk: "gast-wlan"},
+        ]}};
       }
       case "switch": {
         const ports = {}; for (const p of PORTS.switch) ports[p] = switchPort();
@@ -62,7 +77,7 @@ const Modell = (() => {
         /* dhcp.an: IOS hat den DHCP-Dienst standardmäßig an – fehlendes `an` gilt als an (alte Spielstände). */
         return {hostname: hn, enableSecret: null, banner: "", if: ifs, routen: [], acls: {}, nat: {statisch: [], dynamisch: []},
                 dhcp: {an: true, ausgeschlossen: [], pools: []},
-                ipv6: {unicastRouting: false}, ra: {an: false, praefix: null},
+                ipv6: {unicastRouting: false}, ra: {an: false, gueltigSek: 1800}, routen6: [],
                 /* OSPFv2 (Architektur § 29.1): fehlend/null = kein OSPF (alte Spielstände bleiben gültig). */
                 ospf: null};
       }
@@ -95,11 +110,11 @@ const Modell = (() => {
 
   const neu = () => ({v: 1, geraete: {}, kabel: [], zustand: {_uhr: 0}});
   function freieId(netz, typ){
-    const kurz = {pc: "pc", server: "srv", switch: "sw", router: "r", firewall: "fw", internet: "inet", nas: "nas"}[typ];
+    const kurz = {pc: "pc", server: "srv", switch: "sw", router: "r", firewall: "fw", internet: "inet", nas: "nas", ap: "ap", notebook: "nb"}[typ];
     let i = 1; while (netz.geraete[kurz + i]) i++; return kurz + i;
   }
   function freierName(netz, typ){
-    const basis = {pc: "PC", server: "Server", switch: "SW", router: "R", firewall: "FW", internet: "Internet", nas: "NAS"}[typ];
+    const basis = {pc: "PC", server: "Server", switch: "SW", router: "R", firewall: "FW", internet: "Internet", nas: "NAS", ap: "AP", notebook: "Notebook"}[typ];
     if (typ === "internet") return "Internet";
     const namen = new Set(Object.values(netz.geraete).map(g => g.name));
     let i = 1; while (namen.has(basis + i)) i++; return basis + i;
@@ -132,6 +147,8 @@ const Modell = (() => {
     const g = netz.geraete[id]; if (!g) return null;
     let liste = ports(g);
     if (g.typ === "switch" && gegenTyp && !HOST[gegenTyp]) liste = [...liste.filter(p => p.startsWith("Gi")), ...liste.filter(p => !p.startsWith("Gi"))];
+    /* Der AP bekommt Funk-Clients an wlan0, Kabel an Gi0/0 – nie umgekehrt. */
+    if (g.typ === "ap" && gegenTyp) liste = gegenTyp === "notebook" ? ["wlan0", "Gi0/0"] : ["Gi0/0", "wlan0"];
     return liste.find(p => !kabelAn(netz, id, p)) || null;
   }
   function freieKabelId(netz){ let i = 1; const s = new Set(netz.kabel.map(k => k.id)); while (s.has("k" + i)) i++; return "k" + i; }
@@ -145,9 +162,15 @@ const Modell = (() => {
     if (!pb) return {fehler: `${gb.name} hat keinen freien Anschluss mehr.`};
     if (!PORTS[ga.typ].includes(pa)) return {fehler: `${ga.name} hat keinen Anschluss ${pa}.`};
     if (!PORTS[gb.typ].includes(pb)) return {fehler: `${gb.name} hat keinen Anschluss ${pb}.`};
+    /* Der Funkport wlan0 ist keine Buchse: Er verbindet nur Notebook und Access Point
+       (Funkstrecke, Architektur § 33.1). Alles andere wäre ein Kabel in eine Antenne. */
+    if ((pa === "wlan0") !== (pb === "wlan0")) return {fehler: "wlan0 ist die Funkstrecke: Nur Notebook und Access Point lassen sich so verbinden."};
+    if (pa === "wlan0" && !((ga.typ === "notebook" && gb.typ === "ap") || (ga.typ === "ap" && gb.typ === "notebook")))
+      return {fehler: "wlan0 verbindet ein Notebook mit einem Access Point – nicht zwei gleiche Geräte."};
     if (kabelAn(netz, ga.id, pa)) return {fehler: `${ga.name} ${pa} ist schon belegt.`};
     if (kabelAn(netz, gb.id, pb)) return {fehler: `${gb.name} ${pb} ist schon belegt.`};
     const k = {id: freieKabelId(netz), a: {geraet: ga.id, port: pa}, b: {geraet: gb.id, port: pb}};
+    if (pa === "wlan0") k.art = "wlan";                    /* Anzeige: gestrichelte Strecke (UI.ebenen) */
     netz.kabel.push(k);
     return k;
   }
@@ -173,7 +196,26 @@ const Modell = (() => {
   }
   function linkOben(netz, kabel){
     for (const s of [kabel.a, kabel.b]) { const p = portAn(netz, s.geraet, s.port); if (!p.an) return {oben: false, grund: p.grund, seite: s}; }
+    const w = wlanAnmeldung(netz, kabel.a, kabel.b);
+    if (w) return {oben: false, grund: w.grund, seite: w.seite};
     return {oben: true, grund: null};
+  }
+  /* WLAN-Anmeldung (Architektur § 33.1): Die Funkstrecke ist ein Kabel notebook.wlan0 ↔ ap.wlan0.
+     Geprüft werden SSID und PSK; `open` nimmt jede PSK an. null = nicht betroffen oder angemeldet. */
+  function wlanAnmeldung(netz, a, b){
+    if (!a || !b || a.port !== "wlan0" || b.port !== "wlan0") return null;
+    const ga = netz.geraete[a.geraet], gb = netz.geraete[b.geraet];
+    if (!ga || !gb) return null;
+    const ap = ga.typ === "ap" ? ga : gb.typ === "ap" ? gb : null;
+    const nb = ap === ga ? gb : ga;
+    const seite = ap === ga ? b : a;
+    if (!ap || nb.typ !== "notebook") return {grund: "WLAN_SSID", seite};
+    const w = nb.running.wlan || {};
+    const ssid = ((ap.running.wlan && ap.running.wlan.ssids) || []).find(s => s && s.name === w.ssid);
+    if (!ssid) return {grund: "WLAN_SSID", seite};
+    if (ssid.security === "open") return null;
+    if (!ssid.psk || String(w.psk == null ? "" : w.psk) !== String(ssid.psk)) return {grund: "WLAN_AUTH", seite};
+    return null;
   }
   /* Portstatus für die Anzeige: "oben" | "unten" | "frei" | "aus" */
   function portStatus(netz, id, port){
@@ -258,7 +300,19 @@ const Modell = (() => {
   /* write erase: startup-config löschen (vlan.dat bleibt!) */
   const startupLoeschen = g => { g.startup = null; };
   const kopie = netz => tief(netz);
-  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /* SLAAC-Adressen entstehen im Betrieb (Router Advertisement) und sind keine Konfiguration:
+     sie zählen beim Vergleich „running = startup“ nicht mit. */
+  const ohneDynamik = o => {
+    if (!o || typeof o !== "object") return o;
+    if (Array.isArray(o)) return o.map(ohneDynamik);
+    const r = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (k === "ip6" && Array.isArray(v)) r[k] = v.filter(a => !a || a.quelle !== "slaac");
+      else r[k] = ohneDynamik(v);
+    }
+    return r;
+  };
+  const gleich = (a, b) => JSON.stringify(ohneDynamik(a)) === JSON.stringify(ohneDynamik(b));
   const ungespeichert = g => !!g && (IOS[g.typ]) && !gleich(g.running, g.startup ?? werkszustand(g.typ, NAMEN[g.typ]));
 
   /* Alle konfigurierten L3-Adressen eines Geräts (für Prüfungen und Anzeige) */
@@ -368,7 +422,7 @@ const Modell = (() => {
   }
 
   return {TYPEN, NAMEN, PORTS, DIENSTPORTS, IOS, HOST, OS_STANDARD, osVon, werkszustand, subIf, switchPort, routerIf, hostIf,
-          neu, geraet, entfernen, ports, kabelAn, freierPort, verbinden, trennen, portAn, linkOben, portStatus,
+          neu, geraet, entfernen, ports, kabelAn, freierPort, verbinden, trennen, portAn, linkOben, wlanAnmeldung, portStatus,
           pfad, lesen, setzen, loeschen, geraetSetzen, vlan, laufzeit, macsVergessen, speichern, neustart, startupLoeschen,
           kopie, gleich, ungespeichert, adressen, pruefen, konfig: g => g.running};
 })();

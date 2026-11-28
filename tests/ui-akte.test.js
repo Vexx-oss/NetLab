@@ -113,7 +113,7 @@ if (!AK_LADEN) {
   pruefe("Einsatzakte-UI: nur unter node tests/run.js prüfbar", () => { erwarte.wahr(false, "require fehlt"); });
 } else gruppe("UI: Einsatzakte (UIL-07)", () => {
 
-  pruefe("Akte ÖFFNEN: Kunde, Vorgang, Weg, Schichtentreppe und Beweise aus echten Daten", () => akKapsel(() => {
+  pruefe("Akte ÖFFNEN: Kunde, Vorgang, Weg, OSI-Diagnose und Beweise aus echten Daten", () => akKapsel(() => {
     const inst = akInstanz("baeckerei-01");
     Spiel.akte.hinzu(inst, {art: "ping", titel: "Ping Kasse → Drucker", befund: "4/4 Antworten", ok: true});
     const p = akPruefstand(inst);
@@ -124,10 +124,13 @@ if (!AK_LADEN) {
     erwarte.enthaelt(akText(el), Spiel.kundenDaten("baeckerei").name, "der Kunde ist der Titel");
     erwarte.gleich(akFinde(el, ".ak-karte").length, Spiel.akte.liste(inst).length, "Beweiskarten = echte Kartenzahl");
     erwarte.wahr(!!akFinde(el, ".ak-leiter")[0], "der Weg (didaktische Leiter) steht");
-    erwarte.wahr(!!akFinde(el, ".ak-register")[0], "die Schichtentreppe steht");
+    erwarte.wahr(!!akFinde(el, ".ak-register")[0], "die OSI-Diagnose steht");
+    erwarte.enthaelt(akText(el), "Bitübertragung", "Schicht 1 ist benannt");
+    erwarte.enthaelt(akText(el), "Anwendung", "Schicht 7 ist benannt");
+    erwarte.enthaelt(akText(el), "Profi-Workflow", "die Methode steht in der Akte");
   }));
 
-  pruefe("Akte FILTERN: Klick auf eine Schicht filtert die sichtbaren Beweise, Aufheben zeigt alle", () => akKapsel(() => {
+  pruefe("Akte FILTERN: Klick auf eine OSI-Schicht filtert die sichtbaren Beweise, Aufheben zeigt alle", () => akKapsel(() => {
     const inst = akInstanz("baeckerei-01");
     Spiel.akte.hinzu(inst, {art: "kabel", titel: "Kabeltest", befund: "Kein Link", ok: false, schicht: 1});
     Spiel.akte.hinzu(inst, {art: "ping", titel: "Ping Internet", befund: "Keine Antwort", ok: false, schicht: 3});
@@ -137,9 +140,11 @@ if (!AK_LADEN) {
     const el = p.akteEl;
     const kartenVorher = akFinde(el, ".ak-karte").length;
     erwarte.gleich(kartenVorher, 3, "drei Beweise vor dem Filter");
-    const schichten = akFinde(el, ".ak-schicht");
-    erwarte.wahr(schichten.length >= 1, "Schichtknöpfe stehen");
-    akKlick(schichten[0]);                                  /* Schicht 1 hat einen Beweis */
+    const schichten = akFinde(el, ".ak-osi-zeile");
+    erwarte.gleich(schichten.length, 7, "alle sieben Schichten stehen");
+    const eins = akFinde(el, ".ak-osi-zeile").find(b => b.getAttribute("data-schicht") === "1");
+    erwarte.wahr(!!eins, "Schicht 1 ist ein Knopf");
+    akKlick(eins);                                          /* Schicht 1 hat einen Beweis */
     erwarte.gleich(akFinde(el, ".ak-karte").length, 1, "der Filter zeigt nur die Karten der Schicht");
     const aufheben = akKnopf(el, "Filter aufheben");
     erwarte.wahr(!!aufheben, "„Filter aufheben“ wird angeboten");

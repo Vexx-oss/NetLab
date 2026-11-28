@@ -12,6 +12,7 @@
                 router.js   Weiterleiten, ACL, NAT/PAT, DHCP-Server und Relay (auch Basis für Firewall/Internet)
                 firewall.js Zonen, Regeln, Zustandstabelle, Quell-NAT, Port-Weiterleitung
                 internet.js Kulisse: ISP-Router mit öffentlichen Servern
+                wlan.js     Access Point: Assoziation, SSID→VLAN, Brücke Funk/Kabel (WLAN-Lite)
                 aufrufe.js  öffentliche Aufrufe (ping, traceroute, tcp, http, dns, dhcp, adresse, pruefeZiel, erklaere) */
 const Sim = {};
 
@@ -82,6 +83,10 @@ Sim.GRUENDE = {
   STP_ROOT_MISMATCH:   {titel: "Falsche Root Bridge",                 skill: "lab.stp",   schicht: 2},
   BPDU_GUARD:          {titel: "BPDU Guard hat den Port abgeschaltet", skill: "lab.stp",  schicht: 2},
   ETHERCHANNEL_DOWN:   {titel: "EtherChannel ist nicht aktiv",        skill: "lab.stp",   schicht: 2},
+  /* 4.1: WLAN-Lite (Vertrag § 33). */
+  WLAN_SSID:           {titel: "WLAN-SSID nicht gefunden",           skill: "lab.wlan",  schicht: 2},
+  WLAN_AUTH:           {titel: "WLAN-Anmeldung fehlgeschlagen",      skill: "lab.wlan",  schicht: 2},
+  WLAN_VLAN:           {titel: "WLAN-VLAN am Uplink nicht erlaubt",  skill: "lab.wlan",  schicht: 2},
 };
 
 /* ---------- Lauf und Warteschlange ---------- */
@@ -160,6 +165,7 @@ Sim._frame = function(t){
   if (t.ip6) f.ip6 = t.ip6;
   if (t.icmp6) f.icmp6 = t.icmp6;
   if (t.ndp) f.ndp = t.ndp;
+  if (t.ra) f.ra = t.ra;
   if (t.ospf) f.ospf = t.ospf;
   if (t.bpdu) f.bpdu = t.bpdu;
   return f;
@@ -171,9 +177,9 @@ Sim._z = function(L, id){ const z = L.netz.zustand; return z[id] ||= {}; };
 Sim._g = (L, id) => L.netz.geraete[id] || null;
 Sim._name = function(L, id){ const g = L.netz.geraete[id]; return g ? g.name : String(id); };
 Sim._hash = function(s){ let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-Sim._istHost = g => !!g && (g.typ === "pc" || g.typ === "server" || g.typ === "nas");
+Sim._istHost = g => !!g && (g.typ === "pc" || g.typ === "server" || g.typ === "nas" || g.typ === "notebook");
 Sim._istIos = g => !!g && (g.typ === "router" || g.typ === "switch");
-Sim._modul = typ => ({pc: "host", server: "host", nas: "host", switch: "switch", router: "router", firewall: "firewall", internet: "internet"})[typ];
+Sim._modul = typ => ({pc: "host", server: "host", nas: "host", notebook: "host", switch: "switch", router: "router", firewall: "firewall", internet: "internet", ap: "wlan"})[typ];
 /* "GigabitEthernet0/1" → "Gi0/1", "fa0/5" → "Fa0/5" (Routen aus der Konsole) */
 Sim._ifKurz = function(n){
   if (n == null) return n;
@@ -200,6 +206,11 @@ Sim._adj = function(L){
   }
   return (L.cache.adj = a);
 };
+/* Die SSID, die auf dieser Seite eingetragen ist (für die WLAN-Texte; ohne Notebook-Konfiguration „?“). */
+function wlanSsid(L, gid){
+  const g = L.netz.geraete[gid];
+  return String(g?.running?.wlan?.ssid || "?");
+}
 /* Warum ist dieser Port ohne Link? → {grund, text} */
 Sim._linkGrund = function(L, gid, port){
   const netz = L.netz, k = Modell.kabelAn(netz, gid, port);
@@ -211,6 +222,8 @@ Sim._linkGrund = function(L, gid, port){
     PORT_SHUTDOWN: `${wer} ist abgeschaltet (shutdown). Ohne Link geht nichts über diese Leitung.`,
     DEVICE_OFF: `${Sim._name(L, s.geraet)} ist ausgeschaltet. Die Leitung ${Sim._name(L, gid)} ${port} hat keinen Link.`,
     PORTSEC_VIOLATION: `${wer} ist nach einem Port-Security-Verstoß abgeschaltet (err-disabled).`,
+    WLAN_SSID: `${wer} findet kein WLAN mit der SSID „${wlanSsid(L, s.geraet)}“. Prüfe den Namen am Notebook und die SSIDs am Access Point.`,
+    WLAN_AUTH: `${wer} findet „${wlanSsid(L, s.geraet)}“, kommt aber nicht hinein: Die PSK passt nicht zu der des Access Points.`,
   }[l.grund] || `Die Leitung an ${Sim._name(L, gid)} ${port} hat keinen Link.`;
   return {grund: l.grund || "LINK_DOWN", text, seite: s};
 };
@@ -236,6 +249,7 @@ Sim._sendeText = function(L, gid, port, f, gegen){
 /* Kurzbeschreibung eines Frames für Texte */
 Sim._kurz = function(f){
   if (!f) return "einen Frame";
+  if (f.ra) return "ein Router Advertisement (SLAAC-Präfix)";
   if (f.ndp) return f.ndp.typ === "ns" ? `eine NDP-Anfrage „Wer ist ${f.ndp.target}?“` : `eine NDP-Antwort „${f.ndp.target} ist an ${f.eth ? f.eth.src : "?"}“`;
   if (f.icmp6) return f.icmp6.typ === 128 ? "einen ICMPv6 Echo Request (Ping6)" : f.icmp6.typ === 129 ? "einen ICMPv6 Echo Reply" : "ein ICMPv6-Paket";
   if (f.ip6) return `ein IPv6-Paket an ${f.ip6.dst}`;
@@ -250,6 +264,8 @@ Sim._kurz = function(f){
 };
 Sim._empfangen = function(L, gid, port, frame){
   const g = Sim._g(L, gid); if (!g || !g.an || L.abbruch) return;
+  /* Der Access Point brückt Funk und Kabel: wlan0 ungetaggt, Gi0/0 mit 802.1Q-Tag (Architektur § 33.2). */
+  if (g.typ === "ap" && Sim.wlan) { Sim.wlan.empfangen(L, g, port, frame); return; }
   if (frame.ip6) {
     /* Switches leiten IPv6 wie jeden Ethernet-Frame weiter (MAC-Lernen, VLAN, Fluten).
        Endgeräte/Router/SVIs bekommen den Frame an ihren IPv6-Stapel. */

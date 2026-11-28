@@ -494,16 +494,8 @@ html[data-theme="messing"] .ansicht .hb-panel::after{
   pointer-events:none;
 }
 
-html[data-theme="messing"] .ansicht .hb-klasse{
-  background-image:linear-gradient(170deg, color-mix(in srgb, var(--iris) 7%, transparent), transparent 56%);
-}
-
 html[data-theme="messing"] .ansicht .hb-signal{
   background-image:linear-gradient(180deg, color-mix(in srgb, var(--iris) 8%, transparent), transparent 58%);
-}
-
-html[data-theme="messing"] .ansicht .hb-sitzung{
-  background-image:linear-gradient(180deg, color-mix(in srgb, var(--amber) 4%, transparent), transparent 46%);
 }
 
 html[data-theme="messing"] .ansicht .hb-panel-titel{
@@ -715,50 +707,6 @@ html[data-theme="messing"] .ansicht .hb-zeile small{
   font:600 var(--fs-1)/1 var(--mono);
   letter-spacing:.06em;
   color:var(--faint);
-}
-
-/* ---- Letzte Sitzung: Fahrplan in Mono ---- */
-
-html[data-theme="messing"] .ansicht .hb-sz{
-  border-top:1px solid color-mix(in srgb, var(--ink) 6%, transparent);
-  padding:8px 0;
-}
-
-html[data-theme="messing"] .ansicht .hb-sz time{
-  font:600 var(--fs-1)/1 var(--mono);
-  letter-spacing:.06em;
-  text-transform:none;
-  color:var(--faint);
-}
-
-html[data-theme="messing"] .ansicht .hb-sz b{
-  font:600 var(--fs-3)/1.3 var(--body);
-  color:var(--ink);
-}
-
-html[data-theme="messing"] .ansicht .hb-sz small{
-  color:var(--faint);
-  font-size:var(--fs-2);
-}
-
-html[data-theme="messing"] .ansicht .hb-sz em{
-  font:600 var(--fs-1)/1 var(--mono);
-  letter-spacing:.06em;
-  font-style:normal;
-  color:color-mix(in srgb, var(--accent) 85%, var(--faint));
-}
-
-/* ---- Klassenraum ---- */
-
-html[data-theme="messing"] .ansicht .hb-klasse-hinweis{
-  color:var(--faint);
-  font-size:var(--fs-2);
-  line-height:1.55;
-}
-
-html[data-theme="messing"] .ansicht .hb-klasse .knopf{
-  height:40px;
-  border-radius:var(--radius-xs);
 }
 
 /* ---- Lagebild: Karte auf warmem Papier, Chips wie Beschriftungsschilder ---- */
@@ -1620,7 +1568,7 @@ html[data-theme="messing"] .ansicht .hb-panel-titel{
   text-transform:none;
 }
 
-html[data-theme="messing"] .ansicht :is(.hb-kicker,.hb-serie,.hb-sz time,.hb-sz em){
+html[data-theme="messing"] .ansicht :is(.hb-kicker,.hb-serie){
   text-transform:none;
   letter-spacing:.04em;
   font-family:var(--body);
@@ -1742,13 +1690,13 @@ html[data-theme="messing"] .ansicht .hb-seite :is(.hb-hero h1, .hb-karte h3, .hb
 html[data-theme="messing"] .ansicht .hb-seite :is(.hb-hero-lead, .hb-hero-kunde, .hb-hero-meta, .hb-hero-meta span){
   color:var(--muted);
 }
-html[data-theme="messing"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
+html[data-theme="messing"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
   background:var(--accent);
   background-image:none;
   color:var(--accent-ink);
   border-color:color-mix(in srgb, var(--accent) 78%, var(--line));
 }
-html[data-theme="messing"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
+html[data-theme="messing"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
   color:var(--ink);
   border-color:var(--line-2);
 }

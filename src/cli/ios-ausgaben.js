@@ -136,12 +136,21 @@
       const lk = `${a.adresse}/128`;
       if (!seen.has(lk)) { seen.add(lk); eintraege.push({code: "L", ziel: lk, aus: a.port}); }
     }
+    /* Statische IPv6-Routen (Architektur § 34.2): nur aktive Einträge, AD in Klammern. */
+    for (const r of (g.running.routen6 || [])) {
+      if (!r || !IP6.gueltig(r.netz)) continue;
+      const p = IP6.praefixZahl(r.praefix); if (p === null) continue;
+      const ziel = `${IP6.normal(r.netz)}/${p}`;
+      if (seen.has(ziel)) continue; seen.add(ziel);
+      eintraege.push({code: "S", ziel, aus: r.aus || null, nh: IP6.gueltig(r.nh) ? IP6.normal(r.nh) : null, ad: r.ad == null ? 1 : +r.ad});
+    }
     eintraege.sort((a, b) => IP6.vergleich(a.ziel.split("/")[0], b.ziel.split("/")[0]) || a.code.localeCompare(b.code));
-    const z = [`IPv6 Routing Table - default - ${eintraege.length} entries`, "Codes: C - Connected, L - Local", ""];
+    const z = [`IPv6 Routing Table - default - ${eintraege.length} entries`, "Codes: C - Connected, L - Local, S - Static", ""];
     if (!eintraege.length) z.push("% Keine IPv6-Route: keine eingeschaltete Schnittstelle mit IPv6-Adresse.");
     for (const e of eintraege) {
-      z.push(links(e.code, 4) + links(e.ziel, 34) + "[0/0]");
-      z.push(`     via ${h.langName(e.aus)}, ${e.code === "C" ? "directly connected" : "receive"}`);
+      z.push(links(e.code, 4) + links(e.ziel, 34) + `[${e.ad == null ? 0 : e.ad}/0]`);
+      const via = e.nh ? `via ${e.nh}` : `via ${h.langName(e.aus)}, ${e.code === "C" ? "directly connected" : "receive"}`;
+      z.push(`     ${via}${e.code === "S" && e.aus ? ", " + h.langName(e.aus) : ""}`);
     }
     return z.join("\n");
   };
@@ -1000,6 +1009,8 @@
     if (art === "sub" && k.vlan != null) z.push(` encapsulation dot1Q ${k.vlan}${k.nativ ? " native" : ""}`);
     if (k.ip) z.push(` ip address ${k.ip} ${k.maske}`);
     else if (art !== "sub") z.push(" no ip address");
+    /* SLAAC (Architektur § 34.2): Der Befehl muss den Roundtrip überstehen. */
+    if (k.ip6auto) z.push(" ipv6 address autoconfig");
     /* Statische IPv6-Adressen (Architektur § 28.1): so schreiben, wie „ipv6 address“ sie annimmt. */
     for (const a of Array.isArray(k.ip6) ? k.ip6 : []) {
       if (!a || (a.quelle || "statisch") !== "statisch" || !IP6.gueltig(a.adresse)) continue;
@@ -1103,6 +1114,14 @@
     if (k.domainLookup === false) z.push("no ip domain-lookup", "!");
     if (k.domainName) z.push(`ip domain-name ${k.domainName}`, "!");
     if (r && k.ipv6 && k.ipv6.unicastRouting) z.push("ipv6 unicast-routing", "!");
+    if (r && k.ra && k.ra.an) z.push("ipv6 nd ra", "!");
+    if (r) for (const x of k.routen6 || []) {
+      if (!x || !IP6.gueltig(x.netz)) continue;
+      const p = IP6.praefixZahl(x.praefix); if (p === null) continue;
+      z.push(`ipv6 route ${IP6.normal(x.netz)}/${p}` + (x.aus ? ` ${h.langName(x.aus)}` : "") +
+             (IP6.gueltig(x.nh) ? ` ${IP6.normal(x.nh)}` : "") + ((x.ad == null ? 1 : +x.ad) !== 1 ? ` ${x.ad}` : ""));
+    }
+    if (r && (k.routen6 || []).length) z.push("!");
     /* OSPFv2 (Architektur § 29.1/§ 29.5): der ganze Prozess in IOS-Schreibweise, wiedereinspielbar. */
     if (r && k.ospf && k.ospf.prozess) {
       z.push(`router ospf ${k.ospf.prozess}`);

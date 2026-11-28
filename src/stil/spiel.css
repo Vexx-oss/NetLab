@@ -466,3 +466,19 @@ html[data-bewegung="reduziert"] .knopf.primaer:hover:not(:active){transition:non
 .am-notiz{display:block; width:100%; margin-top:4px; padding:4px 8px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--panel); color:var(--text); font:var(--fs-3)/1.4 var(--body); resize:vertical}
 .sp-schuld{margin:8px 0 0; font-size:var(--fs-3); color:var(--warn)}
 .sp-akte-zeile{margin:8px 0 0; font-size:var(--fs-3)}
+
+/* ---------- Kurzauftrag in der Auftragszeile (4.2): Symptom, Ziel, erster Schritt ---------- */
+.sp-kurz{margin:0 16px 8px; border-left:2px solid var(--accent); border-radius:0 var(--radius-s) var(--radius-s) 0;
+  background:color-mix(in srgb, var(--accent) 7%, var(--panel-2)); color:var(--muted); font-size:var(--fs-2); line-height:1.45}
+.sp-kurz summary{list-style:none}
+.sp-kurz summary::-webkit-details-marker{display:none}
+.sp-kurz-kopf{display:flex; align-items:center; gap:8px; min-height:40px; padding:4px 12px; cursor:pointer}
+.sp-kurz-kopf svg{flex:0 0 auto; color:var(--accent)}
+.sp-kurz-kopf b{flex:0 0 auto; color:var(--ink); font:700 var(--fs-2)/1.3 var(--body)}
+.sp-kurz-symptom{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 auto}
+.sp-kurz-pfeil{flex:0 0 auto; color:var(--faint); transition:transform var(--dauer)}
+.sp-kurz[open] .sp-kurz-pfeil{transform:rotate(180deg)}
+.sp-kurz-inhalt{display:flex; flex-direction:column; gap:4px; padding:0 12px 8px}
+.sp-kurz p{margin:0}
+.sp-kurz p b{color:var(--ink); font-weight:600}
+@media (max-width:900px){ .sp-kurz{margin:0 8px 6px} .sp-kurz-kopf{padding:4px 8px} .sp-kurz-inhalt{padding:0 8px 8px} }

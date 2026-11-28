@@ -513,6 +513,7 @@
   function erreichbarkeit(k, z){
     const proto = z.proto || "icmp";
     if (proto === "icmp") return Sim.ping(k, z.von, z.nach, {anzahl: 4});
+    if (proto === "icmp6") return Sim.ping6(k, z.von, z.nach);
     if (proto === "tcp") return Sim.tcp(k, z.von, z.nach, z.port);
     if (proto === "http") {
       const port = z.port ? +z.port : 80, schema = port === 443 ? "https" : "http";

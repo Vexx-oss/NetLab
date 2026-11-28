@@ -101,3 +101,11 @@
 
 /* VIS-09 (C, G-4): Kacheln im Lernstand-Raster nicht auf Fremdhöhe strecken. */
 .bn-raster.lern-raster{align-items:start}
+.bn-raster.lern-raster > .bn-k{height:100%}
+
+@media (min-width:1100px){ .lern-reife-grid{display:none} }
+@media (max-width:1099px){ .lern-reife-kopf{display:none} }
+
+.kk-versteckt{display:none}
+
+.kk-hinweis{margin:0 0 6px; color:var(--muted); font-size:var(--fs-2); line-height:1.4}

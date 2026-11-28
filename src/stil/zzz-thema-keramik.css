@@ -106,7 +106,7 @@ html[data-theme="keramik"] .kopf::after{background:var(--line-2);opacity:1}
 /* ---- Hero, Auftragsband, Feierabend: matte Fläche, keine Verläufe ---- */
 html[data-theme="keramik"] :is(.hb-hero,.ansicht .hb-auftrag,.hb-feierabend){background:var(--panel);background-image:none;box-shadow:var(--keramik-karte)}
 html[data-theme="keramik"] .lb-auftrag{background:var(--panel);background-image:none}
-html[data-theme="keramik"] :is(.hb-raster > .hb-kenndaten,.hb-raster > .hb-klasse,.hb-raster > .hb-lage,.hb-raster > .hb-signal,.lb-dock > .in-kopf){background-image:none}
+html[data-theme="keramik"] :is(.hb-raster > .hb-kenndaten,.hb-raster > .hb-lage,.hb-raster > .hb-signal,.lb-dock > .in-kopf){background-image:none}
 html[data-theme="keramik"] :is(.sp-einstieg-start,.auftrag-sandbox,.sp-auftrag){background:var(--panel-2);background-image:none}
 
 /* ---- Flächen: große Radien, matte Kante mit Lichtkante oben ---- */
@@ -392,7 +392,7 @@ html[data-theme="keramik"] .ansicht .hb-panel-titel{
   text-transform:none;
 }
 
-html[data-theme="keramik"] .ansicht :is(.hb-kicker,.hb-serie,.hb-sz time,.hb-sz em){
+html[data-theme="keramik"] .ansicht :is(.hb-kicker,.hb-serie){
   text-transform:none;
   letter-spacing:.04em;
   font-family:var(--body);
@@ -512,13 +512,13 @@ html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-hero h1, .hb-karte h3, .hb
 html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-hero-lead, .hb-hero-kunde, .hb-hero-meta, .hb-hero-meta span){
   color:var(--muted);
 }
-html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
+html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
   background:var(--accent);
   background-image:none;
   color:var(--accent-ink);
   border-color:color-mix(in srgb, var(--accent) 78%, var(--line));
 }
-html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
+html[data-theme="keramik"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
   color:var(--ink);
   border-color:var(--line-2);
 }

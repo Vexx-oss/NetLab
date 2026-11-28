@@ -45,6 +45,7 @@ UI.leitfaden = (() => {
     if (pruefung){
       kinder.push(h("p", {class: "lf-impuls"}, "Im Prüfungsmodus gibt es keine Impulse – nur den Status deiner Arbeit."));
     } else {
+      kinder.push(h("p", {class: "lf-methode"}, "Methode: von unten nach oben – Kabel, Switch, IP, Port, Dienst."));
       const schritte = Array.isArray(stand.schritte) ? stand.schritte : [];
       if (schritte.length) {
         kinder.push(h("ol", {class: "lf-schritte", "aria-label": "Leitfaden: sechs Schritte"},

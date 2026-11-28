@@ -1,6 +1,6 @@
 [package]
 name = "netzwerk-labor"
-version = "4.0.0"
+version = "4.1.0"
 description = "Netzwerk-Labor – Lernspiel für FISI (Desktop-Hülle)"
 edition = "2021"
 publish = false

@@ -32,7 +32,7 @@
   font-size:var(--fs-2); line-height:1.5; overflow-wrap:anywhere}
 /* Kernaktionsliste (R12-Entscheid 01.11.2026): NUR Text + Tastenkürzel, keine Wähler im .ansicht-Kasten.
    Ausgeführt wird über das Kopf-Menü „Aktionen“ (body-level, zählt nicht). Hooks: */
-.lf-aktionen{display:flex; flex-direction:column; gap:4px; margin-top:auto; padding-top:12px; border-top:1px solid var(--line)}
+.lf-aktionen{display:flex; flex-direction:column; gap:4px; margin-top:8px; padding-top:12px; border-top:1px solid var(--line)}
 .lf-aktion{display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0; color:var(--muted); font-size:var(--fs-2); line-height:1.4}
 .lf-aktion b{color:var(--ink); font-weight:600; min-width:0; overflow-wrap:anywhere}
 .lf-aktion kbd{flex:0 0 auto; color:var(--faint); font:600 var(--fs-1)/1 var(--mono); letter-spacing:.04em}
@@ -40,3 +40,5 @@
   .lf-panel{padding:8px 8px 12px}
   .lf-kopf{padding:8px 12px}
 }
+
+.lf-methode{margin:0; color:var(--muted); font-size:var(--fs-1); line-height:1.4}

@@ -829,5 +829,50 @@ Spiel.INJEKTOREN = (() => {
     erklaerung: "BPDU Guard schützt Access-Ports: Sobald dort ein Switch BPDUs schickt (weil jemand einen kleinen Switch an die Dose steckt), schaltet IOS den Port ab (err-disabled). Das Labor bildet Spanning Tree und BPDUs seit 4.0 nach („spanning-tree mode pvst|rapid-pvst“); dieser Injektor zeigt den Endzustand eines bereits abgeschalteten Ports, die echte BPDU-Guard-Übung ist das Handticket/Training. Gezeigt wird der Endzustand: Der Port ist administratively down; erkennbar an „show ip interface brief“ und den fehlenden Antworten. Die Aufgabe ist, das Fremdgerät zu entfernen und den Port wieder einzuschalten.",
     quelle: "Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (BPDU Guard, PortFast) · IEEE 802.1D"});
 
+  /* ---------- WLAN-Lite (Architektur § 33): drei ehrliche Fehler auf der Funkstrecke ---------- */
+  neu({name: "wlan-psk-falsch", titel: "PSK passt nicht zur SSID", skills: ["lab.wlan", "lab.vlan"], gruende: ["WLAN_AUTH"], vorlagen: ["wlan"],
+    passt: (n, r) => {
+      const nb = n.geraete[r.notebook], w = nb && nb.running.wlan;
+      return w && w.ssid ? [{key: nb.id, geraet: nb.id, ssid: w.ssid, psk: w.psk}] : [];
+    },
+    anwenden(n, k){ Modell.setzen(n, k.geraet, "wlan.psk", "falsch-2026"); },
+    loesung: (n, k) => [{geraet: k.geraet, setzen: {"wlan.psk": k.psk},
+      text: `${name(n, k.geraet)}: PSK auf das Passwort der SSID „${k.ssid}“ setzen.`}],
+    hilfen: (n, k) => ({frage: ["Das Notebook sieht die SSID, verlangt ein Passwort – und verbindet nicht. Welche zwei Angaben müssen auf beiden Seiten gleich sein?"],
+      bereich: [{geraet: k.geraet}, {geraet: (Object.values(n.geraete).find(g => g.typ === "ap") || {}).id || "ap1"}],
+      konkret: [`Vergleiche im Inspektor die PSK von ${name(n, k.geraet)} mit der PSK der SSID am Access Point.`]}),
+    erklaerung: "Die Assoziation braucht auf beiden Seiten dieselbe SSID und dieselbe PSK. Passt die PSK nicht, weist der Access Point die Anmeldung zurück (WLAN_AUTH); ohne Funklink gibt es kein DHCP, kein ARP und keinen Ping. Das ist Schicht 2, lange bevor eine IP-Adresse ins Spiel kommt.",
+    quelle: "IEEE 802.11 (WLAN, Assoziation) · IEEE 802.11i (WPA2-PSK)"});
+
+  neu({name: "wlan-gast-acl-fehlt", titel: "Gäste-Regel am Router fehlt", skills: ["lab.wlan", "lab.acl", "lab.vlan"], gruende: ["OFFEN"], vorlagen: ["wlan"],
+    passt: (n, r) => {
+      const r1 = n.geraete[r.router]; if (!r1) return [];
+      const e = Object.entries(r1.running.if || {}).find(([, c]) => c && String(c.aclIn) === String(r.gastAcl));
+      return e ? [{key: e[0], geraet: r.router, ifc: e[0], acl: r.gastAcl}] : [];
+    },
+    anwenden(n, k){ Modell.setzen(n, k.geraet, `if.${k.ifc}.aclIn`, null); },
+    loesung: (n, k) => [{geraet: k.geraet, setzen: {[`if.${k.ifc}.aclIn`]: k.acl},
+      text: `Am Router die Gäste-ACL ${k.acl} wieder auf ${k.ifc} eingehend anwenden.`}],
+    hilfen: (n, k) => ({frage: ["Der Gast ist im richtigen VLAN – trotzdem offen. Welche Regel sollte den Verkehr ins Firmennetz verbieten, und hängt sie noch am Gäste-Gateway?"],
+      bereich: [{geraet: k.geraet}, {geraet: "ap1"}],
+      konkret: [`Auf ${k.ifc} fehlt die eingehende ACL ${k.acl}. Ohne sie erreicht das Gäste-VLAN das Firmennetz.`]}),
+    erklaerung: "Die Trennung der Gäste hängt nicht am WLAN, sondern an der Regel am Gäste-Gateway: Eine erweiterte ACL verweigert den Weg ins Firmen- und Behandlungsnetz und erlaubt nur das Internet. Fehlt die ACL am Gäste-Subinterface, ist das Gastnetz nur noch ein anderes VLAN – ohne Trennung.",
+    quelle: "IEEE 802.1Q (VLAN-Tagging) · Cisco IOS Security Configuration Guide: Access Control Lists · BSI IT-Grundschutz-Kompendium, NET.2.1 WLAN-Betrieb"});
+
+  neu({name: "wlan-ssid-fehlt", titel: "SSID wird nicht ausgestrahlt", skills: ["lab.wlan", "lab.vlan"], gruende: ["WLAN_SSID"], vorlagen: ["wlan"],
+    passt: (n, r) => {
+      const ap = n.geraete[r.ap]; if (!ap) return [];
+      const ssids = (ap.running.wlan && ap.running.wlan.ssids) || [];
+      const i = ssids.findIndex(x => /gast/i.test(x.name));
+      return i < 0 ? [] : [{key: `${ap.id}:${i}`, geraet: ap.id, index: i, name: ssids[i].name}];
+    },
+    anwenden(n, k){ Modell.setzen(n, k.geraet, `wlan.ssids.${k.index}.name`, k.name + "-alt"); },
+    loesung: (n, k) => [{geraet: k.geraet, setzen: {[`wlan.ssids.${k.index}.name`]: k.name},
+      text: `Am Access Point die SSID wieder „${k.name}“ nennen.`}],
+    hilfen: (n, k) => ({frage: ["Das Notebook sucht einen Namen. Steht genau dieser Name in der SSID-Liste des Access Points?"],
+      bereich: [{geraet: k.geraet}], konkret: [`Die SSID heißt am AP „${k.name}-alt“, das Notebook sucht „${k.name}“.`]}),
+    erklaerung: "Der Netznamen (SSID) ist der erste Teil der Anmeldung: Das Notebook sucht genau diesen Namen. Stimmt er nicht überein, kommt keine Assoziation zustande (WLAN_SSID) – der Access Point ist sichtbar, aber nicht erreichbar.",
+    quelle: "IEEE 802.11 (WLAN, SSID und Assoziation) · Wi-Fi Alliance: Wi-Fi CERTIFIED Passpoint"});
+
   return I;
 })();

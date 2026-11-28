@@ -42,12 +42,13 @@ gruppe("Daten: Trainings", () => {
   });
 
   /* Namentliche Ausnahmen (Architektur § 17.1): Wo die Simulation das Thema nicht ausführen kann,
-     gibt es KEIN Training – ein Training erzeugt eine Sim-Instanz über einen Injektor. IPv6 und WLAN
-     werden inhaltlich geübt (Adressierung, Planung, Bewertung), nicht paketweise simuliert. Die
-     Begründung ist zugleich im Dichte-Test (tests/inhaltsdichte.test.js, AUSNAHME_TRAINING) geführt. */
+     gibt es KEIN Training – ein Training erzeugt eine Sim-Instanz über einen Injektor. IPv6 wird
+     inhaltlich geübt (Adressierung, Planung, Bewertung), nicht paketweise simuliert. WLAN-Lite
+     dagegen ist seit 4.1 simuliert (SSID/VLAN/PSK, § 33) und hat deshalb ein Training
+     (tr-wlan-gast-vlan). Die Begründung ist zugleich im Dichte-Test
+     (tests/inhaltsdichte.test.js, AUSNAHME_TRAINING) geführt. */
   const AUSNAHME_TRAINING = {
     "lab.ipv6": "§17.1: IPv6 wird inhaltlich geübt, nicht paketweise simuliert – ein Training bräuchte eine Sim-Instanz.",
-    "lab.wlan": "§17.1: WLAN wird inhaltlich geübt, nicht paketweise simuliert – Funk hat kein Sim-Modell.",
   };
   pruefe("jede Fertigkeit aus DATEN.skills kommt mindestens einmal vor – keine erfundene, Ausnahmen namentlich", () => {
     const f = [];
@@ -289,9 +290,9 @@ gruppe("Daten: Trainings", () => {
      derselbe Injektor im gebauten Fall stehen – 20 Seeds je Karte, weil der Seed den Fall baut. */
   /* WIS-02a (task-110): Der Abnahmetest startet jede Karte 20×. Die Seeds müssen dabei WIRKLICH
      verschieden sein (20 verschiedene Seeds je Karte), und jede gebaute Instanz muss den gepinnten
-     Injektor als ersten Fall tragen – 52 × 20 = 1040/1040. Zusätzlich werden 20 explizite Seeds
+     Injektor als ersten Fall tragen – 55 × 20 = 1100/1100. Zusätzlich werden 20 explizite Seeds
      direkt über den Generator gebaut (Seed ist dort der Eingabewert, keine Ableitung). */
-  pruefe("WIS-02a: 20 verschiedene Seeds je Karte, 1080/1080 gepinnt", () => {
+  pruefe("WIS-02a: 20 verschiedene Seeds je Karte, 1100/1100 gepinnt", () => {
     const alt = {st: Spiel._st, einst: Spiel._einst, lz: Spiel._lz, trocken: Spiel._trocken,
       speicher: store.alles(), gen: Object.assign({}, Spiel.generierte)};
     const f = [];
@@ -339,8 +340,8 @@ gruppe("Daten: Trainings", () => {
       for (const k of Object.keys(Spiel.generierte)) if (!(k in alt.gen)) delete Spiel.generierte[k];
     }
     erwarte.gleich(f.slice(0, 10), []);
-    erwarte.gleich(geprueft, 54 * 20, "geprüfte Start-Bauten (54 Karten × 20 Seeds)");
-    erwarte.gleich(verschieden, 54 * 20, "verschiedene Seeds über alle Karten");
+    erwarte.gleich(geprueft, 55 * 20, "geprüfte Start-Bauten (55 Karten × 20 Seeds)");
+    erwarte.gleich(verschieden, 55 * 20, "verschiedene Seeds über alle Karten");
   });
 
   /* WIS-02a: Die gemessene Lücke (22 von 1040 direkten Seed-Bauten) entsteht, wenn der gepinnte
@@ -382,7 +383,7 @@ gruppe("Daten: Trainings", () => {
      aus dem Auftrag; geprüft wird: KEINE konkreten IPv4-Adressen (und bei der Betriebs-Karte kein
      festes Gerät „Server“, das die lan-Vorlage nicht hat). */
   /* WIS-02b-Rest (task-110): Die sechs W3-Karten waren nur die Stichprobe. Geprüft wird jetzt
-     GLOBAL über alle 54 Karten: kein konkretes IPv4- oder VLAN-Literal im sichtbaren Text (die
+     GLOBAL über alle 55 Karten: kein konkretes IPv4- oder VLAN-Literal im sichtbaren Text (die
      gepinnten Fälle zeigen andere Netze/VLANs), dafür ein Bezug auf die Werte des Auftrags.
      Falsifizierbar: die Gegenprobe schiebt ein Literal ein und erwartet rot; ein neues Literal in
      einer Karte macht den Lauf rot. */
@@ -398,7 +399,7 @@ gruppe("Daten: Trainings", () => {
     if (!/Auftrag|Aufgabe|\\bFall\\b|Szenario/i.test(text)) f.push("kein Bezug auf die Werte des Auftrags");
     return f;
   };
-  pruefe("WIS-02b global: alle 54 Karten ohne konkrete IPv4-/VLAN-Literale, mit Auftragsbezug", () => {
+  pruefe("WIS-02b global: alle 55 Karten ohne konkrete IPv4-/VLAN-Literale, mit Auftragsbezug", () => {
     const f = [];
     for (const t of alle) {
       for (const grund of textVerstoesse(t.titel, t.beschreibung, t.tipp, t.schritte)) f.push(t.id + ": " + grund);

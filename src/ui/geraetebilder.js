@@ -9,6 +9,7 @@ UI.GERAETE = [
   {typ: "pc",       skin: null,      kategorie: "endgeraete", titel: "PC",       kurz: "Arbeitsplatz, eine Netzwerkkarte", text: "Arbeitsplatzrechner mit einer Netzwerkkarte (eth0)."},
   {typ: "pc",       skin: "laptop",  kategorie: "endgeraete", titel: "Laptop",   kurz: "wie ein PC, nur mobil",            text: "Wie ein PC, nur mobil – eine Netzwerkkarte (eth0)."},
   {typ: "pc",       skin: "tablet",  kategorie: "endgeraete", titel: "Tablet",   kurz: "mobiles Gerät",                    text: "Mobiles Gerät. Technisch ein Host mit einer Adresse."},
+  {typ: "notebook", skin: "laptop",  kategorie: "endgeraete", titel: "Notebook", kurz: "WLAN-Client, eine Funkkarte",       text: "Mobiler Rechner mit Funkkarte (wlan0). Er verbindet sich per SSID und PSK mit einem Access Point."},
   {typ: "pc",       skin: "kasse",   kategorie: "endgeraete", titel: "Kasse",    kurz: "Kassensystem",                     text: "Kassensystem. Technisch ein Host mit einer Adresse."},
   {typ: "pc",       skin: "drucker", kategorie: "endgeraete", titel: "Drucker",  kurz: "Netzwerkdrucker",                  text: "Netzwerkdrucker. Technisch ein Host mit einer Adresse."},
   {typ: "server",   skin: null,      kategorie: "server",     titel: "Server",   kurz: "Web, DNS, DHCP, Dateien",          text: "Bietet Dienste an: Web, DNS, DHCP, Dateien, SSH, Druck."},
@@ -16,13 +17,14 @@ UI.GERAETE = [
   {typ: "switch",   skin: null,      kategorie: "netzwerk",   titel: "Switch",   kurz: "ein Netz, Schicht 2, VLANs",       text: "Verbindet Geräte im selben Netz (Schicht 2). 24 × Fa, 2 × Gi, VLANs."},
   {typ: "router",   skin: null,      kategorie: "netzwerk",   titel: "Router",   kurz: "zwischen Netzen, Schicht 3",       text: "Verbindet verschiedene Netze (Schicht 3). Gi0/0 bis Gi0/2, Routen, NAT, ACL."},
   {typ: "firewall", skin: null,      kategorie: "netzwerk",   titel: "Firewall", kurz: "Zonen und Regeln",                 text: "Trennt Zonen (innen, außen, DMZ) und filtert nach Regeln."},
+  {typ: "ap",       skin: null,      kategorie: "netzwerk",   titel: "Access Point", kurz: "Funkbrücke, SSID → VLAN",       text: "Brückt Funk und Kabel: wlan0 (Funk) und Gi0/0 (Trunk). Jede SSID liegt in einem VLAN."},
   {typ: "internet", skin: null,      kategorie: "aussen",     titel: "Internet", kurz: "Provider und alles dahinter",      text: "Kulisse: der Provider und das Internet dahinter."},
 ];
 /* Später dazu: Drahtlos (Access Point), Zubehör (Kabeltester) – ein Eintrag hier und die Geräte mit dieser kategorie */
 UI.KATEGORIEN = [
   {id: "endgeraete", titel: "Endgeräte",         kurz: "Endgeräte", typ: "pc",       skin: null, taste: "1", text: "PC, Laptop, Tablet, Kasse, Drucker"},
   {id: "server",     titel: "Server & Speicher", kurz: "Server",    typ: "server",   skin: null, taste: "2", text: "Server, NAS"},
-  {id: "netzwerk",   titel: "Netzwerk",          kurz: "Netzwerk",  typ: "switch",   skin: null, taste: "3", text: "Switch, Router, Firewall"},
+  {id: "netzwerk",   titel: "Netzwerk",          kurz: "Netzwerk",  typ: "switch",   skin: null, taste: "3", text: "Switch, Router, Firewall, Access Point"},
   {id: "aussen",     titel: "Außenwelt",         kurz: "Außenwelt", typ: "internet", skin: null, taste: "4", text: "Internet (Provider)"},
 ];
 UI.geraeteArt = (typ, skin) => UI.GERAETE.find(a => a.typ === typ && (a.skin || null) === (skin || null)) || UI.GERAETE.find(a => a.typ === typ) || {typ, titel: typ, text: ""};
@@ -46,6 +48,11 @@ UI.GERAETEREIHE = {
       pfade: ["M6 12.5h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"],
       tupfer: [],
       porten: [[5.4, 16.6, 2.2, 2, 0.35], [8.8, 16.6, 2.2, 2, 0.35], [12.2, 16.6, 2.2, 2, 0.35], [15.6, 16.6, 2.2, 2, 0.35]] },
+    ap: { name: "Access Point", rolle: "Funkbrücke · SSID → VLAN",
+      pfade: ["M6.5 14h11a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z",
+        "M12 14V9", "M9.4 9a3.6 3.6 0 0 1 5.2 0", "M7.2 6.4a6.8 6.8 0 0 1 9.6 0"],
+      tupfer: [],
+      porten: [[8.2, 17.4, 2, 1.8, 0.3], [13.8, 17.4, 2, 1.8, 0.3]] },
     server: { name: "Server", rolle: "Dienste · SSH, DNS, DHCP",
       pfade: ["M8 2.5h8a2 2 0 0 1 2 2v13.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4.5a2 2 0 0 1 2-2z", "M6 6.4h12"],
       tupfer: [],
@@ -76,7 +83,7 @@ UI.GERAETEREIHE = {
    px = gewuenschte Anzeigegroesse in Pixeln (Strich 2,1 px bis 32, sonst 2,5 px). Ohne px: altes
    Nominalmass 52 (zentriert), damit bestehende Aufrufer unveraendert funktionieren. */
 UI.geraetebild = (() => {
-  const ART = {pc: "host", server: "server", nas: "nas", switch: "switch", router: "router", firewall: "firewall", internet: "internet"};
+  const ART = {pc: "host", server: "server", nas: "nas", notebook: "host", switch: "switch", router: "router", firewall: "firewall", internet: "internet", ap: "ap"};
   return function geraetebild(typ, skin, opt){
     const form = UI.GERAETEREIHE.formen[skin] || UI.GERAETEREIHE.formen[typ] || UI.GERAETEREIHE.formen.pc;
     const g = sv("g", {class: "gb gb-" + (ART[typ] || "host")});
@@ -141,6 +148,7 @@ UI.symbol = (() => {
     ok:        ["M5 12.5l4.5 4.5L19 7.5"],
     info:      ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v5", "M12 8h.01"],
     griff:     ["M9 6h.01", "M15 6h.01", "M9 12h.01", "M15 12h.01", "M9 18h.01", "M15 18h.01"],
+    menue:     ["M4 7h16", "M4 12h16", "M4 17h16"],
     stern:     ["M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"],
     euro:      ["M18 6.5A7 7 0 1 0 18 17.5", "M4 10h10", "M4 14h9"],
     stufe:     ["M4 19h5v-5h5V9h5V4"],

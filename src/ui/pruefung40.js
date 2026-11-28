@@ -61,6 +61,34 @@ UI.pruefung40 = (() => {
           Object.entries(ARTEN).map(([id, name]) =>
             h("button", {type: "button", class: "knopf klein" + (bereich === id ? " primaer" : " geist"),
               onclick: () => { bereich = id; zeichnen(); }}, name)))));
+    const letzteFuer = art => S().verlauf().filter(v => (S().finde(v.id) || {}).art === (art === "wiso" ? "WiSo" : art === "ap2" ? "AP2" : "AP1")).slice(-1)[0];
+    const karteArt = (id, titel, unter, klasse) => {
+      const liste = S().liste(id), letzte = letzteFuer(id);
+      return h("section", {class: "bn-k " + (klasse || "bn-s3") + " p40-karte"},
+        h("span", {class: "bn-kicker"}, ARTEN[id]),
+        h("h3", {class: "bn-titel"}, titel),
+        h("p", {class: "bn-meta"}, unter + " · " + liste.length + (liste.length === 1 ? " Bogen" : id === "wiso" ? " Sätze" : " Bögen")),
+        letzte ? h("p", {class: "bn-meta p40-letzte"}, "Zuletzt " + zahlText(letzte.punkte) + "/" + zahlText(letzte.max) + " · Note " + letzte.note)
+               : h("p", {class: "bn-meta p40-letzte"}, "Noch nicht abgelegt"),
+        h("div", {class: "p40-karte-fuss"},
+          h("button", {type: "button", class: "knopf klein primaer", disabled: !liste.length,
+            onclick: () => { if (liste[0]) starten(liste[0].id); }}, letzte ? "Erneut starten" : "Starten"),
+          h("button", {type: "button", class: "knopf klein geist", onclick: () => { bereich = id; zeichnen(); }}, "Bögen ansehen")));
+    };
+    const projekt = h("section", {class: "bn-k bn-s3 p40-karte"},
+      h("span", {class: "bn-kicker"}, "Projekt"),
+      h("h3", {class: "bn-titel"}, "Projektmappe"),
+      h("p", {class: "bn-meta"}, "8 Phasen · Doku, Präsentation, Fachgespräch · 50 % der Note"),
+      h("p", {class: "bn-meta p40-letzte"}, "Eigene Mappe mit Rubrik"),
+      h("div", {class: "p40-karte-fuss"},
+        h("button", {type: "button", class: "knopf klein primaer", onclick: () => UI.app.ansicht("projekt")}, "Öffnen")));
+    const ordnung = h("section", {class: "bn-k bn-s12 p40-ordnung"},
+      h("span", {class: "bn-kicker"}, "Prüfungsordnung"),
+      h("h3", {class: "bn-titel"}, "Was gilt"),
+      h("div", {class: "p40-regeln"},
+        h("p", {}, h("b", {}, "90 Minuten"), " je Bogen · 100 Punkte · bestanden ab 50"),
+        h("p", {}, h("b", {}, "Keine Hilfe"), " · Lösungen erst nach der Abgabe"),
+        h("p", {}, h("b", {}, "IHK-Schlüssel"), " 100–92 sehr gut · 91–81 gut · 80–67 befriedigend · 66–50 ausreichend")));
     const liste = S().liste(bereich);
     const eintraege = liste.map(p => {
       const letzte = S().verlauf().filter(v => v.id === p.id).slice(-1)[0];
@@ -71,7 +99,7 @@ UI.pruefung40 = (() => {
             (p.teil ? " · Teil " + p.teil : "")),
           letzte ? h("p", {class: "bn-meta lern-pruefung-verlauf"},
             "Zuletzt: " + zahlText(letzte.punkte) + " / " + zahlText(letzte.max) + " Punkte · Note " + letzte.note) : null),
-        knopf(letzte ? "Erneut starten" : "Starten", () => starten(p.id), "klein primaer"));
+        knopf(letzte ? "Diesen Bogen erneut" : "Diesen Bogen starten", () => starten(p.id), "klein primaer"));
     });
     const lehre = h("p", {class: "bn-meta"},
       bereich === "ap1" ? "Zwei vollständige AP1-Bögen à 90 Minuten. Jeder Bogen enthält alle fünf Aufgabentypen."
@@ -80,7 +108,12 @@ UI.pruefung40 = (() => {
     return h("div", {class: "kr-seite lern-seite"},
       kopf,
       h("div", {class: "bn-raster lern-raster"},
-        h("section", {class: "bn-k bn-s5 lern-voll", "data-p40": "auswahl"},
+        karteArt("ap1", "AP1-Prüfung", "90 Minuten · 100 Punkte"),
+        karteArt("ap2", "AP2-Prüfung", "Zwei Teile · je 90 Minuten"),
+        karteArt("wiso", "WiSo", "60 Minuten · 60 Fragen"),
+        projekt,
+        ordnung,
+        h("section", {class: "bn-k bn-s12", "data-p40": "auswahl"},
           h("header", {class: "lern-kachel-kopf"},
             h("span", {class: "bn-kicker"}, ARTEN[bereich]),
             h("span", {class: "lern-zahl"}, liste.length + (liste.length === 1 ? " Bogen" : " Bögen"))),

@@ -172,7 +172,10 @@ UI.laborPakete = (() => {
     }
     function zeigeTrace(trace, o = {}){
       if (!trace) return;
-      if (o.wechseln !== false) F.simUmschalten(false);           /* Dock: zum Reiter Simulation (außer nur auffrischen) */
+      Z.letzteTrace = trace;
+      if (o.wechseln !== false) {
+        if (Z.simDialog || !Z.simEinmal) { Z.simEinmal = true; F.simOeffnen?.(); }
+      }
       const c = Z.el.sim;
       if (c) {
         if (typeof UI.simpanel?.zeigen === "function") { try { UI.simpanel.zeigen(c, trace); } catch (e) { console.error("Simulations-Panel", e); } }
@@ -205,6 +208,9 @@ UI.laborPakete = (() => {
       try { r = Sim.ping(netz, vonId, ip, {anzahl: 4}); }
       catch (e) { console.error("Sim.ping", e); UI.toast(`Die Simulation ist über diesen Fall gestolpert (${e.message || e}).`, "fehler", {id: "ping"}); return null; }
       if (!r) return null;
+      /* Erste Aufzeichnung: Flugschreiber sofort öffnen, nicht erst nach der 4,8-s-Animation.
+         Danach bleibt er zu, bis der Spieler ihn über den Knopf öffnet. */
+      if (r.trace && !Z.simEinmal) { Z.simEinmal = true; F.simOeffnen?.(); }
       F.neuZeichnen();                          /* MAC-Tabellen/ARP haben sich geändert */
       const antw = Array.isArray(r.antworten) ? r.antworten : [];
       const n = antw.length || 4, ok = antw.filter(a => a && a.ok).length;

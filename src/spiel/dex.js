@@ -11,7 +11,7 @@ Spiel.DEX_GRUPPEN = [
   {id: "schicht1", titel: "Kabel und Ports",      ehrentitel: "Schicht-1-Profi", skills: ["lab.link", "lab.portsec"]},
   {id: "adressen", titel: "Adressen am Rechner",  ehrentitel: "Adress-Detektiv", skills: ["lab.ip", "lab.netz", "lab.gateway", "lab.arp", "lab.subnetz"]},
   {id: "dienste",  titel: "DNS, DHCP und Dienste", ehrentitel: "Dienst-Doktor",  skills: ["lab.dns", "lab.dhcp", "lab.ports", "lab.tcp"]},
-  {id: "vlan",     titel: "VLAN und Trunk",       ehrentitel: "VLAN-Lotse",      skills: ["lab.vlan", "lab.trunk", "lab.rostick", "lab.switch"]},
+  {id: "vlan",     titel: "VLAN und Trunk",       ehrentitel: "VLAN-Lotse",      skills: ["lab.vlan", "lab.trunk", "lab.rostick", "lab.switch", "lab.wlan"]},
   {id: "routing",  titel: "Routing",              ehrentitel: "Routen-Planer",   skills: ["lab.route", "lab.ttl"]},
   {id: "nat",      titel: "NAT und Weiterleitung", ehrentitel: "Übersetzer",     skills: ["lab.nat", "lab.portfwd"]},
   {id: "filter",   titel: "ACL und Firewall",     ehrentitel: "Türsteher",       skills: ["lab.acl", "lab.fw", "lab.dmz"]},
@@ -78,6 +78,10 @@ Spiel.DEX_SYMPTOM = {
   "helper-falsch":      "„In der Abteilung bekommt seit heute keiner mehr eine Adresse.“",
   "nas-rechte-falsch":  "„Die Ablage ist erreichbar, aber die Freigabe will nicht aufgehen.“",
   "stp-rootfalsch":     "„Seit am Empfang ein kleiner Switch steckt, ist der Platz tot – kein Licht an der Dose.“",
+  /* WLAN-Lite (4.1, § 33) */
+  "wlan-psk-falsch":    "„Das Notebook sieht unser WLAN, fragt nach dem Passwort – und verbindet trotzdem nicht.“",
+  "wlan-gast-acl-fehlt":"„Ein Gast kam an eine interne Freigabe, obwohl das Gäste-WLAN eingerichtet ist.“",
+  "wlan-ssid-fehlt":     "„Das WLAN heißt plötzlich anders, und die Notebooks finden es nicht mehr.“",
 };
 
 Spiel.dex.daten = function(){

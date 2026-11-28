@@ -9,7 +9,7 @@
    #labor-inspektor · #labor-sim · #labor-plan · #labor-akte – ein Reiter erscheint erst, wenn er Inhalt hat.
    UI.labor.dock(id|null) zeigt einen Reiter (oder klappt ein), UI.labor.dockReiter(id, verfuegbar) gibt Plan/Akte frei.
    Ruhe beim Start (Ausbau 1.2, A3): Inspektor erscheint erst mit der ersten Auswahl, die Simulation erst mit der ersten
-   Aufzeichnung (und klappt dann einmal auf). laden(netz, {ebene, ansichtMenue:false}) – das Ticket legt die Ebene fest.
+   Aufzeichnung (und klappt dann einmal auf). laden(netz, {ebene, ansichtMenue:true}) – das Ticket legt die Start-Ebene fest, der Wechsler bleibt sichtbar.
    Einzelklick (Strang D): Klick ohne Ziehen auf Gerät, Port, Kabel oder Zone zeigt die Infos rechts
    (UI.inspektor) und öffnet den Dock-Reiter „Inspektor" – der Werkzeugmodus bleibt unverändert.
    Kabel/Zone: UI.labor.zeigeKabel(id) · UI.labor.zeigeZone(cidr) (auch der Resolver UI.fehlerziel nutzt sie).
@@ -153,7 +153,7 @@ UI.labor = (() => {
     Z.el.vor = knopf("vor", "Wiederholen (Strg+Y)", () => wiederholen());
     Z.el.zoomText = h("button", {type: "button", class: "lb-zoomtext", "aria-haspopup": "menu", title: "Zoom und Anordnung (Mausrad zoomt, F passt ein)",
       onclick: e => zoomMenue(e.currentTarget)}, "100 %");
-    Z.el.ansichtGruppe = h("div", {class: "lb-gruppe"}, Z.el.ansicht);
+    Z.el.ansichtGruppe = h("div", {class: "lb-gruppe lb-ansicht-gruppe"}, Z.el.ansicht);
     Z.el.verlaufGruppe = h("div", {class: "lb-gruppe", hidden: true}, Z.el.zurueck, Z.el.vor);   /* erst sichtbar, wenn es etwas rückgängig zu machen gibt */
     /* 3.1.0 (B3/3, stil-CSS editor.css:115-120): Aktionen-Knopf im Kopf, sichtbar 901–1100 px;
        ab 1101 blendet die CSS-Regel die Gruppe aus (1440/1366 unverändert). Bei ≤900 übernimmt
@@ -174,8 +174,12 @@ UI.labor = (() => {
         wz("kabel", "kabel", "Kabel verlegen (K): vom Gerät zum Gerät ziehen", "K"), wz("ping", "ping", "Ping-Werkzeug (P): von Gerät A auf Gerät B ziehen", "P")),
       Z.el.ansichtGruppe,
       aktionenGruppe,
+      h("div", {class: "lb-gruppe lb-sim-gruppe"}, Z.el.simKnopf),
       h("div", {class: "lb-luecke"}),
       Z.el.verlaufGruppe);
+    Z.el.simKnopf = h("button", {type: "button", class: "lb-knopf lb-knopf-text", "data-simulation": "1",
+      title: "Flugschreiber öffnen: Ereignisse, Schritte und Pakete der letzten Messung",
+      onclick: () => simOeffnen()}, UI.symbol("sim", 18), h("span", {}, "Simulation"));
     const unten = h("div", {class: "lb-leiste-unten"}, Z.el.zoomGruppe = h("div", {class: "lb-gruppe"}, Z.el.zoomText));
     Z.el.hinweis = h("div", {class: "lb-hinweis", "aria-live": "polite"});
     /* § 18: Szenen-Legende wie im Prototyp (unten links) */
@@ -186,23 +190,24 @@ UI.labor = (() => {
     Z.el.leer = h("div", {class: "lb-leer", hidden: true},
       h("strong", {}, "Die Fläche ist leer."),
       h("p", {}, "Öffne links ein Fach und zieh ein Gerät hierher – oder doppelklicke auf die Fläche."));
-    /* Fernwartung (E1): Die Fläche ist verdeckt – man sieht nur, was die Befehle des einen Rechners zeigen */
-    Z.el.fern = h("div", {class: "lb-fern-schild", hidden: true});
+    /* Fernwartung (11/2026): ein Streifen UNTER der Auftragszeile – er nimmt Höhe, legt sich aber
+       nie über die Zeichenfläche. Netz, Werkzeuge und Geräteleiste bleiben sichtbar und bedienbar. */
+    Z.el.fern = h("section", {class: "lb-fern-leiste", hidden: true, "aria-label": "Fernwartung"});
     Z.el.blatt = h("div", {class: "lb-blatt", hidden: true});                 /* Arbeitsblatt statt Fläche (E1: Adressplan) */
-    const leinwand = h("div", {class: "lb-leinwand"}, Z.svg, oben, unten, Z.el.hinweis, Z.el.leer, Z.el.fern, Z.el.blatt, Z.el.legende);
+    const leinwand = h("div", {class: "lb-leinwand"}, Z.svg, oben, unten, Z.el.hinweis, Z.el.leer, Z.el.blatt, Z.el.legende);
     Z.el.leinwand = leinwand;
 
     /* Dock rechts (K1): Inspektor · Simulation · Plan · Akte in EINEM Bereich mit Reitern – die Fläche behält die volle Höhe
        und ≥ 60 % der Breite (CSS: clamp(250px, 40 % − 88px, 440px)). Die Simulation liegt nicht mehr unten. */
     Z.el.dockReiter = h("div", {class: "lb-dock-reiter", role: "tablist", "aria-label": "Dock"});
-    Z.el.dockInhalt = h("div", {class: "lb-dock-inhalt"}, Z.el.inspektor, Z.el.sim, Z.el.terminal, Z.el.plan, Z.el.akte);
+    Z.el.dockInhalt = h("div", {class: "lb-dock-inhalt"}, Z.el.inspektor, Z.el.plan, Z.el.akte);
     /* 3.1.0 (B3/4): Breitenkante als reiner div role=separator (kein input[type=range], kein fokussierbares
        Handle im R12-Sinne) — Pointer-Drag, Doppelklick-Reset, Alt+←/→; Zustand persistiert UI.layoutBreite. */
     Z.el.resizer = h("div", {class: "ins-resizer", role: "separator", tabindex: "0", "aria-orientation": "vertical",
       "aria-label": "Breite der rechten Leiste", "aria-valuemin": "280", "aria-valuemax": "560", "aria-valuenow": "360"});
     Z.el.dock = h("aside", {class: "lb-dock", "aria-label": "Dock"}, Z.el.resizer, Z.el.dockReiter, Z.el.dockInhalt);
 
-    const mitte = h("div", {class: "lb-mitte"}, Z.el.auftrag, leinwand);
+    const mitte = h("div", {class: "lb-mitte"}, Z.el.auftrag, Z.el.fern, leinwand);
     Z.root.append(leiste, mitte, Z.el.dock);
     container.replaceChildren(Z.root);
     /* 3.1.0 (B3/4): Ziehkante einrichten (persistiert; Resizer ist kein Wähler → R12 unverändert). */
@@ -248,13 +253,11 @@ UI.labor = (() => {
     requestAnimationFrame(() => { if (Z.einpassenAusstehend || !Z.gesehen) { einpassen(false); Z.einpassenAusstehend = false; Z.gesehen = true; } else ansichtSetzen(); });
   }
   /* Wiederanzeige nach Ansichtswechsel (DOM blieb erhalten) */
-  function wieder(){ if (Z.netz) zeichnen(); }
+  function wieder(){ if (Z.netz) { zeichnen(); requestAnimationFrame(() => einpassen(false)); } }
 
   /* ---------- Dock (K1) ---------- */
   const DOCK = [
     {id: "inspektor", titel: "Inspektor", symbol: "inspektor", el: () => Z.el.inspektor, da: () => !Z.inspWartet},
-    {id: "sim", titel: "Simulation", symbol: "sim", el: () => Z.el.sim, da: () => !Z.simWartet},
-    {id: "terminal", titel: "Terminal", symbol: "konsole", el: () => Z.el.terminal, da: () => !!Z.dockDa?.terminal},
     {id: "plan", titel: "Plan", symbol: "plan", el: () => Z.el.plan, da: () => !!Z.dockDa?.plan},
     {id: "akte", titel: "Akte", symbol: "akte", el: () => Z.el.akte, da: () => !!Z.dockDa?.akte},
   ];
@@ -282,6 +285,8 @@ UI.labor = (() => {
     }), da.length && !Z.dock.zu ? h("button", {type: "button", class: "lb-dock-einklappen", title: "Dock einklappen", "aria-label": "Dock einklappen", onclick: () => dockZu()}, UI.symbol("pfeil", 16)) : null].filter(Boolean));
   }
   function dockZeigen(id){
+    if (id === "sim") return simOeffnen();
+    if (id === "terminal") return terminalOeffnen();
     if (!DOCK.some(r => r.id === id)) return;
     if (id === "inspektor") Z.inspWartet = false;
     if (id === "sim") Z.simWartet = false;
@@ -300,7 +305,36 @@ UI.labor = (() => {
   function laschenText(){}
   function inspektorUmschalten(zu = dockOffen("inspektor")){ if (zu) { if (dockOffen("inspektor")) dockZu(); } else dockZeigen("inspektor"); }
   /* Simulation: startet in jedem geladenen Netz unsichtbar; die erste Aufzeichnung zeigt sie einmal im Dock */
-  function simUmschalten(zu = dockOffen("sim")){ if (zu) { if (dockOffen("sim")) dockZu(); } else dockZeigen("sim"); }
+  function simUmschalten(zu = !!Z.simDialog){ if (zu) simSchliessen(); else simOeffnen(); }
+  /* Simulation als großes In-App-Fenster (4.2): nicht mehr als 300-px-Reiter im Dock. */
+  function simOeffnen(){
+    if (Z.simDialog) { try { Z.simDialog.kasten.focus(); } catch (e) {} return; }
+    const host = h("div", {class: "lb-sim-host"});
+    const zu = h("button", {type: "button", class: "lb-overlay-zu", title: "Schließen (Esc)", "aria-label": "Simulation schließen", onclick: () => Z.simDialog?.zu()}, UI.symbol("schliessen", 18));
+    const kopf = h("div", {class: "lb-overlay-kopf"},
+      h("div", {}, h("span", {class: "lb-overlay-kicker"}, "Flugschreiber"), h("h2", {}, "Simulation")), zu);
+    Z.simDialog = UI.app.dialogRahmen([kopf, host], {
+      huelleKlasse: "sp-overlay lb-sim-overlay", kastenKlasse: "sp-karte lb-sim-blatt", titel: "Simulation",
+      onZu(){ try { Z.el.sim.hidden = true; Z.el.dockInhalt.append(Z.el.sim); } catch (e) {} Z.simDialog = null; },
+    });
+    host.append(Z.el.sim); Z.el.sim.hidden = false;
+    if (typeof UI.simpanel?.zeigen === "function") { try { UI.simpanel.zeigen(Z.el.sim, Z.letzteTrace || null); } catch (e) { console.error("Simulation", e); } }
+  }
+  function simSchliessen(){ Z.simDialog?.zu(); }
+  function terminalOeffnen(){
+    if (Z.termDialog) { try { Z.termDialog.kasten.focus(); } catch (e) {} return; }
+    const host = h("div", {class: "lb-terminal-host"});
+    const zu = h("button", {type: "button", class: "lb-overlay-zu", title: "Schließen (Esc)", "aria-label": "Terminal schließen", onclick: () => Z.termDialog?.zu()}, UI.symbol("schliessen", 18));
+    const kopf = h("div", {class: "lb-overlay-kopf"},
+      h("div", {}, h("span", {class: "lb-overlay-kicker"}, "Gerätekonsole"), h("h2", {}, "Terminal")), zu);
+    Z.termDialog = UI.app.dialogRahmen([kopf, host], {
+      huelleKlasse: "sp-overlay lb-terminal-overlay", kastenKlasse: "sp-karte lb-terminal-blatt", titel: "Terminal",
+      onZu(){ try { Z.el.terminal.hidden = true; Z.el.dockInhalt.append(Z.el.terminal); } catch (e) {} Z.termDialog = null; },
+    });
+    host.append(Z.el.terminal); Z.el.terminal.hidden = false;
+    if (typeof UI.terminal?.zeichnen === "function") UI.terminal.zeichnen({fokus: true});
+  }
+  function terminalSchliessen(){ Z.termDialog?.zu(); }
   function simHoeheSetzen(){}
 
   function auftragZeichnen(){
@@ -1432,10 +1466,13 @@ UI.labor = (() => {
     if (Z.werkzeug !== "auswahl") Z.werkzeug = "auswahl";
     Z.einpassenAusstehend = true;
     Z.inspWartet = typeof innerWidth === "number" && innerWidth < 1100; Z.simWartet = true; Z.simZu = true;  /* A: Inspektor bleibt sichtbar (breit) */
-    Z.dock = {reiter: "inspektor", zu: false}; Z.dockDa = {}; Z.dockZahl = {};
+    /* Unter 1100 px bleibt der Dock zu: sonst frisst er der Zeichenfläche den Platz (Nutzerbefund 720/960). */
+    Z.dock = {reiter: "inspektor", zu: typeof innerWidth === "number" && innerWidth < 1100}; Z.dockDa = {}; Z.dockZahl = {};
     F.fachZu?.();
     UI.ebenen.setzen(opt.ebene || UI.ebenen.gemerkt(), {merken: false});
-    if (Z.el.ansichtGruppe) Z.el.ansichtGruppe.hidden = opt.ansichtMenue === false;
+    /* 4.1: Der Ebenen-Wechsler bleibt immer sichtbar (Nutzerbefund: er verschwand bei E-Tickets).
+       opt.ansichtMenue wird nicht mehr zum Ausblenden benutzt. */
+    if (Z.el.ansichtGruppe) { Z.el.ansichtGruppe.hidden = false; Z.el.ansichtGruppe.dataset.menue = String(opt.ansichtMenue); }
     fernwartung(opt.fernwartung && netz.geraete[opt.fernwartung] ? opt.fernwartung : null);
     blatt(typeof opt.blatt === "function" ? opt.blatt : null);
     if (Z.root?.isConnected) {
@@ -1453,13 +1490,14 @@ UI.labor = (() => {
     Bus.senden("labor-geladen", {netz, titel: Z.titel});
     if (Z.fern) setTimeout(() => { if (Z.fern && Z.netz === netz) UI.terminal?.oeffnen(Z.fern); }, 0);
   }
-  /* Funktionsprobe der Fernwartung (§ 20 F4): Bildschirm des Kunden zeigt ✓, die Sitzung endet, der PC ist online */
+  /* Funktionsprobe der Fernwartung (§ 20 F4): Die Sitzung ist beendet – die Leiste verschwindet,
+     das Netz darunter ist wieder frei. Z.fern bleibt bis fernwartung(null) stehen (Szene deckt auf). */
   function fernFertig(){
-    const el = Z.el.fern; if (!el || el.hidden || !Z.fern) return;
-    el.classList.add("fertig");
-    const x = el.querySelector(".lb-fern-x"); if (x) x.textContent = "✓";
-    const s = el.querySelector(".lb-fern-status"); if (s) s.replaceChildren(h("i", {class: "lb-fern-punkt", "aria-hidden": "true"}), "Verbindung getrennt");
-    el.querySelector(".lb-fern-geraet")?.append(h("small", {class: "lb-fern-online"}, "online ✓"));
+    const el = Z.el.fern; if (!el || !Z.fern) return;
+    el.classList.remove("offen");
+    el.hidden = true;
+    el.replaceChildren();
+    Z.fern = null;
   }
   /* Arbeitsblatt an (Zeichenfunktion) oder aus (null): Fläche, Werkzeuge und Geräteleiste verdeckt, Blatt darüber */
   function blatt(fn){
@@ -1469,37 +1507,57 @@ UI.labor = (() => {
     el.hidden = !fn;
     if (fn) fn(el); else el.replaceChildren();
   }
-  /* Fernwartung an (Geräte-ID) oder aus (null): Fläche, Werkzeuge und Geräteleiste verdeckt. Links steht statt Leere ein
-     Sitzungsfenster (Design § 20, F2): Verbindung, der Bildschirm des Kunden mit dem Symptom als Bild, das Gerät und wer die
-     Sitzung freigegeben hat (opt.fernInfo = {person, symbol, farbe, symptom, ziel:{typ?, skin?, sym?, text}}). Das Terminal rechts bekommt
-     mehr als die Hälfte der Breite (CSS). Nach bestandener Abnahme hebt das Spiel sie auf – dann sieht man das Netz, das man
-     blind repariert hat. Wenige Wörter mit Absicht: Platzbudget R5 (≤ 40 Wörter beim Start). */
+  /* Fernwartung an (Geräte-ID) oder aus (null): Ein geführter Streifen unter der Auftragszeile.
+     Er zeigt Gerät, Freigabe und Symptom in einem Satz sowie die drei Schritte (Adresse prüfen →
+     Ursache im Terminal → Änderung prüfen). Netz, Werkzeuge, Inspektor und Geräteleiste bleiben
+     sichtbar und bedienbar; das Terminal öffnet im Dock. Kein Overlay über der Zeichenfläche.
+     opt.fernInfo = {person, symbol, farbe, symptom, ziel:{…}} liefert die Daten aus dem Ticket. */
   function fernwartung(id){
     Z.fern = id || null;
-    Z.root?.classList.toggle("lb-fern", !!Z.fern);
-    /* Fernwartung nutzt die CSS-Breite 58 % — eine zuvor gesetzte Inline-Breite (--dock-b) muss weg,
-       sonst bliebe der Terminalbereich zu schmal (rauch: „Terminal nur 26–41 % breit"). */
-    try {
-      if (Z.root && Z.fern) Z.root.style.removeProperty("--dock-b");
-      else if (Z.root && UI.layoutBreite && typeof UI.layoutBreite.anwenden === "function") UI.layoutBreite.anwenden(Z.root);
-    } catch (e) { /* egal */ }
+    Z.root?.classList.remove("lb-fern");
     const el = Z.el.fern; if (!el) return;
-    el.hidden = !Z.fern;
-    el.classList.remove("fertig");                          /* „getrennt“ aus der Probe der vorigen Sitzung nicht mitnehmen */
-    if (!Z.fern) return el.replaceChildren();
-    const g = Z.netz.geraete[Z.fern], info = (Z.opt && Z.opt.fernInfo) || {}, ziel = info.ziel || {};
+    el.hidden = true;
+    el.classList.remove("offen");
+    el.replaceChildren();
+    if (!Z.fern) return;
+    const g = Z.netz?.geraete?.[Z.fern];
+    if (!g) { Z.fern = null; return; }
+    const info = (Z.opt && Z.opt.fernInfo) || {};
+    const schritteId = "lb-fern-schritte";
+    let befehl = "ipconfig /all";
+    try { if (Modell.osVon(g) === "linux") befehl = "systemctl status"; } catch (e) { /* Gerät ohne OS */ }
+    const schritt = (titel, ...text) => h("li", {}, h("b", {}, titel), h("span", {}, ...text));
+    const schalterText = h("span", {}, "Schritte anzeigen");
+    const knopf = (klasse, sym, text, fn) => h("button", {type: "button", class: "lb-fern-knopf " + klasse, onclick: fn},
+      UI.symbol(sym, 16), h("span", {}, text));
     el.replaceChildren(
-      h("div", {class: "lb-fern-kopf"}, h("span", {class: "lb-fern-sym", "aria-hidden": "true"}, "🛰"), h("strong", {}, "Fernwartung"),
-        h("span", {class: "lb-fern-status", title: "Die Sitzung steht – du arbeitest im Terminal rechts"}, h("i", {class: "lb-fern-punkt", "aria-hidden": "true"}), "verbunden")),
-      h("div", {class: "lb-fern-schirm", title: info.symptom || null},
-        h("div", {class: "lb-fern-symptom"},
-          ziel.typ ? sv("svg", {class: "lb-fern-zielbild typ-" + ziel.typ, viewBox: "-28 -28 56 56", "aria-hidden": "true"}, UI.geraetebild(ziel.typ, ziel.skin))
-            : h("span", {class: "lb-fern-symptom-sym", "aria-hidden": "true"}, ziel.sym || "⚠"),
-          h("b", {class: "lb-fern-x", "aria-hidden": "true"}, "✗")),
-        ziel.text ? h("span", {class: "lb-fern-symptom-text"}, ziel.text) : null),
-      h("div", {class: "lb-fern-geraet"}, sv("svg", {class: "lb-fern-bild typ-" + g.typ, viewBox: "-28 -28 56 56", "aria-hidden": "true"}, UI.geraetebild(g.typ, g.skin)), h("strong", {}, g.name)),
-      info.person ? h("p", {class: "lb-fern-kunde", style: info.farbe ? {"--k": `var(${info.farbe})`} : null},
-        h("span", {class: "lb-fern-kunde-sym", "aria-hidden": "true"}, info.symbol || "✉"), "Freigabe: ", h("b", {}, info.person)) : null);
+      h("div", {class: "lb-fern-kopf"},
+        sv("svg", {class: "lb-fern-bild typ-" + g.typ, viewBox: "-34 -30 68 60", "aria-hidden": "true"}, UI.geraetebild(g.typ, g.skin)),
+        h("div", {class: "lb-fern-text"},
+          h("strong", {}, g.name),
+          h("span", {class: "lb-fern-meta"}, h("i", {class: "lb-fern-punkt", "aria-hidden": "true"}), "Fernwartung",
+            info.person ? h("span", {class: "lb-fern-freigabe", style: info.farbe ? {"--k": `var(${info.farbe})`} : null},
+              h("span", {class: "lb-fern-kunde-sym", "aria-hidden": "true"}, info.symbol || "✉"), "Freigabe: ", h("b", {}, info.person)) : null))),
+      h("p", {class: "lb-fern-symptom", title: info.symptom || null},
+        info.symptom || `Der Kunde meldet eine Störung auf ${g.name}.`),
+      h("ol", {class: "lb-fern-schritte", id: schritteId},
+        schritt("Verbindung/Adresse prüfen", "Adresse, Maske und Gateway im Terminal ansehen."),
+        schritt("Ursache im Terminal eingrenzen", "Mit ", h("code", {}, befehl), " zeigt ", g.name, ", was fehlt."),
+        schritt("Änderung prüfen", "Den Fehler beheben und die Verbindung erneut testen.")),
+      h("div", {class: "lb-fern-aktionen"},
+        h("button", {type: "button", class: "lb-fern-knopf lb-fern-schalter", "aria-expanded": "false", "aria-controls": schritteId,
+          onclick: e => {
+            const offen = el.classList.toggle("offen");
+            e.currentTarget.setAttribute("aria-expanded", String(offen));
+            schalterText.textContent = offen ? "Schritte einklappen" : "Schritte anzeigen";
+          }}, UI.symbol("pfeilUnten", 16), schalterText),
+        knopf("lb-fern-terminal primaer", "terminal", "Terminal öffnen", () => { if (Z.fern) UI.terminal?.oeffnen?.(Z.fern); }),
+        /* `inspektor(false)` öffnet den Reiter – die API kippt: `true` würde ihn einklappen. */
+        knopf("lb-fern-inspektor", "inspektor", "Gerät im Inspektor", () => {
+          const ziel = Z.fern; if (!ziel) return;
+          UI.labor.auswaehlen(ziel); UI.labor.dock("inspektor"); UI.labor.inspektor?.(false);
+        })));
+    el.hidden = false;
   }
   function simLeer(){
     const c = Z.el.sim; if (!c) return;
@@ -1537,7 +1595,7 @@ UI.labor = (() => {
   }
 
   Object.assign(F, {pos, raster, weltPunkt, zoomUm, ansichtSetzen, ansichtAnimieren, einpassen, sichtbarMachen, zeichnen, neuZeichnen,
-    geraetBewegt, zonenNeu, kabelGeo, kabelGruppe, kabelPunkt, auswaehlen, kabelWaehlen, inspektorZeigen, inspektorUmschalten, simUmschalten, simHoeheSetzen,
+    geraetBewegt, zonenNeu, kabelGeo, kabelGruppe, kabelPunkt, auswaehlen, kabelWaehlen, inspektorZeigen, inspektorUmschalten, simUmschalten, simOeffnen, simSchliessen, terminalOeffnen, terminalSchliessen, simHoeheSetzen,
     aendern, rueckgaengig, wiederholen, werkzeug, werkzeugAnzeigen, platzEnde, geraetAnlegen, einsetzen, loeschen, kabelTrennen, verbinden, aufraeumen, konsole,
     grundText, layoutAnwenden, STATUS_TEXT, zoomSchritt, dockZeigen, dockZu, dockOffen, dockReiter,
     auswahlSetzen, auswahlUmschalten, auswahlAlle, auswahlImRechteck, geraeteImRechteck, auswahlVorschau,
@@ -1574,6 +1632,9 @@ UI.labor = (() => {
     taste: e => F.taste ? F.taste(e) : false,
     inspektor: zu => inspektorUmschalten(zu),
     simulation: zu => simUmschalten(zu),
+    simOeffnen, simSchliessen, terminalOeffnen, terminalSchliessen,
+    get simOffen(){ return !!Z.simDialog; },
+    get terminalOffen(){ return !!Z.termDialog; },
     dock: id => id ? dockZeigen(id) : dockZu(),
     dockReiter: (id, verfuegbar, o) => dockReiter(id, verfuegbar, o),
     dockOffen: id => dockOffen(id),

@@ -19,7 +19,7 @@
    Kein neuer Sim-Grund, keine Änderung an src/sim/ – alle Gründe stehen in Sim.GRUENDE. */
 gruppe("Injektoren: Matrix S7", () => {
   /* Zwei namentliche Ausnahmen ohne jeden Injektor (§ 17.1: kein Paket-/Funk-Modell). */
-  const AUSNAHME_KEIN = { "lab.ipv6": "§17.1: kein Paket-Sim-Modell", "lab.wlan": "§17.1: kein Funk-Modell" };
+  const AUSNAHME_KEIN = { "lab.ipv6": "§17.1: kein Paket-Sim-Modell" };
   /* Eine benannte Ausnahme von der Drei-Zuordnungen-Regel: ehrlich sind nur zwei L2-Fälle. */
   const AUSNAHME_DRITTE = {
     "lab.stp": "STP ist seit 4.0 gebaut, aber per Standard aus (der Sturm bleibt sichtbar). Die Doppelverkabelung zeigt den STORM, der BPDU-Guard-Fall den Endzustand; L3-Routing-Schleifen zählen nicht als STP.",
@@ -30,7 +30,7 @@ gruppe("Injektoren: Matrix S7", () => {
     return z;
   };
 
-  pruefe("S7: jede simulierbare Fertigkeit hat >=3 Injektor-Zuordnungen (ipv6/wlan ohne, lab.stp benannt)", () => {
+  pruefe("S7: jede simulierbare Fertigkeit hat >=3 Injektor-Zuordnungen (ipv6 ohne, lab.stp benannt)", () => {
     const z = zuordnung();
     const zuWenig = DATEN.skills.map(s => s.id)
       .filter(id => !AUSNAHME_KEIN[id] && !AUSNAHME_DRITTE[id] && (z[id] || 0) < 3)
@@ -38,7 +38,7 @@ gruppe("Injektoren: Matrix S7", () => {
     erwarte.gleich(zuWenig, [], "Fertigkeiten mit weniger als drei Injektor-Zuordnungen");
     for (const id of Object.keys(AUSNAHME_KEIN)) erwarte.gleich(z[id] || 0, 0, id + " ist namentliche Ausnahme und hat keinen Injektor");
     erwarte.wahr(Object.values(AUSNAHME_DRITTE).every(g => String(g).trim().length > 20), "Ausnahme lab.stp ist begründet");
-    erwarte.gleich(Object.keys(Spiel.INJEKTOREN).length, 55, "55 Injektoren (45 + 10 aus S7; WIS-04 ersetzt, zählt nicht neu)");
+    erwarte.gleich(Object.keys(Spiel.INJEKTOREN).length, 58, "58 Injektoren (55 + 3 WLAN-Lite aus 4.1)");
   });
 
   pruefe("S7/WIS-04: lab.stp hat genau zwei ehrliche L2-Fälle und keine falsch zugeordneten L3-Schleifen", () => {
@@ -142,7 +142,7 @@ gruppe("Injektoren: Matrix S7", () => {
      Vollständigkeit der Grundcode-Deckung: Jeder Sim-Grund ist entweder über einen Injektor
      erreichbar ODER hier namentlich begründet. Falsifizierbar in beide Richtungen: ein neuer
      Sim-Grund ohne Eintrag = rot; ein Injektor, der einen der Ausnahmen-Gründe übernimmt = rot
-     (Ausnahme veraltet); eine Ausnahme ohne echten Sim-Grund = rot. Die 55 Injektoren bleiben. */
+     (Ausnahme veraltet); eine Ausnahme ohne echten Sim-Grund = rot. Die 55 alten Injektoren bleiben, 4.1 ergänzt drei WLAN-Fälle. */
   const AUSNAHME_GRUNDCODE = {
     "NATIVE_MISMATCH": "SIM-02: Der Grund wird als WARNUNG geloggt (src/sim/switch.js, warnung:true) und ist per Vertrag § 5.2 keine Ursache – er bricht kein Ziel. Ein Injektor darauf wäre ein Schein-Fall.",
     "DHCP_LEASE_EXPIRED": "Der Lease-Ablauf ist eine Zeitfolge (Sim.vergehen); das Handticket buero-sicherheit-5 zeigt ihn bereits. Ein Injektor müsste Zeit im Injektor steuern und würde die 55-Injektor-Zusage samt W4-Dex/Fehlerdex-Tests verändern – als namentliche Ausnahme geführt.",
@@ -159,7 +159,8 @@ gruppe("Injektoren: Matrix S7", () => {
     "STP_BLOCKED": "Spanning Tree (§ 30): Der blockierte Port wird in der STP-Welle mit Handticket und Injektor belegt; bis dahin als Ausnahme geführt.",
     "STP_ROOT_MISMATCH": "Spanning Tree (§ 30): Die falsche Root Bridge wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
     "BPDU_GUARD": "Spanning Tree (§ 30): BPDU Guard wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
-    "ETHERCHANNEL_DOWN": "EtherChannel (§ 30): Der nicht aktive Bund wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt."
+    "ETHERCHANNEL_DOWN": "EtherChannel (§ 30): Der nicht aktive Bund wird in der STP-Welle mit Handticket belegt; bis dahin als Ausnahme geführt.",
+    "WLAN_VLAN": "WLAN-Lite (§ 33): Der Grund entsteht im AP-Uplink, aber kein Injektor bricht ihn als erstes Ziel (die WLAN-Injektoren decken PSK, SSID und die fehlende Gäste-ACL). Als namentliche Ausnahme geführt."
   };
 
   pruefe("WIS-05: Grundcodes ohne Injektor sind namentlich begründet – neue Lücke wird rot", () => {
@@ -175,10 +176,10 @@ gruppe("Injektoren: Matrix S7", () => {
       if (genutzt.has(code)) f.push(code + ": inzwischen von einem Injektor belegt – Ausnahme entfernen");
     }
     erwarte.gleich(f, []);
-    erwarte.gleich(codes.length, 47, "Sim.GRUENDE: 34 alte + 5 IPv6 + 8 OSPF/STP (§ 28–30)");
+    erwarte.gleich(codes.length, 50, "Sim.GRUENDE: 34 alte + 5 IPv6 + 8 OSPF/STP + 3 WLAN (§ 28–30, § 33)");
     /* Der Kern der NATIVE-MISMATCH-Ausnahme wird an der Quelle belegt, nicht behauptet. */
     const quelleSwitch = fs.readFileSync(path.join(__dirname, "..", "src", "sim", "switch.js"), "utf8");
     erwarte.passt(quelleSwitch, /NATIVE_MISMATCH[^\n]*warnung:\s*true/, "NATIVE_MISMATCH wird als Warnung geloggt (SIM-02)");
-    erwarte.gleich(Object.keys(Spiel.INJEKTOREN).length, 55, "WIS-05 bläht die Injektoren nicht auf (55)");
+    erwarte.gleich(Object.keys(Spiel.INJEKTOREN).length, 58, "WIS-05 bläht die Injektoren nicht auf (58)");
   });
 });

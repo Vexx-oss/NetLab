@@ -31,7 +31,7 @@
   padding:8px; border-radius:var(--radius); background:var(--panel); border:1px solid var(--line-2); box-shadow:var(--schatten); animation:pa-rein var(--dauer) ease-out}
 /* `.pa-fach` wird von editor-fach.js gegen den beschneidenden Vorfahren geklemmt (Breite und Höhe) –
    deshalb steht hier keine feste Breite gegen einen möglichen Überlauf. */
-.pa-fach[hidden], .lb-auftrag:empty, .lb-gruppe[hidden], .lb-hinweis:empty, .labor.sim-zu .lb-sim-griff, .labor.sim-zu .lb-sim-inhalt, .labor.insp-zu .lb-inspektor, .labor.insp-wartet .lb-insp-huelle, .labor.sim-wartet .lb-sim, .labor.dock-zu .lb-dock-titel, .labor.dock-zu .lb-dock-inhalt, .labor.dock-zu .ins-resizer{display:none}
+.pa-fach[hidden], .lb-auftrag:empty, .lb-gruppe[hidden], .lb-hinweis:empty, .labor.sim-zu .lb-sim-griff, .labor.sim-zu .lb-sim-inhalt, .labor.insp-zu .lb-inspektor, .labor.insp-wartet .lb-insp-huelle, .labor:not(.dock-da) .lb-dock, .labor.sim-wartet .lb-sim, .labor.dock-zu .lb-dock-titel, .labor.dock-zu .lb-dock-inhalt, .labor.dock-zu .ins-resizer{display:none}
 /* Welche Textzeilen die Zoom-Stufen ausblenden, steht in zz-lagebild.css (Lagebild 2.0, Vertrag 3.4) —
    dort bei den Knoten, damit tests/ui-typografie.test.js hier die erste .ger-name{…}-Regel als Font-Regel liest. */
 .pa-fach.zieht{opacity:.35; pointer-events:none}
@@ -109,7 +109,7 @@
 .lb-wz{position:relative}
 .lb-wz-taste{position:absolute; right:2px; bottom:1px; font:600 var(--fs-1)/1 var(--mono); color:var(--faint); border:0; border-radius:var(--radius-xs); padding:0px 4px; background:var(--panel-2); pointer-events:none}
 .lb-wz.an .lb-wz-taste{color:var(--accent); background:transparent}
-.lb-wz:hover .lb-wz-taste, .lb-fern-schild.fertig .lb-fern-status{color:var(--muted)}
+.lb-wz:hover .lb-wz-taste{color:var(--muted)}
 .lb-knopf[disabled]{opacity:.35; cursor:default}
 .lb-knopf-text span{font:600 var(--fs-2)/1 var(--body)}
 /* 3.1-B5 (R12-Entscheid): Aktionen-Kopfknopf nur 901–1100 px. Ab 1101 blendet die Regel die
@@ -121,52 +121,51 @@
 .lb-zoomtext{min-width:64px; height:40px; border:0; border-radius:var(--radius-s); background:none; color:var(--muted); font:600 var(--fs-2)/1 var(--mono); font-variant-numeric:tabular-nums}
 /* Ansicht-Menü (ein Knopf statt fünf Ebenen-Reitern) */
 .lb-ansicht{display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 8px 0 12px; border:0; border-radius:var(--radius-s); background:none; color:var(--muted); font:600 var(--fs-2)/1 var(--body); white-space:nowrap}
-.lb-ansicht-text, .lb-fern-kunde b{color:var(--ink)}
+.lb-ansicht-text, .lb-fern-freigabe b{color:var(--ink)}
 .lb-hinweis{position:absolute; left:12px; bottom:44px; max-width:calc(100% - 440px); padding:8px 12px; border-radius:var(--radius-s); background:var(--glas); border:1px solid var(--line); color:var(--muted);
   font-family:var(--mono); font-weight:600; font-size:var(--fs-2); line-height:1.5; letter-spacing:.04em; pointer-events:none; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px)}
 @media (max-width:1100px){ .lb-hinweis{display:none} }
 /* Auch wenn die Fläche selbst schmal ist (z. B. breite Konsole im Inspektor): Hinweis weg statt schmaler Säule */
 @container (max-width:760px){ .lb-hinweis{display:none} }
-/* Fernwartung (E1): Fläche, Werkzeuge und Geräteleiste verdeckt */
-.labor.lb-fern .lb-svg, .labor.lb-fern .lb-leiste-oben, .labor.lb-fern .lb-leiste-unten, .labor.lb-fern .lb-geraete > *,
+/* Mappe offen: Werkzeugleisten und Flächentitel ruhen (unverändert) */
 .labor.mappe-an .lb-leiste-oben, .labor.mappe-an .lb-leiste-unten, .labor.mappe-an .lb-leinwand::before{visibility:hidden}
-.lb-fern-schild{position:absolute; left:50%; top:47%; transform:translate(-50%, -50%); width:min(400px, calc(100% - 32px)); display:flex; flex-direction:column; gap:12px;
-  padding:12px 16px 16px; border-radius:var(--radius); background:var(--panel); border:1px solid var(--line-2); box-shadow:var(--schatten); color:var(--muted)}
-.lb-fern-kopf, .lb-fern-geraet{display:flex; align-items:center; gap:8px}
-.lb-fern-kopf strong{font:800 var(--fs-4)/1.2 var(--display); color:var(--ink)}
-.lb-fern-sym{font-size:var(--fs-5); line-height:1}
-.lb-fern-status{margin-left:auto; display:inline-flex; align-items:center; gap:4px; font:700 var(--fs-2)/1 var(--body); color:var(--ok)}
-.lb-fern-punkt{width:9px; height:9px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); animation:lb-fern-puls var(--dauer-lang) ease-out infinite}
-@keyframes lb-fern-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent)} 80%, 100%{box-shadow:0 0 0 8px transparent}}
-/* Bildschirm des Kunden: das Symptom als Bild (Ziel mit ✗), nicht als Satz – der steht im Titel */
-.lb-fern-schirm{position:relative; aspect-ratio:16/9; border-radius:var(--radius); border:6px solid var(--panel-3); background:linear-gradient(160deg, color-mix(in srgb, var(--info) 22%, var(--bg)), var(--bg) 70%);
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; overflow:hidden}
-.lb-fern-schirm::after{content:""; position:absolute; left:50%; bottom:-6px; width:30%; height:6px; transform:translateX(-50%); background:var(--panel-3)}
-.lb-fern-symptom{position:relative; font-size:calc(var(--fs-6) * 1.43); line-height:1}
-.lb-fern-zielbild{display:block; width:64px; height:64px}
-.lb-fern-symptom-sym{display:block}
-.lb-fern-x{position:absolute; right:-14px; bottom:-6px; width:24px; height:24px; border-radius:50%; background:var(--bad); color:#fff; font:800 var(--fs-3)/24px var(--body); text-align:center; box-shadow:0 0 0 3px var(--bg)}
-.lb-fern-symptom-text{max-width:90%; padding:0px 8px; border-radius:var(--radius-s); background:color-mix(in srgb, var(--bg) 70%, transparent); color:var(--ink); font:600 var(--fs-2)/1.4 var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-
-.lb-fern-geraet strong{font:700 var(--fs-4)/1.2 var(--body); color:var(--ink)}
-.lb-fern-bild{width:34px; height:34px; flex:0 0 auto}
-.lb-fern-kunde{margin:0; display:flex; align-items:center; gap:4px; font-size:var(--fs-2)}
-.lb-fern-kunde-sym{display:inline-flex; width:24px; height:24px; align-items:center; justify-content:center; border-radius:var(--radius-xs); background:color-mix(in srgb, var(--k, var(--accent)) 20%, var(--panel)); font-size:var(--fs-3)}
-/* Probe (§ 20 F4): ✓ auf dem Bildschirm, Verbindung getrennt, PC online */
-.lb-fern-schild.fertig .lb-fern-x{background:var(--ok); animation:lb-fern-ok var(--dauer-lang) var(--ease-pop) both}
-@keyframes lb-fern-ok{from{transform:scale(.3)} to{transform:none}}
-.lb-fern-schild.fertig .lb-fern-punkt{background:var(--muted); animation:none}
-.lb-fern-online{margin-left:auto; color:var(--ok); font:700 var(--fs-2)/1 var(--body)}
-/* Fernwartung (F2): Geräteleiste weg, Terminal bekommt mehr als die Hälfte der Arbeitsfläche */
-.labor.lb-fern{grid-template-columns:0 minmax(0,1fr) var(--dock-b, 0px)}
-.labor.lb-fern > .lb-geraete{width:0; padding:0; border:0; overflow:hidden}
-.labor.lb-fern.dock-da:not(.dock-zu){--dock-b:clamp(300px, 58%, 980px);
-  /* 3.1-B5: die per Ziehkante gespeicherte Breite (inline --dock-b) schlägt sonst die clamp-Regel
-     und würde das Terminal schrumpfen lassen — Fernwartung nimmt 58 % als Untergrenze. */
-  --dock-b-fern:max(var(--dock-b, 0px), clamp(300px, 58%, 980px));
-  grid-template-columns:minmax(0,1fr) var(--dock-b-fern)}
-@media (max-width:1100px){
-  .labor.lb-fern.dock-da:not(.dock-zu){grid-template-columns:auto minmax(0,1fr) var(--dock-b-fern)}
+/* Fernwartung (11/2026): geführter Streifen UNTER der Auftragszeile. Er nimmt Platz in der Höhe,
+   liegt aber nie über der Zeichenfläche – Netz, Werkzeuge und Geräteleiste bleiben bedienbar. */
+.lb-fern-leiste{flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:8px 16px;
+  border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:var(--radius-s);
+  background:var(--accent-soft); color:var(--muted)}
+.lb-fern-kopf{order:1; display:flex; align-items:center; gap:8px; min-width:0}
+.lb-fern-bild{width:32px; height:30px; flex:0 0 auto}
+.lb-fern-text{display:flex; flex-direction:column; gap:0px; min-width:0}
+.lb-fern-text strong{font:800 var(--fs-3)/1.2 var(--display); color:var(--ink)}
+.lb-fern-meta{display:flex; align-items:center; flex-wrap:wrap; gap:4px; font:600 var(--fs-1)/1.3 var(--body); color:var(--muted)}
+.lb-fern-punkt{width:8px; height:8px; flex:0 0 auto; border-radius:50%; background:var(--ok)}
+.lb-fern-freigabe{display:inline-flex; align-items:center; gap:4px}
+.lb-fern-kunde-sym{display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; border-radius:var(--radius-xs);
+  background:color-mix(in srgb, var(--k, var(--accent)) 20%, var(--panel)); font-size:var(--fs-2)}
+.lb-fern-symptom{order:2; flex:1 1 260px; min-width:0; margin:0; font:600 var(--fs-2)/1.4 var(--mono); color:var(--ink); overflow-wrap:anywhere}
+.lb-fern-schritte{order:4; flex:1 1 100%; display:none; flex-wrap:wrap; gap:4px 16px; margin:0; padding:0; list-style:none; counter-reset:lb-fern-schritt;
+  font:500 var(--fs-2)/1.35 var(--body)}
+.lb-fern-schritte li{position:relative; flex:1 1 200px; min-width:0; padding-left:24px; counter-increment:lb-fern-schritt}
+.lb-fern-schritte li::before{content:counter(lb-fern-schritt); position:absolute; left:0; top:0; display:flex; align-items:center; justify-content:center;
+  width:18px; height:18px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font:800 var(--fs-1)/1 var(--body)}
+.lb-fern-schritte b{display:block; font:700 var(--fs-2)/1.25 var(--body); color:var(--ink)}
+.lb-fern-schritte code{font:600 var(--fs-1)/1.2 var(--mono); padding:0px 4px; border-radius:var(--radius-xs); background:var(--panel-2); color:var(--ink)}
+.lb-fern-aktionen{order:3; display:flex; flex-wrap:wrap; gap:8px; margin-left:auto}
+.lb-fern-knopf{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0 12px;
+  border:1px solid var(--line-2); border-radius:var(--radius-s); background:var(--panel); color:var(--ink);
+  font:700 var(--fs-2)/1 var(--body); white-space:nowrap; transition:background var(--dauer), border-color var(--dauer)}
+.lb-fern-knopf:hover{background:var(--panel-3); border-color:var(--accent)}
+.lb-fern-knopf.primaer{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.lb-fern-knopf.primaer:hover{background:color-mix(in srgb, var(--accent) 82%, var(--ink))}
+/* Der Schalter ist nur ≤720 px da; er steht NACH .lb-fern-knopf, damit display:none nicht überstimmt wird. */
+.lb-fern-schalter{display:inline-flex; flex:0 0 auto}
+.lb-fern-leiste.offen .lb-fern-schritte{display:flex}
+/* 720 px: Schritte klappen zu; der Streifen bleibt mit Gerät, Symptom und beiden Aktionen kompakt. */
+@media (max-width:720px){
+  .lb-fern-leiste{padding:8px 12px; gap:8px 12px}
+  .lb-fern-aktionen{flex:1 1 100%; margin-left:0}
+  .lb-fern-knopf{flex:1 1 140px}
 }
 .lb-leer{position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); text-align:center; color:var(--muted); pointer-events:none; max-width:360px}
 .lb-leer strong{display:block; font:800 var(--fs-5)/1.2 var(--display); color:var(--ink); margin-bottom:8px}
@@ -317,8 +316,7 @@
    Prozentwert (40 % − 88 px); an den anderen Profilen ändert sich nur das Tablet (800: 250 → 202). */
 .labor.dock-da{--dock-b:clamp(280px, 34%, 380px)}  /* A: fester Inspektor rechts */
 .labor.dock-da.dock-zu{--dock-b:48px}
-.lb-dock{position:relative; display:none; min-width:0; min-height:0; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); container-type:inline-size}
-.labor.dock-da .lb-dock{display:flex}
+.lb-dock{position:relative; display:flex; min-width:0; min-height:0; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); container-type:inline-size}
 .lb-dock-reiter{display:flex; align-items:flex-end; gap:0px; padding:4px 4px 0; border-bottom:1px solid var(--line); flex:0 0 auto; overflow-x:auto; scrollbar-width:none}
 /* 44 px hoch: die Fingerregel der Trefferflächen (menueprobe: der Reiter war 36 px hoch) */
 .lb-dock-tab{position:relative; display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 8px; border:1px solid transparent; border-bottom:0;
@@ -350,7 +348,7 @@
    außerhalb des Containers zu setzen, ließ `tools/ethos.py` R9 („ein Selektor einmal
    definiert“) von 0 auf 1 steigen und riss damit den ganzen Prüflauf ab — gemessen von
    „superviser“ am 06.10.2026, Gate-Bericht Abschnitt 4. */
-@container (max-width:560px){ .lb-dock-tab .lb-dock-titel{display:none} .lb-dock-tab{padding:0 8px; min-width:44px} }
+@container (max-width:300px){ .lb-dock-tab .lb-dock-titel{display:none} .lb-dock-tab{padding:0 8px; min-width:44px} }
 .labor.dock-zu .lb-dock-reiter{flex-direction:column; align-items:center; border-bottom:0; padding:8px 0; gap:4px}
 /* 44×44 auch eingeklappt (war 38 px breit) – dieselbe Fingerzusage wie oben */
 .labor.dock-zu .lb-dock-tab{justify-content:center; width:44px; padding:0; border-radius:var(--radius-s); border:1px solid transparent; margin:0}

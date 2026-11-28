@@ -378,21 +378,12 @@
     /* «…» im Satz ist ein Befehl aus dem Wiki; nur solche Tokens werden gegen die Listen geprüft. */
     const BEFEHLKOPF = /^(show|ipv6|spanning-tree|ping|traceroute|tracert|ip|no|switchport|enable|configure|copy|write|erase|delete|reload|ipconfig|arp|netsh|route|nslookup|dig|ss|systemctl|telnet|curl|shutdown|interface|pathping)\b/i;
     const SONDERFAELLE = [
-      {name: "IPv6-Pilot: Adresse ja, Routing nein", muster: /Labor kennt kein IPv6-Routing|Labor simuliert keine Router Advertisements/i,
+      {name: "IPv6: DHCPv6/ACL6/OSPFv3/Prefix-Delegation/Privacy bleiben draußen", muster: /Labor simuliert kein DHCPv6|Labor simuliert keine Prefix-Delegation/i,
        pruefe: () => {
-         const n = DATEN.beispiele.salon();
-         Modell.setzen(n, "kasse", "if.eth0.ip6", [{adresse: "2001:db8:1::10", praefix: 64}]);
-         Modell.setzen(n, "drucker", "if.eth0.ip6", [{adresse: "2001:db8:1::20", praefix: 64}]);
-         const ok = Sim.ping6(n, "kasse", "2001:db8:1::20");
-         erwarte.wahr(ok.ok, "IPv6 auf einem Link: " + ok.text);
-         const fern = Sim.ping6(n, "kasse", "2001:db8:2::20");
-         erwarte.gleich(fern.grund, "NO_IP6_ROUTE", "fremdes Präfix wird nicht geroutet");
-         const s = sitzungIn(n, "r1", "config");
-         const a = CLI.eingabe(s, "ipv6 unicast-routing");
-         erwarte.falsch(!!a.fehler, "ipv6 unicast-routing wird angenommen");
-         CLI.eingabe(s, "interface g0/0");
-         const auto = CLI.eingabe(s, "ipv6 address autoconfig");
-         erwarte.wahr(!!auto.fehler && /nicht gebaut/i.test(String(auto.ausgabe || "")), "SLAAC ist nicht gebaut");
+         const n = DATEN.beispiele.salon(), s = sitzungIn(n, "r1", "config");
+         for (const zeile of ["ipv6 dhcp pool TEST", "ipv6 traffic-filter ACL6 in", "ipv6 router ospf 1"])
+           erwarte.wahr(!!CLI.eingabe(s, zeile).fehler, "Befehl „" + zeile + "“ muss abgelehnt werden");
+         erwarte.falsch(Object.keys(Sim.ipv6 || {}).some(k => /dhcp|privacy|prefix/i.test(k)), "Sim.ipv6 bietet keine DHCPv6-/Privacy-Funktion");
        }},
       {name: "show ip arp listet nur aufgelöste Einträge", muster: /Labor listet nur aufgelöste Einträge|Incomplete.*echte IOS-Hardware/i,
        pruefe: () => {
@@ -505,13 +496,13 @@
          erwarte.falsch(!!ok.fehler, "auf einem Access-Port nimmt das Labor Port-Security an");
        }},
       /* Neue Wiki-Seiten der S6-Fertigkeiten (O4) nennen ihre Grenzen ehrlich – jede Grenze braucht eine Messung. */
-      {name: "WLAN wird nicht simuliert", muster: /Labor simuliert kein WLAN/i,
+      {name: "WLAN-Lite: AP/Notebook gebaut, Funkphysik nicht", muster: /WLAN im Labor|WLAN-Lite|keine Funkphysik/i,
        pruefe: () => {
-         erwarte.gleich((Modell.TYPEN || []).filter(t => /^(ap|wlan|accesspoint)$/i.test(t)), [], "kein WLAN-Gerätetyp im Modell");
-         const treffer = [];
-         for (const ordner of ["sim", "cli"]) for (const n of fs.readdirSync(path.join(WURZEL, "src", ordner)).filter(x => x.endsWith(".js")))
-           if (/802\.11|\bWLAN\b|Funkzelle|Assoziation/i.test(quelle("src/" + ordner + "/" + n))) treffer.push(ordner + "/" + n);
-         erwarte.gleich(treffer, [], "WLAN/Funk in Sim oder CLI (Wiki sagt: nicht simuliert)");
+         erwarte.wahr((Modell.TYPEN || []).includes("ap"), "AP ist ein Gerätetyp");
+         erwarte.wahr((Modell.TYPEN || []).includes("notebook"), "Notebook ist ein Gerätetyp");
+         erwarte.wahr(typeof Sim !== "undefined" && Sim.wlan && typeof Sim.wlan.empfangen === "function", "Sim.wlan ist geladen");
+         const text = String((DATEN.wiki["lab.wlan"] || {}).abschnitte?.map(a => a.html).join(" ") || "");
+         erwarte.passt(text, /keine Funkphysik|kein 802\.1X|kein CAPWAP/i, "Wiki nennt die bewussten Grenzen");
        }},
       {name: "Betrieb: Syslog/Alarme/Sicherung nur beschrieben", muster: /Syslog-Server, Schwellwert-Alarme und Rückspielen einer Sicherung werden hier beschrieben und bewertet, nicht ausgeführt/i,
        pruefe: () => {

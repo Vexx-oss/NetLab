@@ -24,7 +24,7 @@
 UI.klassenraum = (() => {
   const ABDRUCK_LEER = "— — — — —";
   const START_FEHLER = "Kein Auftrag gefunden – frag deine Lehrkraft nach dem Code.";
-  const START_HINWEIS = "Auftragscode eintippen – der Auftrag öffnet sich wie aus dem Postfach.";
+  const START_HINWEIS = "Auftragscode eintippen – der Auftrag öffnet sich wie aus dem Postfach. 6 Zeichen (alt, NL-…) oder 8 Zeichen (v2, NL2-…).";
 
   /* Die API defensiv lesen: fehlt der Codec (Bereich A) noch, bleibt die Fläche ruhig statt zu werfen. */
   const api = () => { try { return (typeof Spiel !== "undefined" && Spiel.klassenraum) || null; } catch (e) { return null; } };
@@ -146,16 +146,24 @@ UI.klassenraum = (() => {
   const L = {};       /* die veränderlichen Behälter der Ansicht */
 
   function lehrerZeigen(c){
-    /* KLR-03 (§ 12.8): Der 6-Bit-Codec adressiert 58 der 76 Handtickets. Nur diese sind anwählbar –
-       sonst scheitert eine von vier Optionen erst nach dem Klick. Quelle ist die Codec-Tabelle selbst. */
+    /* KLR-03 (§ 12.8, Fassung 4.1 § 35): Seit dem v2-Codec sind ALLE Handtickets anwählbar –
+       die eingefrorenen 58 weiter per 6-Zeichen-Code (NL-…), die übrigen per 8-Zeichen-Code
+       (NL2-…). Die Liste kommt aus der v2-Tabelle (volle Ticketliste, wachsend); fehlt sie,
+       bleibt die eingefrorene v1-Tabelle der ehrliche Rückfall. */
     const alle = (typeof Spiel.ticketReihe === "function" ? Spiel.ticketReihe() : []);
+    const tab2 = kann("tabellenV2") ? ruf("tabellenV2") : null;
     const tab = kann("tabellen") ? ruf("tabellen") : null;
-    const ids = tab && tab.auftraege && Array.isArray(tab.auftraege.ids) ? tab.auftraege.ids : null;
+    const voll = tab2 && tab2.auftraege && Array.isArray(tab2.auftraege.ids) ? tab2.auftraege.ids : null;
+    const alt = tab && tab.auftraege && Array.isArray(tab.auftraege.ids) ? tab.auftraege.ids : null;
+    const ids = voll || alt;
     const auftraege = (ids ? ids.map(id => alle.find(t => t.id === id)).filter(Boolean) : alle)
       .map(t => h("option", {value: "id:" + t.id}, t.titel || t.id));
+    const altZahl = tab2 && tab2.v1 && tab2.v1.auftraege ? tab2.v1.auftraege.laenge : (alt ? alt.length : 0);
     const formatgrenze = ids
-      ? "Formatgrenze: " + ids.length + " von " + alle.length + " Aufträgen sind per Klassenraum-Code adressierbar (6 Bit); der Formatwechsel kommt erst mit 3.1."
-      : "";
+      ? (ids.length > altZahl
+          ? "Code-Format: alle " + ids.length + " Aufträge sind adressierbar – " + altZahl + " als 6 Zeichen (alt, NL-…), die übrigen " + (ids.length - altZahl) + " als 8 Zeichen (v2, NL2-…)."
+          : "Code-Format: alle " + ids.length + " Aufträge sind per 6 Zeichen (NL-…) adressierbar.")
+      : (alt ? "Formatgrenze: " + alt.length + " von " + alle.length + " Aufträgen sind per 6 Zeichen adressierbar; der v2-Codec fehlt in dieser Fassung." : "");
     const fertigkeiten = (kann("tauglicheFertigkeiten") ? ruf("tauglicheFertigkeiten") : []) || [];
     L.auftrag = h("select", {class: "kl-feld", "aria-label": "Auftrag"});
     L.auftrag.append(...auftraege, ...(fertigkeiten.length
@@ -533,14 +541,14 @@ UI.klassenraum = (() => {
   const A = {};
 
   function schuelerZeigen(c){
-    A.code = h("input", {type: "text", class: "kl-feld", placeholder: "NL-4F7K-2Q", spellcheck: "false",
+    A.code = h("input", {type: "text", class: "kl-feld", placeholder: "NL-4F7K-2Q oder NL2-…", spellcheck: "false",
       autocomplete: "off", autocapitalize: "characters", "aria-label": "Auftragscode"});
     A.platz = h("input", {type: "text", class: "kl-feld", inputmode: "numeric", maxlength: "2", "aria-label": "Platz",
       placeholder: "0"});
-    A.hinweis = hinweisZeile("kl-hinweis", "Kein Auftrag offen – tippe den Code ein, den deine Lehrkraft ansagt.");
+    A.hinweis = hinweisZeile("kl-hinweis", "Kein Auftrag offen – tippe den Code ein, den deine Lehrkraft ansagt. 6 Zeichen (alt, NL-…) oder 8 Zeichen (v2, NL2-…).");
     A.abdruck = h("span", {class: "kl-code"}, ABDRUCK_LEER);
     const form = h("form", {class: "kl-form", onsubmit: e => { e.preventDefault(); schuelerOeffnen(); }},
-      hinweisZeile("kl-etikett", "Auftragscode"), A.code,
+      hinweisZeile("kl-etikett", "Auftragscode (6 oder 8 Zeichen)"), A.code,
       hinweisZeile("kl-etikett", "Platz"), A.platz,
       h("button", {type: "submit", class: "knopf knopf-haupt kl-knopf"}, "Auftrag öffnen"));
     c.replaceChildren(h("div", {class: "kl-schueler"},
@@ -555,7 +563,7 @@ UI.klassenraum = (() => {
   function schuelerWieder(){ if (A.hinweis) schuelerFuellen(); }
 
   function schuelerHinweis(text, ok){
-    A.hinweis.textContent = text || "Kein Auftrag offen – tippe den Code ein, den deine Lehrkraft ansagt.";
+    A.hinweis.textContent = text || "Kein Auftrag offen – tippe den Code ein, den deine Lehrkraft ansagt. 6 Zeichen (alt, NL-…) oder 8 Zeichen (v2, NL2-…).";
     markieren(A.code, !ok && !!text);
   }
   function schuelerFuellen(){
@@ -699,12 +707,12 @@ UI.klassenraum = (() => {
 
   /* ---------------- Anmeldung: EIN Start-Haken (B § 1.2) ---------------- */
   (UI.startHaken ||= []).push(() => {
-    UI.app.registrieren("klassenraum", {titel: "Klasse", symbol: "kunden", zeigen: lehrerZeigen, wieder: lehrerWieder});
+    UI.app.registrieren("klassenraum", {titel: "Lehrkraft", symbol: "kunden", zeigen: lehrerZeigen, wieder: lehrerWieder});
     UI.app.registrieren("mitarbeit", {titel: "Auftrag", symbol: "akte", zeigen: schuelerZeigen, wieder: schuelerWieder});
     UI.app.einstellungAbschnitt("Klassenraum", abschnitt);
-    for (const e of ["ansicht", "zustand-geaendert", "spiel-geladen"]) Bus.an(e, () => { try { startEinhaengen(); } catch (err) { console.error("Klassenraum-Zeile", err); } });
     Bus.an("klassenraum", d => { try { ergebnisToast(d); } catch (err) { console.error("Klassenraum-Code", err); } });
-    startEinhaengen();
+    /* 4.2: Der Auftragscode hängt nicht mehr am Dashboard. Er lebt in „Lehrkraft“ und im
+       Schülerpunkt „Auftrag“ – die Startseite bleibt für alle gleich. */
   });
 
   return {ampel, zerlegen, dauerText, sterneText, oeffnen, startZeile, startEinhaengen, ergebnisToast,

@@ -128,7 +128,7 @@ Spiel.zieleLive = function(inst){
    Druckfreigabe/Port 445) und der Drucker als Endgerät waren NIE Regression, obwohl viele Tickets genau
    Dienst- und Druckerziele haben. Seit 2.1 S3 prüft sie zusätzlich DIENSTE und Drucker – aus vorhandenen
    Feldern (running.dienste, if.eth0), KEINE neue Datenform (Architektur § 17.2). */
-Spiel.HOSTTYPEN = {pc: true, server: true, nas: true};
+Spiel.HOSTTYPEN = {pc: true, server: true, nas: true, notebook: true};
 Spiel.REGRESSION_MAX = 90;                    /* Dienstziele + ICMP-Paare (vorher 45 reine ICMP-Paare) */
 
 /* ICMP-Paare (Alt-Form, für gespeicherte Instanzen und Rückwärtskompatibilität). */

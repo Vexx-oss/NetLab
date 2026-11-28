@@ -25,6 +25,24 @@ Spiel.akte.stern = function(inst, n){
 };
 Spiel.akte.schicht = code => (code && typeof Sim !== "undefined" && Sim.GRUENDE[code] && Sim.GRUENDE[code].schicht) || null;
 
+/* Welcher OSI-Schicht gehört eine Terminal-Messung? Das ist keine Bewertung, sondern die Einordnung
+   des Werkzeugs: ipconfig prüft Adressen (3), show vlan den Switch (2), nslookup den Namen (7).
+   Unbekannte Befehle bleiben ehrlich ohne Schicht. */
+Spiel.akte.SCHICHT_BEFEHL = [
+  [/\b(show\s+(ip\s+route|ipv6\s+route|ip\s+interface|ipv6\s+interface|ip\s+arp|ipv6\s+neighbors)|route\s+print)\b/i, 3],
+  [/\b(ipconfig|ifconfig|get-netipconfiguration|ip\s+(-6\s+)?(a|addr|address))\b/i, 3],
+  [/\b(ping6?|tracert|traceroute|pathping)\b/i, 3],
+  [/\b(show\s+(vlan|interfaces|mac|spanning-tree|etherchannel|cdp|lldp)|switchport|arp\s+-a)\b/i, 2],
+  [/^(nslookup|dig|host|resolve-dnsname)\b/i, 7],
+  [/\b(curl|wget|http)\b/i, 7],
+  [/\b(telnet|test-netconnection|ss\b|netstat|nc\b)\b/i, 4],
+];
+Spiel.akte.schichtVonBefehl = function(befehl){
+  const text = String(befehl == null ? "" : befehl);
+  for (const [muster, schicht] of Spiel.akte.SCHICHT_BEFEHL) if (muster.test(text)) return schicht;
+  return null;                    /* z. B. show running-config: Dokumentation, keine Schichtmessung */
+};
+
 /* Ping → Karte. Befund wie die Windows-Ausgabe, Grund/Schicht aus der Trace (nur Einstieg zeigt sie). */
 Spiel.akte.ausPing = function(inst, {von, nach, ergebnis, netz}){
   if (!ergebnis) return null;
@@ -43,14 +61,15 @@ Spiel.akte.ausPing = function(inst, {von, nach, ergebnis, netz}){
   else befund = "Zeitüberschreitung – keine Antwort";
   const ziel = nach && netz.geraete[nach] ? name(nach) : String(nach || "?");
   return Spiel.akte.hinzu(inst, {art: "ping", von, nach, titel: `Ping ${name(von)} → ${ziel}`, befund, ok: ok > 0 && ok === n,
-    grund: ok === n ? null : grund, schicht: ok === n ? null : Spiel.akte.schicht(grund)});
+    grund: ok === n ? null : grund, schicht: Spiel.akte.schicht(grund) || 3});
 };
 /* Terminalbefehl (Phase C) → Karte: „PC-Kasse: ipconfig“ · Befund aus der CLI */
 Spiel.akte.ausBefehl = function(inst, {geraet, befehl, befund, ok, netz}){
   netz = netz || inst.netz;
   const name = (netz.geraete[geraet] && netz.geraete[geraet].name) || geraet;
   const kurz = String(befehl).replace(/\s+/g, " ").slice(0, 48);
-  return Spiel.akte.hinzu(inst, {art: "befehl", von: geraet, nach: kurz, titel: `${name}: ${kurz}`, befund, ok: !!ok});
+  return Spiel.akte.hinzu(inst, {art: "befehl", von: geraet, nach: kurz, titel: `${name}: ${kurz}`, befund, ok: !!ok,
+    schicht: Spiel.akte.schichtVonBefehl(befehl)});
 };
 /* Ausgeführte Terminalbefehle je Auftrag (Ziel „befehl“, Abzeichen „Von unten nach oben“) */
 Spiel.befehle = {};

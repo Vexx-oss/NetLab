@@ -703,51 +703,6 @@ html[data-theme="pulsar"] .hb-zeile small{
 }
 
 /* ============================================================================
-   9 · Sitzung und Klassenraum: Protokollzeilen statt Karten
-   ============================================================================ */
-
-html[data-theme="pulsar"] .hb-sz{
-  grid-template-columns:56px 1fr auto;
-  padding:var(--p-3) 0 var(--p-3) var(--p-4);
-  border-top:var(--hud-linie) solid var(--line);
-  border-left:2px solid color-mix(in srgb, var(--line-2) 70%, transparent);
-}
-
-html[data-theme="pulsar"] .hb-sz:first-of-type{
-  border-top:0;
-}
-
-html[data-theme="pulsar"] .hb-sz time{
-  font:600 var(--fs-1)/1 var(--mono);
-  letter-spacing:.06em;
-  color:var(--faint);
-}
-
-html[data-theme="pulsar"] .hb-sz b{
-  font-weight:700;
-  color:var(--ink);
-}
-
-html[data-theme="pulsar"] .hb-sz small{
-  color:var(--faint);
-}
-
-html[data-theme="pulsar"] .hb-sz em{
-  font:600 var(--fs-1)/1 var(--mono);
-  font-style:normal;
-  letter-spacing:.06em;
-  color:var(--accent);
-}
-
-html[data-theme="pulsar"] .hb-klasse-zeile .knopf{
-  border-radius:var(--radius-xs);
-}
-
-html[data-theme="pulsar"] .hb-klasse-hinweis{
-  color:var(--faint);
-}
-
-/* ============================================================================
    10 · Lagebild: Messfeld mit Knotenchips
    ============================================================================ */
 
@@ -1754,7 +1709,7 @@ html[data-theme="pulsar"] .ansicht .hb-panel-titel{
   text-transform:none;
 }
 
-html[data-theme="pulsar"] .ansicht :is(.hb-kicker,.hb-serie,.hb-sz time,.hb-sz em){
+html[data-theme="pulsar"] .ansicht :is(.hb-kicker,.hb-serie){
   text-transform:none;
   letter-spacing:.04em;
   font-family:var(--body);
@@ -1881,13 +1836,13 @@ html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-hero h1, .hb-karte h3, .hb-
 html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-hero-lead, .hb-hero-kunde, .hb-hero-meta, .hb-hero-meta span){
   color:var(--muted);
 }
-html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
+html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
   background:var(--accent);
   background-image:none;
   color:var(--accent-ink);
   border-color:color-mix(in srgb, var(--accent) 78%, var(--line));
 }
-html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
+html[data-theme="pulsar"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
   color:var(--ink);
   border-color:var(--line-2);
 }

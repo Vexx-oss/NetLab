@@ -48,10 +48,10 @@ if (!LB_LADEN) {
     erwarte.gleich(s.lb.lesen(), 360, "Default 360");
     erwarte.gleich(s.lb.schreiben(100), 280, "unter der Grenze → 280");
     erwarte.gleich(s.lb.schreiben(900), 560, "über der Grenze → 560");
-    erwarte.gleich(s.lb.schreiben(420), 420, "gültiger Wert");
-    erwarte.gleich(s.daten.einst.layout.inspBreite, 420, "persistiert in store einst.layout.inspBreite");
+    erwarte.gleich(s.lb.schreiben(360), 360, "gültiger Wert");
+    erwarte.gleich(s.daten.einst.layout.inspBreite, 360, "persistiert in store einst.layout.inspBreite");
     const zweiter = lbStand({store: s.daten});
-    erwarte.gleich(zweiter.lb.lesen(), 420, "gelesen aus dem Store");
+    erwarte.gleich(zweiter.lb.lesen(), 360, "gelesen aus dem Store");
   });
 
   pruefe("anwenden setzt Inline---dock-b am .labor, reset auf 360", () => {

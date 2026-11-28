@@ -9,6 +9,51 @@ Zweig: `ausbau-1.2` (Standardzweig). Tags: `endversion-1.0`, `v1.1`, `v1.2.0`–
 
 ---
 
+## 4.1.0 — CCNA-Kern schließen: WLAN-Lite, IPv6-Routing/SLAAC, Codec v2 (2026-11-28)
+
+**Was diese Fassung wird.** 4.1 schließt die drei Lücken, die 4.0 ausdrücklich offen ließ:
+Funkstrecke, IPv6 über Router hinweg und ein Klassenraum-Code für **alle** Handtickets. Die
+Zahlen (Tests, Module, Einzeldatei, Inhalte) stehen ausschließlich in [`STAND.md`](STAND.md).
+
+**WLAN-Lite (Vertrag § 33).** Neuer Gerätetyp `ap` mit genau einer Kabel- und einer Funkseite,
+`notebook` mit SSID und PSK. Der AP ist eine Brücke: Frames vom Notebook werden mit dem VLAN der
+SSID getaggt und über den Trunk geschickt, Frames aus dem Tag gehen ungetaggt zurück. WPA2-PSK
+wird bei der Assoziation geprüft (`WLAN_AUTH`), eine unbekannte SSID meldet `WLAN_SSID`, ein
+VLAN, das der Uplink nicht trägt, `WLAN_VLAN`. Kein 802.1X/RADIUS, kein CAPWAP, keine
+Funkphysik, kein Roaming – das steht so im Wiki. Drei Injektoren (PSK, SSID, Gäste-ACL), ein
+Training und zwei Handtickets belegen die Wirkung.
+
+**IPv6-Routing und SLAAC (Vertrag § 34).** `router.running.routen6` trägt statische Routen,
+`ipv6 route <netz>/<präfix> <next-hop|schnittstelle> [ad]` schreibt sie, `show ipv6 route` zeigt
+`C`, `L` und `S`. Router mit `ipv6 unicast-routing` leiten weiter (längstes Präfix, AD, NDP zum
+Next Hop, Hop Limit −1); ein fehlender Weg meldet `NO_IP6_ROUTE`. `ipv6 nd ra` bewirbt das /64,
+`ipv6 address autoconfig` schaltet SLAAC am Host; die Adresse entsteht per EUI-64, das Gateway
+kommt aus dem RA, ein fehlendes RA meldet `RA_MISSING`. Zwei Handtickets (fehlende Route,
+SLAAC ohne RA) und ein eigener Test prüfen Ping über zwei Router, RA/SLAAC und den
+running-config-Roundtrip. **Nicht** gebaut: DHCPv6, ACL6, OSPFv3, Prefix-Delegation,
+Privacy Extensions.
+
+**Classroom-Codec v2 (Vertrag § 35).** `NL2-XXXX-XXXX` adressiert mit 12 Bit alle Handtickets
+(6 Nutzlastzeichen, 30-Bit-Rahmen, 2 Prüfzeichen); v1 (`NL-XXXX-XX`, 58 eingefrorene Aufträge)
+bleibt byte-gleich gültig. Der Decoder erkennt das Format an Präfix und Länge; gemischte
+Sitzungen mit v1 und v2 sind getestet.
+
+**Geführte OSI-Diagnose (4.1).** Die „Schichtentreppe“ mit nackten Zahlen ist ersetzt: Die
+Einsatzakte zeigt alle sieben OSI-Schichten mit Name, Alltagsfrage und typischem Werkzeug, dazu die
+Zahl der stützenden Beweise. Terminal-Messungen werden automatisch eingeordnet (`ipconfig` → 3,
+`show vlan` → 2, `nslookup` → 7, `Test-NetConnection -Port` → 4); die unterste unbelegte Schicht ist
+als „als Nächstes“ markiert, darunter steht der konkrete nächste Blick samt Werkzeug. Ein
+aufklappbarer Profi-Workflow und der Leitfaden-Impuls erklären dieselbe Methode: von unten nach oben,
+jede Messung ein Beweis, dann Hypothese und Gegenprobe.
+
+**Oberfläche und Qualität (Runde 4.1).** Ebenen-Wechsler in der Statuszeile (auch 720/960),
+Dock unter 1100 px standardmäßig geschlossen mit sichtbarem „Inspektor“-Knopf, Werkzeugleiste
+bei 720 px wieder erreichbar, Flugschreiber-Text ohne Klemme, Prüfungs-Dashboard mit vier
+Statuskarten, Lehrplan-Lücke als eine Zeile, Projekt ohne Doppelnummerierung. Die QS lief als
+eigenes Team mit Screenshots bei 1440/1366/960/720; offene Befunde sind als P2 dokumentiert.
+
+---
+
 ## 4.0.0 — Prüfungsreif: IPv6, OSPF, STP, AP1/AP2, Lehrplan (2026-11-28)
 
 **Was diese Fassung wird.** NetLab wird vom IPv4-Störungssimulator zum prüfungsreifen Lernlabor:

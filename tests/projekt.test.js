@@ -21,7 +21,7 @@ gruppe("Projektmappe 4.0: Phasen, Rubrik und Bewertung", () => {
   pruefe("Acht Phasen in der verbindlichen Reihenfolge, zusammen 100 Punkte", () => {
     const titel = P().phasen().map(p => p.titel);
     erwarte.gleich(titel, ["Lastenheft", "Pflichtenheft", "Nutzwertanalyse", "Kalkulation und Angebot",
-      "Umsetzung", "Dokumentation", "Präsentation (15 Minuten)", "Fachgespräch (20 Minuten)"], "Reihenfolge und Titel");
+      "Umsetzung", "Dokumentation", "Präsentation", "Fachgespräch"], "Reihenfolge und Titel");
     erwarte.gleich(P().phasen().length, 8, "acht Phasen");
     erwarte.gleich(P().gesamtPunkte(), 100, "100 Punkte gesamt");
     erwarte.gleich(summe(P().phasen()), 100, "Summe der Phasenpunkte");

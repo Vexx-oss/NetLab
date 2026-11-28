@@ -104,26 +104,25 @@ UI.konsole = (() => {
     if (!g) { container.append(h("p", {class: "ko-leer"}, "Dieses Gerät gibt es nicht mehr.")); return; }
     K.S = sitzungHolen(netz, id, verlauf || UI.labor?.verlauf || null);
 
+    K.gruppen = []; K.offeneGruppe = null; K.nurFehler = false;
     K.ausgabeEl = h("div", {class: "ko-ausgabe"});
+    K.leerEl = h("p", {class: "ko-kein-treffer", hidden: true}, "Keine Zeile passt zum Filter.");
     K.promptEl = h("span", {class: "ko-prompt"});
     K.eingabeEl = h("textarea", {class: "ko-eingabe", rows: "1", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
       "aria-label": K.linux ? "Befehl für das Terminal" : K.host ? "Befehl für die Eingabeaufforderung" : "IOS-Befehl eingeben", wrap: "off"});
     K.notizEl = h("div", {class: "ko-notiz", hidden: true});
     K.schirmEl = h("div", {class: "ko-schirm", role: "log", "aria-label": `Konsole ${g.name}`, tabindex: "-1"},
-      K.ausgabeEl, K.notizEl, h("div", {class: "ko-zeile"}, K.promptEl, K.eingabeEl));
+      K.ausgabeEl, K.leerEl, K.notizEl, h("div", {class: "ko-zeile"}, K.promptEl, K.eingabeEl));
+    K.werkzeugeEl = werkzeuge(K);
     K.vorschlagEl = h("div", {class: "ko-vorschlag", hidden: true});
     K.hilfeEl = h("div", {class: "hl-huelle", hidden: true});          /* Streifen: UI.hilfe zeichnet hinein */
-    const hilfe = K.host
-      ? [h("kbd", {}, "↑"), h("kbd", {}, "↓"), " Verlauf · ", h("kbd", {}, "Tab"), " ergänzt",
-         h("span", {class: "ko-hilfe-bsp"}, " · z. B. ", h("code", {}, K.linux ? "ip a" : "ipconfig"), ", ", h("code", {}, K.linux ? "ping -c 4 192.168.1.1" : "ping 192.168.1.1"))]
-      : [h("kbd", {}, "?"), " zeigt Möglichkeiten · ", h("kbd", {}, "Tab"), " ergänzt · ", h("kbd", {}, "↑"), h("kbd", {}, "↓"), " Verlauf · ", h("kbd", {}, "Strg"), "+", h("kbd", {}, "Z"), " verlässt die Konfiguration"];
     const kopf = h("div", {class: "ko-kopf"},
       h("span", {class: "ko-titel"}, K.linux ? `Terminal · ${g.name}` : K.host ? `Eingabeaufforderung · ${g.name}` : `Konsole · ${g.name}`, h("span", {class: "ko-art"}, K.linux ? "Linux-artig (bash)" : K.host ? "Windows-artig" : "IOS-ähnlich")),
-      h("button", {type: "button", class: "ko-knopf", title: "Bildschirm leeren (Verlauf bleibt)", onclick: () => { K.S.bloecke = []; K.ausgabeEl.replaceChildren(); K.eingabeEl.focus(); }}, "Leeren"));
-    container.append(kopf, K.schirmEl, K.vorschlagEl, K.hilfeEl, h("div", {class: "ko-hilfe"}, hilfe));
+      h("button", {type: "button", class: "ko-knopf", title: "Bildschirm leeren (Verlauf bleibt)", onclick: () => { K.S.bloecke = []; K.ausgabeEl.replaceChildren(); K.gruppen = []; K.offeneGruppe = null; filterAnwenden(K); K.eingabeEl.focus(); }}, "Leeren"));
+    container.append(kopf, K.werkzeugeEl, K.schirmEl, K.vorschlagEl, K.hilfeEl, hilfeDetails(K));
 
-    for (const b of K.S.bloecke) K.ausgabeEl.append(blockEl(b));
-    if (!K.S.bloecke.length) begruessung(K, g);
+    if (K.S.bloecke.length) ausgabeZeichnen(K);
+    else begruessung(K, g);
 
     K.eingabeEl.value = K.S.entwurf || "";
     K.eingabeEl.addEventListener("keydown", e => taste(K, e));
@@ -167,34 +166,156 @@ UI.konsole = (() => {
     K.eingabeEl.disabled = aus;
     K.container.classList.toggle("ist-aus", aus);
     K.promptEl.textContent = aus ? "" : promptText(K);
-    if (aus && !K.ausHinweis) { K.ausHinweis = true; block(K, "info", g ? "Das Gerät ist ausgeschaltet. Schalte es im Inspektor ein (Übersicht)." : "Das Gerät gibt es nicht mehr."); }
+    if (aus && !K.ausHinweis) { K.ausHinweis = true; K.offeneGruppe = null; block(K, "info", g ? "Das Gerät ist ausgeschaltet. Schalte es im Inspektor ein (Übersicht)." : "Das Gerät gibt es nicht mehr."); }
     if (!aus) K.ausHinweis = false;
   }
 
-  /* ---------- Ausgabe ---------- */
+  /* ---------- Werkzeuge über der Ausgabe: suchen, nur Fehler, kopieren, ans Ende ------- */
+  function werkzeuge(K){
+    K.sucheEl = h("input", {type: "search", class: "ko-suche", placeholder: "Ausgabe durchsuchen …",
+      "aria-label": "Ausgabe der Konsole durchsuchen", autocomplete: "off", spellcheck: "false"});
+    K.sucheEl.addEventListener("input", () => filterAnwenden(K, null, true));
+    K.sucheEl.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;                                       /* Esc im Suchfeld = Filter weg, zurück zur Eingabe */
+      e.preventDefault();
+      K.sucheEl.value = ""; filterAnwenden(K);
+      K.eingabeEl.focus({preventScroll: true});
+    });
+    const fehlerKnopf = h("button", {type: "button", class: "ko-knopf", "aria-pressed": "false",
+      title: "Nur Befehle mit Fehlern zeigen",
+      onclick: e => {
+        K.nurFehler = !K.nurFehler;
+        fehlerKnopf.setAttribute("aria-pressed", String(K.nurFehler));
+        filterAnwenden(K);
+        if (e.detail) K.eingabeEl.focus({preventScroll: true});   /* Mausklick: weiter tippen wie gewohnt */
+      }}, "Nur Fehler");
+    K.kopierKnopf = h("button", {type: "button", class: "ko-knopf", title: "Sichtbare Ausgabe kopieren",
+      onclick: e => { kopieren(K); if (e.detail) K.eingabeEl.focus({preventScroll: true}); }}, "Kopieren");
+    const endeKnopf = h("button", {type: "button", class: "ko-knopf", title: "Zum Ende der Ausgabe springen",
+      "aria-label": "Zum Ende der Ausgabe springen", onclick: () => { runter(K); K.eingabeEl.focus({preventScroll: true}); }}, "Ans Ende");
+    return h("div", {class: "ko-werkzeuge", role: "group", "aria-label": "Werkzeuge der Konsole"},
+      K.sucheEl, fehlerKnopf, K.kopierKnopf, endeKnopf);
+  }
+  async function kopieren(K){
+    const text = K.gruppen.filter(g => !g.hidden).map(g => String(g._text || "").replace(/^\n+|\n+$/g, "")).filter(Boolean).join("\n\n");
+    const knopf = K.kopierKnopf;
+    if (!text) knopf.textContent = "Nichts zu kopieren";
+    else knopf.textContent = (typeof UI.kopieren === "function" && await UI.kopieren(text)) ? "Kopiert ✓" : "Kopieren fehlgeschlagen";
+    clearTimeout(K.kopierZeit);
+    K.kopierZeit = setTimeout(() => { if (knopf.isConnected) knopf.textContent = "Kopieren"; }, 1600);
+  }
+  /* Ruhige, einklappbare Hilfezeile (Beispiele/Vorlagen stehen im Dock-Terminal, terminal.js). */
+  function hilfeDetails(K){
+    const inhalt = [h("kbd", {}, "Enter"), " führt aus · ", h("kbd", {}, "↑"), h("kbd", {}, "↓"), " Verlauf · ",
+      h("kbd", {}, "Tab"), " ergänzt"];
+    if (K.host) inhalt.push(" · ", h("kbd", {}, "Strg"), "+", h("kbd", {}, "C"), " bricht ab");
+    else inhalt.push(" · ", h("kbd", {}, "?"), " zeigt Befehle · ", h("kbd", {}, "Strg"), "+", h("kbd", {}, "Z"), " verlässt die Konfiguration");
+    return h("details", {class: "ko-hilfe"},
+      h("summary", {class: "ko-hilfe-kopf"}, "So funktioniert’s"),
+      h("p", {class: "ko-hilfe-text"}, inhalt));
+  }
+
+  /* ---------- Ausgabe: je Befehl eine Gruppe (Kopf = Befehlszeile, darunter die Ausgabe) ------- */
+  const SYSLOG = /^\s*%[A-Z0-9_]+-\d-[A-Z0-9_]+:/;
   function blockEl(b){
-    if (b.art === "echo") return h("div", {class: "ko-echo"}, h("span", {class: "ko-echo-prompt"}, b.prompt), b.text);
     if (b.art === "pakete") return h("div", {class: "ko-pakete"}, h("button", {type: "button", class: "ko-pakete-knopf", title: "Die Aufzeichnung dieses Befehls in der Simulation ansehen",
-      onclick: () => { UI.labor.zeigeTrace?.(b.trace, {quelle: "terminal", abspielen: false}); UI.labor.dock?.("sim"); }}, "Pakete ansehen ▸"));
+      onclick: () => { UI.labor.zeigeTrace?.(b.trace, {quelle: "terminal", abspielen: false}); UI.labor.simOeffnen?.(); }}, "Pakete ansehen ▸"));
     const el = h("pre", {class: "ko-block " + b.art});
     let vorherZeile = false;
-    for (const [i, z] of b.text.split("\n").entries()) {
+    for (const [i, z] of String(b.text || "").split("\n").entries()) {
       /* „   IPv4-Adresse  . . . . . . : 192.168.1.10“: eigene Zeile, deren Punkte im schmalen Terminal schrumpfen (Design § 20) */
       const p = b.art === "aus" && PUNKTE.exec(z);
       if (p) { el.append(h("span", {class: "ko-pz"}, h("span", {class: "ko-pz-name"}, p[1]), h("span", {class: "ko-pz-punkte", "aria-hidden": "true"}, p[2]), h("span", {class: "ko-pz-wert"}, p[3]))); vorherZeile = true; continue; }
       if (i && !vorherZeile) el.append("\n");
       vorherZeile = false;
       /* %SYS-5-CONFIG_I: … ist eine Protokollmeldung, kein Fehler – eigene, ruhigere Farbe */
-      el.append(/^\s*%[A-Z0-9_]+-\d-[A-Z0-9_]+:/.test(z) ? h("span", {class: "ko-syslog"}, z) : /^\s*%/.test(z) ? h("span", {class: "ko-fehlerzeile"}, z) : z);
+      el.append(SYSLOG.test(z) ? h("span", {class: "ko-syslog"}, z) : /^\s*%/.test(z) ? h("span", {class: "ko-fehlerzeile"}, z) : z);
     }
     return el;
   }
   const PUNKTE = /^(\s*[^.:\s][^.:]*?\s?)((?:\. ?){2,})(:.*)$/;
+  function textVonBlock(b){
+    if (!b) return "";
+    if (b.art === "echo") return (b.prompt || "") + b.text;
+    if (b.art === "pakete") return "";
+    return String(b.text || "");
+  }
+  function fehlerBlock(b){
+    if (!b || b.art === "echo" || b.art === "info" || b.art === "pakete") return false;
+    if (b.art === "fehler") return true;
+    return String(b.text || "").split("\n").some(z => /^\s*%/.test(z) && !SYSLOG.test(z));
+  }
+  /* Ein Befehl beginnt eine Gruppe; Hinweise ohne Befehl (Begrüßung, Neustart) stehen in einer ruhigen Systemgruppe. */
+  function gruppeNeu(K, b){
+    const abschnitt = h("section", {class: "ko-gruppe" + (b ? "" : " ko-gruppe-system")});
+    const ausgabe = h("div", {class: "ko-gruppe-ausgabe"});
+    abschnitt._ausgabe = ausgabe;
+    abschnitt._anzahl = b ? 1 : 0;
+    abschnitt._text = b ? textVonBlock(b) : "";
+    if (b) {
+      abschnitt._status = h("span", {class: "ko-status"}, "ok");
+      abschnitt.append(h("details", {class: "ko-gruppe-details", open: true},
+        h("summary", {class: "ko-gruppe-kopf", title: "Befehl und Ausgabe ein- oder ausklappen",
+          onclick: e => e.stopPropagation(), onmouseup: e => e.stopPropagation()},
+          h("span", {class: "ko-chevron", "aria-hidden": "true"}, "▸"),
+          h("span", {class: "ko-echo"}, h("span", {class: "ko-echo-prompt"}, b.prompt), b.text),
+          abschnitt._status),
+        ausgabe));
+    } else abschnitt.append(ausgabe);
+    return abschnitt;
+  }
+  function fehlerMarkieren(g){
+    if (!g || g.classList.contains("ist-fehler")) return;
+    g.classList.add("ist-fehler");
+    if (g._status) g._status.textContent = "Fehler";
+  }
+  function blockAnzeigen(K, b){
+    if (b.art === "echo") {
+      K.offeneGruppe = gruppeNeu(K, b);
+      K.gruppen.push(K.offeneGruppe);
+      K.ausgabeEl.append(K.offeneGruppe);
+      if (b.fehler) fehlerMarkieren(K.offeneGruppe);
+    } else {
+      if (!K.offeneGruppe) {
+        K.offeneGruppe = gruppeNeu(K, null);
+        K.gruppen.push(K.offeneGruppe);
+        K.ausgabeEl.append(K.offeneGruppe);
+      }
+      const el = blockEl(b);
+      K.offeneGruppe._ausgabe.append(el);
+      K.offeneGruppe._anzahl++;
+      K.offeneGruppe._text += "\n" + textVonBlock(b);
+      if (fehlerBlock(b)) fehlerMarkieren(K.offeneGruppe);
+    }
+    if (!K.replay) filterAnwenden(K, K.offeneGruppe);
+  }
+  function filterAnwenden(K, nur, aufklappen){
+    const text = String(K.sucheEl ? K.sucheEl.value : "").trim().toLowerCase();
+    for (const g of K.gruppen) {
+      if (nur && g !== nur) continue;
+      const an = (!K.nurFehler || g.classList.contains("ist-fehler")) && (!text || String(g._text || "").toLowerCase().includes(text));
+      g.hidden = !an;
+      if (aufklappen && text) { const d = g.querySelector("details"); if (d && an) d.open = true; }   /* Treffer aufklappen, Zugeklapptes bleibt zu */
+    }
+    if (K.leerEl) K.leerEl.hidden = !(K.gruppen.length && K.gruppen.every(g => g.hidden));
+  }
+  function ausgabeZeichnen(K){
+    K.ausgabeEl.replaceChildren(); K.gruppen = []; K.offeneGruppe = null; K.replay = true;
+    for (const b of K.S.bloecke) blockAnzeigen(K, b);
+    K.replay = false;
+    filterAnwenden(K);
+  }
   function block(K, art, text, prompt){
     const b = art === "echo" ? {art, text, prompt} : art === "pakete" ? {art, trace: text} : {art, text: String(text).replace(/\n$/, "")};
     K.S.bloecke.push(b);
-    if (K.S.bloecke.length > MAX_BLOECKE) { K.S.bloecke.splice(0, K.S.bloecke.length - MAX_BLOECKE); K.ausgabeEl.firstChild?.remove(); }
-    K.ausgabeEl.append(blockEl(b));
+    blockAnzeigen(K, b);
+    /* Älteste Gruppen fallen weg, solange der Puffer zu groß ist (die Gruppe zählt ihre Blöcke mit). */
+    while (K.S.bloecke.length > MAX_BLOECKE && K.gruppen.length > 1) {
+      const alt = K.gruppen.shift();
+      K.S.bloecke.splice(0, Math.max(0, alt._anzahl || 0));
+      alt.remove();
+    }
+    return b;
   }
   const runter = K => { K.schirmEl.scrollTop = K.schirmEl.scrollHeight; };
   function groesse(K){
@@ -205,7 +326,7 @@ UI.konsole = (() => {
   /* ---------- Ausführen ---------- */
   function ausfuehren(K, zeile){
     const c = cli(), S = K.S;
-    block(K, "echo", zeile, promptText(K));
+    const echo = block(K, "echo", zeile, promptText(K));
     if (!c) { block(K, "info", "Die Konsole ist in dieser Fassung noch nicht verfügbar."); hilfeStreifen(K, null); return; }
     if (!S.sitzung) { sitzungHolen(K.netz, K.id, S.verlauf); if (!S.sitzung) { block(K, "fehler", "% Keine Sitzung: " + (S.fehler || "unbekannter Fehler")); hilfeStreifen(K, null); return; } }
     if (zeile.trim() && S.frage == null && S.hist[S.hist.length - 1] !== zeile) { S.hist.push(zeile); if (S.hist.length > MAX_VERLAUF) S.hist.shift(); }
@@ -221,6 +342,7 @@ UI.konsole = (() => {
       S.frage = aus.slice(i + 1); aus = aus.slice(0, i + 1);
     }
     if (aus.replace(/\n+$/, "")) block(K, "aus", aus);
+    if (r && r.fehler) { echo.fehler = true; fehlerMarkieren(K.offeneGruppe); }   /* Status im Gruppenkopf, auch nach Neuöffnen */
     /* Phase C: Paket auf der Fläche abspielen (die Simulation frischt sich nur auf), Link zur Aufzeichnung, Beweis für die Akte */
     if (r && r.trace && UI.labor.netz === K.netz) { try { UI.labor.zeigeTrace(r.trace, {quelle: "terminal", wechseln: false}); } catch (e) { console.error(e); } block(K, "pakete", r.trace); }
     if (r && zeile.trim()) Bus.senden("befehl", {netz: K.netz, id: K.id, befehl: zeile.trim(), ergebnis: r});
@@ -328,7 +450,7 @@ UI.konsole = (() => {
      Baustein fehlt (Testfassung ohne Daten), greift CLI.vorschlag als Rückfall. */
   function vorschlag(K, letzterFehler){
     const c = cli(), el = K.vorschlagEl;
-    el.hidden = true; el.replaceChildren(); K.container.classList.remove("ko-mit-vorschlag");
+    el.hidden = true; el.replaceChildren();
     if (!c || !K.S.sitzung || K.eingabeEl.disabled) return;
     const S = K.S;
     const ausSpielHilfe = typeof Spiel !== "undefined" && Spiel.hilfe && typeof Spiel.hilfe.passend === "function" &&
@@ -347,7 +469,7 @@ UI.konsole = (() => {
     if (!v) return;
     const befehl = typeof v === "string" ? v : v.befehl, text = typeof v === "string" ? null : (v.text || v.erklaerung);
     if (!befehl) return;
-    el.hidden = false; K.container.classList.add("ko-mit-vorschlag");     /* Beispiele unten wären doppelt */
+    el.hidden = false;
     el.append(h("span", {class: "ko-vorschlag-titel"}, "Vorschlag:"),
       h("button", {type: "button", class: "ko-vorschlag-knopf", title: "In die Eingabe übernehmen – Enter führt ihn aus",
         onclick: () => { K.eingabeEl.value = K.S.entwurf = befehl; groesse(K); K.eingabeEl.focus(); const n = befehl.length; K.eingabeEl.setSelectionRange(n, n); }},
@@ -361,7 +483,8 @@ UI.konsole = (() => {
     const nachricht = text || "— Sitzung neu gestartet —";
     S.bloecke.push({art: "info", text: nachricht});
     for (const K of OFFEN) if (K.netz === netz && K.id === id && K.container.isConnected) {
-      K.ausgabeEl.append(blockEl({art: "info", text: nachricht}));
+      K.offeneGruppe = null;                       /* eigene Hinweisgruppe, nicht Ausgabe des letzten Befehls */
+      blockAnzeigen(K, {art: "info", text: nachricht});
       sitzungHolen(netz, id, S.verlauf);
       zustand(K); hilfeUndVorschlag(K); runter(K);
     }

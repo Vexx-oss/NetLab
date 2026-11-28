@@ -58,7 +58,7 @@ UI.lernstand = (() => {
   }
 
   /* ---------- Kopf: Mikrolabel, Titel, Kontextzeile; rechts die Prüfungsreife ---------- */
-  function kopf(){
+  function kopf(reife){
     const i = stufeInfo(), s = spielstand();
     const teile = [];
     if (i) teile.push("Stufe " + i.stufe + " · " + i.name);
@@ -77,7 +77,7 @@ UI.lernstand = (() => {
         h("p", {class: "bn-lead lern-kontext"}, teile.join(" · ")),
         h("div", {class: "lern-kopf-aktionen"},
           h("button", {type: "button", class: "knopf klein geist lern-kopieren", title: "Spieltagebuch: kurze Auswertung zum Einfügen in einen Chat", onclick: () => auswertungKopieren()}, UI.symbol("auswertung", 16), " Auswertung kopieren"))),
-      pruefungsreife());
+      reife || null);
   }
 
   function reifeZeile(z){
@@ -145,7 +145,9 @@ UI.lernstand = (() => {
             onclick: e => feldMenue(e, f, s)},
             h("span", {class: "kk-form", "aria-hidden": "true"}),
             h("span", {class: "kk-name"}, f.zustand === "nebel" ? "?" : f.name),
-            h("small", {class: "kk-stufe"}, text));
+            /* Ungeübte Felder tragen keine sichtbare zweite Zeile: „neu"/„im Nebel" wiederholte
+               sich 16×. Der Text bleibt für Tests/Screenreader im DOM, wird aber ausgeblendet. */
+            h("small", {class: "kk-stufe" + (["nebel", "offen"].includes(f.zustand) && !fällig ? " kk-versteckt" : "")}, text));
         })));
     });
     const legende = ["offen", "angefangen", "gesehen", "geübt", "sicher", "gemeistert", "gemeistert ★", "fällig"].map(z => {
@@ -159,6 +161,7 @@ UI.lernstand = (() => {
         h("div", {},
           h("span", {class: "bn-kicker"}, "Kompetenzfelder"),
           h("h3", {class: "bn-titel"}, "Kompetenzkarte")),
+        h("p", {class: "bn-meta kk-hinweis"}, "? = noch nicht sichtbar – übe ein Nachbarfeld oder steig eine Stufe auf."),
         h("p", {class: "bn-meta kk-stand"}, k.sichtbar + " von " + k.gesamt + " Feldern sichtbar – der Nebel lichtet sich durch Üben und neue Stufen. Karriere-Stufe: Stufe " + stufeJetzt + ".")),
       h("div", {class: "kk-regionen"}, regionen),
       h("div", {class: "kk-legende"},
@@ -418,9 +421,13 @@ UI.lernstand = (() => {
   /* ---------- Die Ansicht ---------- */
   function lernstandAnsicht(c){
     if (!c || typeof c.replaceChildren !== "function") return c;
-    const kacheln = [naechsterKachel(), trainingKachel(), kompetenzkarte(), fehlerheft(), behaltenKachel(), pruefungKachel(), pruefung40Kachel(), abzeichenKachel(), dexKachel()].filter(Boolean);
+    /* Prüfungsreife steht auf breiten Fenstern oben rechts, auf schmalen erst nach den
+       Handlungskarten – sonst wechselt die Hauptsache mit der Fensterbreite (QC-Befund LS-2). */
+    const reifeKopf = pruefungsreife(); reifeKopf.classList.add("lern-reife-kopf");
+    const reifeGrid = pruefungsreife(); reifeGrid.classList.add("lern-reife-grid", "lern-voll");
+    const kacheln = [naechsterKachel(), trainingKachel(), reifeGrid, kompetenzkarte(), fehlerheft(), behaltenKachel(), pruefungKachel(), pruefung40Kachel(), abzeichenKachel(), dexKachel()].filter(Boolean);
     c.replaceChildren(h("div", {class: "kr-seite lern-seite"},
-      kopf(),
+      kopf(reifeKopf),
       h("div", {class: "bn-raster lern-raster"}, kacheln)));
     return c;
   }

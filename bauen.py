@@ -31,7 +31,7 @@ WEB = HIER / "web"
 LERNMOTOR_KOPIE = HIER / "fremd" / "lernmotor.js"
 # … und die Quelle daneben, falls die Spielhalle mit ausgecheckt ist (hat Vorrang).
 LERNMOTOR_QUELLE = HIER.parent / "FISI-Spielhalle" / "src" / "lernmotor.js"
-VERSION = "4.0.0"
+VERSION = "4.1.0"
 
 # EINE Quelle fuer die Modulliste: src/module.json. bauen.py, tests/run.js, tools/sim-stand.js,
 # tools/texte-messen.js und tools/stand.py lesen sie; eine neue Schicht oder Kopfdatei wird dort

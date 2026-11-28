@@ -6,9 +6,11 @@
      2) Wiki: 3 Seiten, Pflichtfelder, >=4 Abschnitte, Belege (RFC/BSI/IEEE/Wi-Fi), ehrliche Sim-Grenze,
      3) Minis 6/6/8 in Hausform; Denkhilfe je Mini (kein Lösungstext, keine Option, Stichwort NICHT auf
         der Wiki-Seite, Ausschnitt wörtlich aus der Aufgabe),
-     4) Trainings: lab.betrieb >=1, lab.ipv6/lab.wlan namentlich OHNE Training (§ 17.1), Szenario über
-        Spiel.instanzErstellen baubar, geraet aus den Injektoren GEMESSEN, quelle aus Wiki/Lehrtexten,
-     5) Injektoren: lab.betrieb über vorhandene Störungs-Injektoren gedeckt; ipv6/wlan ohne Schein-Injektor,
+     4) Trainings: lab.betrieb >=1, lab.wlan >=1 (WLAN-Lite, § 33), lab.ipv6 namentlich OHNE Training
+        (§ 17.1), Szenario über Spiel.instanzErstellen baubar, geraet aus den Injektoren GEMESSEN,
+        quelle aus Wiki/Lehrtexten,
+     5) Injektoren: lab.betrieb über vorhandene Störungs-Injektoren gedeckt; lab.wlan über WLAN-Lite
+        (echter Sim-Grund), ipv6 ohne Schein-Injektor,
      6) Rotation: 300 Züge Spiel.mini.naechstes() – alle 20 neuen Minis kommen wirklich vor.
    Reine Daten, kein DOM; deterministisch. */
 gruppe("S6a/S6b: IPv6, Betrieb, WLAN (O4)", () => {
@@ -81,7 +83,7 @@ gruppe("S6a/S6b: IPv6, Betrieb, WLAN (O4)", () => {
         erwarte.wahr(!!wikiSeite(z), id + ": siehe-Verweis hat eine Seite " + z);
       }
       /* Ehrliche Grenze: ein Abschnitt nennt sie ausdrücklich (§ 17.1). */
-      const grenze = (w.abschnitte || []).some(a => /Grenze|Im Labor/i.test(a.titel || "") && /inhaltlich|nicht paketweise|echte Systeme|nicht ausgeführt|kein WLAN|keine IPv6/i.test(a.html || ""));
+      const grenze = (w.abschnitte || []).some(a => /Grenze|Im Labor/i.test(a.titel || "") && /inhaltlich|nicht paketweise|nicht gebaut|echte Systeme|echtes Gerät|nicht ausgeführt|kein WLAN|keine IPv6/i.test(a.html || ""));
       erwarte.wahr(grenze, id + ": ehrliche Sim-Grenze fehlt");
     }
     /* Belege: IPv6 braucht RFC, WLAN IEEE/BSI/Wi-Fi (Quellen-Entscheidung Lead: Wi-Fi Alliance zulässig). */
@@ -128,25 +130,26 @@ gruppe("S6a/S6b: IPv6, Betrieb, WLAN (O4)", () => {
     erwarte.gleich(fehler.slice(0, 10), [], "Hausform/Denkhilfen-Fehler");
   });
 
-  pruefe("Trainings: lab.betrieb >=1 (baubar, geraet gemessen, quelle belegt), lab.ipv6/lab.wlan namentlich ohne Training", () => {
+  pruefe("Trainings: lab.betrieb und lab.wlan mit Training (baubar, geraet gemessen, quelle belegt), lab.ipv6 namentlich ohne", () => {
     const je = Object.fromEntries(NEU.map(id => [id, trainings().filter(t => t.skill === id).map(t => t.id)]));
     erwarte.wahr(je["lab.betrieb"].length >= 1, "lab.betrieb hat ein Training");
+    erwarte.wahr(je["lab.wlan"].length >= 1, "lab.wlan hat mit WLAN-Lite ein Training (§ 33)");
     erwarte.gleich(je["lab.ipv6"], [], "lab.ipv6 OHNE Training (§ 17.1: kein Schein-Training)");
-    erwarte.gleich(je["lab.wlan"], [], "lab.wlan OHNE Training (§ 17.1: kein Schein-Training)");
-    const betrieb = trainings().filter(t => t.skill === "lab.betrieb");
     /* Geräteklasse aus den Injektoren messen – dieselbe Rechnung wie tests/daten-trainings.test.js. */
-    const klassen = new Set();
-    for (const inj of Object.values(Spiel.INJEKTOREN || {}).filter(i => (i.skills || []).includes("lab.betrieb"))) {
-      for (const name of inj.vorlagen || []) {
-        const V = (Spiel.vorlagen || {})[name];
-        if (!V) continue;
-        let w = null, kands = [];
-        try { w = V.bauen(Zufall(1), {}); } catch (e) { continue; }
-        try { kands = inj.passt(w.netz, w.rollen) || []; } catch (e) { kands = []; }
-        for (const k of kands) { const g = w.netz.geraete[k.geraet || k.key]; if (g && g.typ) klassen.add(Spiel.HOSTTYPEN[g.typ] ? "host" : g.typ); }
+    const klassenFuer = skill => {
+      const klassen = new Set();
+      for (const inj of Object.values(Spiel.INJEKTOREN || {}).filter(i => (i.skills || []).includes(skill))) {
+        for (const name of inj.vorlagen || []) {
+          const V = (Spiel.vorlagen || {})[name];
+          if (!V) continue;
+          let w = null, kands = [];
+          try { w = V.bauen(Zufall(1), {}); } catch (e) { continue; }
+          try { kands = inj.passt(w.netz, w.rollen) || []; } catch (e) { kands = []; }
+          for (const k of kands) { const g = w.netz.geraete[k.geraet || k.key]; if (g && g.typ) klassen.add(Spiel.HOSTTYPEN[g.typ] ? "host" : g.typ); }
+        }
       }
-    }
-    const soll = klassen.size === 0 ? null : (klassen.size === 1 ? [...klassen][0] : "alle");
+      return klassen;
+    };
     const bestand = skill => [...Object.values(DATEN.lehrtexte).filter(l => l.skill === skill).map(l => l.quelle || ""),
       (wikiSeite(skill) || {}).quelle || "", (wikiSeite(skill) || {}).belege || ""].join(" · ");
     const alt = {st: Spiel._st, einst: Spiel._einst, lz: Spiel._lz, trocken: Spiel._trocken};
@@ -154,7 +157,9 @@ gruppe("S6a/S6b: IPv6, Betrieb, WLAN (O4)", () => {
       Spiel._trocken = true; Spiel._lz = {};
       Spiel._st = Spiel.leererStand(); Spiel._st.stufe = 99;
       Spiel._einst = Object.assign({}, Spiel.EINST_STANDARD);
-      for (const t of betrieb) {
+      for (const t of trainings().filter(x => x.skill !== "lab.ipv6")) {
+        const klassen = klassenFuer(t.skill);
+        const soll = klassen.size === 0 ? null : (klassen.size === 1 ? [...klassen][0] : "alle");
         erwarte.gleich(t.geraet, soll, t.id + ": geraet passt zu den Injektoren (" + [...klassen].sort().join(",") + ")");
         erwarte.wahr(t.quelle.trim().length >= 20, t.id + ": Quelle gefüllt");
         for (const teil of t.quelle.split(" · ")) erwarte.wahr(bestand(t.skill).includes(teil), t.id + ": Quellenteil belegt: " + teil);
@@ -171,14 +176,14 @@ gruppe("S6a/S6b: IPv6, Betrieb, WLAN (O4)", () => {
     }
   });
 
-  pruefe("Injektoren: lab.betrieb über vorhandene Störungs-Injektoren gedeckt, ipv6/wlan ohne Schein-Injektor", () => {
+  pruefe("Injektoren: lab.betrieb und lab.wlan über echte Injektoren gedeckt, ipv6 ohne Schein-Injektor", () => {
     const namen = name => Object.values(Spiel.INJEKTOREN || {}).filter(i => (i.skills || []).includes(name)).map(i => i.name);
     const betrieb = namen("lab.betrieb");
     erwarte.wahr(betrieb.length >= 1, "lab.betrieb hat mindestens einen Injektor, hat " + betrieb.length);
     erwarte.wahr(betrieb.includes("gespeichert-kaputt"), "Betriebsbezug Startkonfiguration/Backup fehlt (" + betrieb.join(",") + ")");
     erwarte.wahr(betrieb.includes("geraet-stromlos"), "Betriebsbezug Verfügbarkeit/Uptime fehlt (" + betrieb.join(",") + ")");
     erwarte.gleich(namen("lab.ipv6"), [], "lab.ipv6 hat keinen Schein-Injektor (keine Sim)");
-    erwarte.gleich(namen("lab.wlan"), [], "lab.wlan hat keinen Schein-Injektor (keine Sim)");
+    erwarte.wahr(namen("lab.wlan").length >= 1, "lab.wlan hat mit WLAN-Lite einen echten Injektor (SSID/VLAN/PSK)");
     /* Jede in Injektoren genannte Fertigkeit muss es in DATEN.skills geben (keine erfundene). */
     const bekannt = new Set((DATEN.skills || []).map(s => s.id));
     const fremd = [];

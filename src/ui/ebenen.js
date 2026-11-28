@@ -302,7 +302,31 @@ UI.ebenen = (() => {
   }
 
   /* ---------- VLAN ---------- */
+  /* WLAN-Lite (Architektur § 33): Die Funkstrecke notebook.wlan0 ↔ ap.wlan0 wird gestrichelt
+     gezeichnet. Die Linie selbst gehört dem Editor; hier wird nur die bestehende Kabel-Linie
+     markiert – keine neue Legende, keine eigene Ebene. */
+  function kabelArt(netz, k){
+    if (!k || !k.a || !k.b) return null;
+    return k.a.port === "wlan0" && k.b.port === "wlan0" ? "wlan" : null;
+  }
+  let wlanGeplant = false;
+  function wlanStriche(netz){
+    if (typeof document === "undefined" || typeof requestAnimationFrame !== "function") return;
+    if (wlanGeplant) return;
+    wlanGeplant = true;
+    requestAnimationFrame(() => {
+      wlanGeplant = false;
+      const n = (UI.labor && UI.labor.netz) || netz;
+      for (const k of (n && n.kabel) || []) {
+        if (kabelArt(n, k) !== "wlan") continue;
+        const el = document.querySelector('.labor .kabel[data-kabel="' + k.id + '"]');
+        const p = el && el.querySelector ? el.querySelector(".kabel-linie") : null;
+        if (p && p.style && !p.style.strokeDasharray) p.style.strokeDasharray = "6 5";
+      }
+    });
+  }
   function vlanPort(netz, id, port){
+    if (port === "wlan0") wlanStriche(netz);
     const g = netz.geraete[id]; if (!g || g.typ !== "switch") return null;
     const p = g.running.ports?.[port]; if (!p) return null;
     if (p.modus === "trunk") return {art: "trunk", erlaubt: p.trunkErlaubt, nativ: p.nativeVlan ?? 1};
@@ -401,6 +425,6 @@ UI.ebenen = (() => {
     }
   }
 
-  return {LISTE, get aktuell(){ return holen(); }, setzen, gemerkt, fuerSkills, adresse, alleAdressen, zonen, zeichneZonen, vlanPort, vlanFarbe, erlaubtText,
+  return {LISTE, get aktuell(){ return holen(); }, setzen, gemerkt, fuerSkills, adresse, alleAdressen, zonen, zeichneZonen, vlanPort, kabelArt, vlanFarbe, erlaubtText,
           zeichneKarten, platzieren, huelle, routenZeilen};
 })();

@@ -26,12 +26,17 @@
 /* § 18.7: Unter 900 px ist der Statusfuss reine Platzverschwendung — er kostet 28 px Flaeche und
    schob im Rauchtest bei 720 px den Port unter das Geraeteblatt. Desktop-Anzeige bleibt ab 900 px. */
 @media (max-width:900px){
-  .app{grid-template-rows:var(--kopf-h) minmax(0,1fr)}
-  .fuss{display:none}
+  .app{grid-template-rows:var(--kopf-h) minmax(0,1fr) var(--fuss-h)}
+  /* Der Ebenen-Wechsler bleibt auch auf schmalen Fenstern erreichbar (Nutzerbefund 4.1).
+     Nur die nicht bedienbaren Statusfelder fallen weg. */
+  .fuss{display:flex}
+  .fuss-live, .fuss-text, .fuss-teil:last-child{display:none}
+  .fuss-ebene{display:inline-flex; margin:0 auto}
+  .fuss-ebenen{max-width:calc(100vw - 32px); overflow-x:auto}
 }
 
 /* ---- Kopfzeile ---- */
-.kopf{grid-column:1 / -1; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:10}
+.kopf{grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:10}
 .kopf::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:linear-gradient(90deg, transparent, var(--accent) 30%, transparent 70%); opacity:.35; pointer-events:none}
 .kopf-marke{display:flex; align-items:center; gap:8px; min-width:0; flex:0 0 auto}
 .marke-sym rect{fill:var(--accent-soft); stroke:var(--accent); stroke-width:1.5}
@@ -40,7 +45,7 @@
 .marke-name{font:800 var(--fs-5)/1 var(--display); letter-spacing:-.01em; white-space:nowrap}
 .marke-version{font:500 var(--fs-1)/1 var(--mono); color:var(--faint); padding:4px 4px; border:1px solid var(--line); border-radius:999px}
 .kopf-werte{display:flex; align-items:center; gap:4px; margin-left:auto; min-width:0}
-.wert{display:inline-flex; align-items:center; gap:4px; height:40px; font-family:var(--mono); padding:0 12px; border-radius:var(--radius-s); background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
+.wert{display:inline-flex; align-items:center; gap:4px; height:40px; font-family:var(--mono); padding:0 8px; border-radius:var(--radius-s); background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
   font:600 var(--fs-3)/1 var(--body); font-variant-numeric:tabular-nums; white-space:nowrap; transition:background var(--dauer), border-color var(--dauer)}
 button.wert:hover{background:var(--panel-3); border-color:var(--line-2)}
 .wert .sym, .einst-steuer{flex:0 0 auto}
@@ -94,7 +99,7 @@ button.wert:hover{background:var(--panel-3); border-color:var(--line-2)}
 /* ---- Fläche und Ansichten ---- */
 .flaeche{grid-row:2; grid-column:2; position:relative; min-width:0; min-height:0; overflow:hidden}
 .ansicht{position:absolute; inset:0; overflow:auto}
-.ansicht[hidden], .ex-text[hidden]{display:none}
+.ansicht[hidden], .ex-text[hidden], .dock, .kopf-nav-knopf[hidden], .kopf-nav-toggle{display:none}
 .platzhalter{max-width:520px; margin:12vh auto 0; padding:36px 32px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--schatten)}
 .ph-sym{display:inline-flex; width:84px; height:84px; align-items:center; justify-content:center; border-radius:24px; background:var(--accent-soft); color:var(--accent); margin-bottom:16px}
 .platzhalter h2{font-size:var(--fs-6); font-weight:800; margin-bottom:8px}
@@ -253,3 +258,25 @@ button.wert:hover{background:var(--panel-3); border-color:var(--line-2)}
   .kopf-marke{padding-right:8px}
   .kopf{padding:0 8px}
 }
+
+/* ---------- Topbar-Navigation (4.2): keine 76-px-Seitenleiste mehr ---------- */
+.app{grid-template-columns:minmax(0,1fr)}
+.flaeche{grid-column:1}
+.kopf-nav{display:flex; align-items:center; gap:4px; min-width:0; flex:1 1 auto; overflow:hidden}
+.kopf-nav-primaer{display:flex; align-items:center; gap:4px; min-width:0}
+.kopf-nav-knopf{position:relative; display:inline-flex; align-items:center; gap:4px; min-height:36px; padding:0 8px; border:1px solid transparent; border-radius:var(--radius-s); background:none; color:var(--muted); font:600 var(--fs-2)/1 var(--body); white-space:nowrap}
+.kopf-nav-knopf:hover{color:var(--ink); background:var(--panel-2); border-color:var(--line)}
+.kopf-nav-knopf.an{color:var(--accent); background:var(--accent-soft); border-color:color-mix(in srgb, var(--accent) 32%, var(--line))}
+.kopf-nav-knopf .dock-zahl{position:static; min-width:16px; height:16px; padding:0 4px; border-radius:999px; font:700 var(--fs-1)/16px var(--body)}
+@media (max-width:1280px){ .kopf-nav-text{display:none} .kopf-nav-knopf{padding:0 6px} }
+@media (max-width:900px){ .kopf-nav{gap:2px} .kopf-nav-knopf{min-height:40px} }
+@media (max-width:1100px){
+  .kopf-nav .kopf-nav-toggle{display:inline-flex}
+  .kopf-nav-primaer, .kopf-nav > .kopf-nav-knopf:not(.kopf-nav-toggle){display:none}
+}
+/* Auf breiten Fenstern kein Menü-Knopf: die Punkte stehen direkt in der Leiste. */
+.kopf-nav .kopf-nav-toggle{display:none}
+@media (max-width:1500px){ .kopf-werte .wert-ruf, .kopf-werte .wert-stufe{display:none} }
+
+@media (max-width:1500px){ .kopf-knopf.mit-text span{display:none} }
+@media (max-width:1100px){ .kopf-nav .kopf-nav-toggle{display:inline-flex} }

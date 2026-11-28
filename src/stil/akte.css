@@ -43,17 +43,42 @@
 .ak-v-fuss{display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:8px}
 .ak .knopf, .ak .knopf.klein{min-height:44px}
 
-/* ---------- Schichtentreppe: Register mit Beweiszahl, Filter nur für den Einstieg ---------- */
+/* ---------- Profi-Workflow: aufklappbare Methode ---------- */
+.ak-methode summary{list-style:none}
+.ak-methode-kopf{display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;
+  color:var(--ink); font:700 var(--fs-3)/1.3 var(--display)}
+.ak-methode-kopf svg{color:var(--accent); flex:0 0 auto}
+.ak-methode-pfeil{margin-left:auto; color:var(--faint); transition:transform var(--dauer)}
+
+.ak-methode-liste{margin:0; padding:0 0 0 16px; display:flex; flex-direction:column; gap:4px;
+  color:var(--muted); font-size:var(--fs-2); line-height:1.45}
+
+
+/* ---------- OSI-Diagnose: sieben Schichten mit Frage, Werkzeug und Beweiszahl ---------- */
 .ak-register-kopf, .ak-karten-kopf{display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap}
 .ak-register-kopf small{color:var(--faint); font-size:var(--fs-1)}
-.ak-treppe{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px}
-.ak-schicht{display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:44px; padding:4px;
-  border:1px solid var(--line); border-radius:var(--radius-s); background:var(--panel-2); color:var(--muted); font:600 var(--fs-1)/1.2 var(--mono)}
-.ak-schicht:hover:not(:disabled){border-color:var(--line-2); color:var(--ink)}
-.ak-schicht.an{border-color:var(--accent); background:var(--accent-soft); color:var(--ink)}
-.ak-schicht:disabled{opacity:.55; cursor:default}
-.ak-schicht-nr{font:700 var(--fs-5)/1 var(--display); color:var(--ink); font-variant-numeric:tabular-nums}
-.ak-schicht-zahl{font:600 var(--fs-1)/1.2 var(--mono); color:var(--faint)}
+.ak-osi-rule{margin:0; color:var(--muted); font:600 var(--fs-2)/1.35 var(--body)}
+.ak-osi-liste{display:flex; flex-direction:column; gap:4px}
+.ak-osi-zeile{display:grid; grid-template-columns:32px minmax(0, 1fr) auto; gap:8px; align-items:center;
+  min-height:48px; padding:4px 8px; border:1px solid var(--line); border-left:3px solid var(--line);
+  border-radius:var(--radius-s); background:var(--panel-2); color:var(--ink); text-align:left}
+.ak-osi-zeile:hover{border-color:var(--line-2); background:var(--panel-3)}
+.ak-osi-zeile.an{border-color:var(--accent); border-left-color:var(--accent); background:var(--accent-soft)}
+.ak-osi-zeile.naechste{border-left-color:var(--accent)}
+.ak-osi-zeile.ohne-werkzeug{opacity:.72}
+.ak-osi-nr{display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line-2);
+  border-radius:var(--radius-xs); background:var(--panel-3); color:var(--ink);
+  font:700 var(--fs-5)/1 var(--display); font-variant-numeric:tabular-nums}
+.ak-osi-text b{font:600 var(--fs-3)/1.3 var(--body)}
+.ak-osi-text small{color:var(--muted); font-size:var(--fs-1); line-height:1.35}
+.ak-osi-rechts{display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:0 0 auto}
+.ak-osi-zahl{color:var(--faint); font:600 var(--fs-1)/1.2 var(--mono); white-space:nowrap}
+.ak-osi-jetzt{color:var(--accent-ink); background:var(--accent); border-radius:999px; padding:0 8px;
+  font:700 var(--fs-1)/1.4 var(--mono); white-space:nowrap}
+.ak-osi-tipp{margin:0; padding:8px; border:1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius:var(--radius-s); background:var(--accent-soft); color:var(--ink); font-size:var(--fs-2); line-height:1.4}
+.ak-osi-tipp b{color:var(--accent)}
+.ak-osi-hinweis{margin:0; color:var(--faint); font-size:var(--fs-1); line-height:1.4}
 
 /* ---------- Beweistimeline ---------- */
 .ak-liste{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px}
@@ -69,7 +94,7 @@
 .ak-ziel:not(.statisch):hover{background:var(--panel-3)}
 .ak-sym{color:var(--muted); font-size:var(--fs-4); line-height:1.3}
 .ak-zeit{color:var(--faint); font:600 var(--fs-1)/1.6 var(--mono); font-variant-numeric:tabular-nums}
-.ak-text{display:flex; flex-direction:column; gap:0; min-width:0}
+.ak-text, .ak-osi-text{display:flex; flex-direction:column; gap:0; min-width:0}
 .ak-text b{font:600 var(--fs-3)/1.35 var(--body); overflow-wrap:anywhere}
 .ak-text b small{color:var(--muted); font-weight:600}
 .ak-befund{color:var(--muted); font-size:var(--fs-2); overflow-wrap:anywhere}
@@ -84,14 +109,14 @@
 /* ---------- Dokumentation: aufklappbar, Bericht kopieren ---------- */
 .ak-doku-kopf{display:flex; align-items:center; gap:8px; min-height:44px; list-style:none; cursor:pointer;
   color:var(--ink); font:600 var(--fs-3)/1.3 var(--display)}
-.ak-doku summary::-webkit-details-marker{display:none}
+.ak-methode summary::-webkit-details-marker, .ak-doku summary::-webkit-details-marker{display:none}
 .ak-doku-pfeil{display:inline-flex; margin-left:auto; color:var(--faint)}
-.ak-doku details[open] .ak-doku-pfeil{transform:rotate(180deg)}
+.ak-doku details[open] .ak-doku-pfeil, .ak-methode[open] .ak-methode-pfeil{transform:rotate(180deg)}
 .ak-doku-inhalt{display:flex; flex-direction:column; gap:8px; padding-top:8px}
 .ak-doku-zeile{display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:4px 0;
   border-top:1px solid var(--line); color:var(--muted); font-size:var(--fs-2)}
 .ak-doku-zeile:first-child{border-top:0; padding-top:0}
-.ak-doku-zeile b{color:var(--ink); font-weight:600}
+.ak-doku-zeile b, .ak-methode-liste b{color:var(--ink); font-weight:600}
 .ak-doku-zeile span{text-align:right; overflow-wrap:anywhere}
 .ak-kopieren{align-self:flex-start; min-height:44px}
 

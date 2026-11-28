@@ -28,12 +28,16 @@
    Die eingefrorenen Tabellen (§ 2.3 Regel 1) stehen als Literal HIER; sie wurden in dieser Sitzung gegen die
    Wirklichkeit gemessen: 58 Auftrags-IDs in Spiel.ticketReihe()-Reihenfolge, 30 Fertigkeiten in
    DATEN.skills-Reihenfolge (0–26 alt, 27–29 seit S6a/S6b ans ENDE angehängt, Architektur § 17.1),
-   jede mit ersterSeed 1. Adressierbar sind die Fertigkeiten mit Injektor (28); lab.ipv6/lab.wlan
-   stehen ehrlich auf tauglich: false (inhaltlich geübt, nicht paketweise simuliert).
+   jede mit ersterSeed 1. Adressierbar sind die Fertigkeiten mit Injektor (29); lab.ipv6
+   steht ehrlich auf tauglich: false (inhaltlich geübt, nicht paketweise simuliert), lab.wlan
+   ist seit 4.1 mit WLAN-Lite und drei Injektoren tauglich.
    WICHTIG (§ 17.9, Leitungsentscheidung 29.10.2026): Die Auftragstabelle bleibt das 58er-Literal und
-   wird NICHT mit Spiel.ticketReihe() gleichgesetzt. Der Codec-Index ist 6 Bit breit – die 15 neuen
-   2.1-Tickets (Reihe 73, S7 → 76) sind bewusst nicht klassenraum-adressierbar; 3.1 hebt das Format
-   mit Migrationsweg an. Ein Test wacht über IDs, Stabilität der alten Codes und die Entkopplung.
+   wird NICHT mit Spiel.ticketReihe() gleichgesetzt. Der v1-Codec-Index ist 6 Bit breit; seit
+   Fassung 4.1 (Architektur § 35) adressiert der v2-Code mit 12 Bit die VOLLE Ticketliste
+   (aktuell 85, wachsend). Die v2-Liste beginnt mit den eingefrorenen 58 IDs in ihrer Reihenfolge;
+   die übrigen kommen in Spiel.ticketReihe()-Reihenfolge ANS ENDE (Anhängeregel, nichts umsortiert).
+   So bleibt Index 0..57 in beiden Formaten derselbe Auftrag, und alte v1-Codes liefern byte-gleich
+   dieselben Aufträge. Ein Test wacht über IDs, Stabilität der alten Codes und die Entkopplung.
 
    `sitzung.plaetze` (Leitungsentscheidung L6, bewusst gegen A § 7.1, das „genau diese 14 Felder" sagt):
    0 = „nicht eingestellt", sonst 1..31 – die Ampel der Lehrkraft rechnet „offen" als plaetze − eingetragen.
@@ -72,7 +76,7 @@ Spiel.klassenraum = (() => {
        geübt, nicht paketweise simuliert (kein Schein-Auftrag). */
     {id: "lab.ipv6", tauglich: false, ersterSeed: 1},
     {id: "lab.betrieb", tauglich: true, ersterSeed: 1},
-    {id: "lab.wlan", tauglich: false, ersterSeed: 1},
+    {id: "lab.wlan", tauglich: true, ersterSeed: 1},
   ];
 
   /* Die Tabelle des Codec wird EINMAL aus diesen Listen gebaut (§ 2.3 Regel 1: die Reihenfolge ist bindend,
@@ -86,6 +90,31 @@ Spiel.klassenraum = (() => {
       tabellenMerker = c.tabellen({ticketIds: TABELLE_AUFTRAEGE.slice(), skillIds: TABELLE_SKILLS.map(x => Object.assign({}, x))});
     } catch (e) { tabellenMerker = null; }
     return tabellenMerker;
+  }
+
+  /* ---------- Codec v2 (Fassung 4.1, Architektur § 35) ----------
+     Die VOLLE Auftragsliste: die eingefrorenen 58 in ihrer Reihenfolge, danach alle weiteren IDs aus
+     Spiel.ticketReihe() in deren Reihenfolge. Nichts wird umsortiert (Anhängeregel § 2.3) – dadurch
+     ist v2-Index 0..57 derselbe Auftrag wie v1-Index 0..57, und neue Tickets wachsen hinten an. */
+  function auftraegeV2(){
+    const gesehen = new Set(TABELLE_AUFTRAEGE);
+    const liste = TABELLE_AUFTRAEGE.slice();
+    const reihe = typeof Spiel.ticketReihe === "function" ? (Spiel.ticketReihe() || []) : [];
+    for (const t of reihe){
+      const id = t && t.id;
+      if (typeof id === "string" && id && !gesehen.has(id)) { gesehen.add(id); liste.push(id); }
+    }
+    return liste;
+  }
+  let tabellenMerkerV2 = null;
+  function tabellenV2(){
+    if (tabellenMerkerV2) return tabellenMerkerV2;
+    const c = C();
+    if (!c || typeof c.tabellenV2 !== "function") return null;
+    try {
+      tabellenMerkerV2 = c.tabellenV2({auftraege: auftraegeV2(), skills: TABELLE_SKILLS.map(x => Object.assign({}, x))});
+    } catch (e) { tabellenMerkerV2 = null; }
+    return tabellenMerkerV2;
   }
   const hatInjektor = skill => Object.values(Spiel.INJEKTOREN || {}).some(i => (i.skills || []).includes(skill));
 
@@ -175,7 +204,7 @@ Spiel.klassenraum = (() => {
     /* KLR-04a (3.0.0): kein stilles Klemmen — eine unzulässige Klassengröße ist ein Fehler, nicht 0. */
     if (o.plaetze !== undefined && o.plaetze !== null && (!Number.isInteger(o.plaetze) || o.plaetze < 0 || o.plaetze > 31))
       return {fehler: "wahl", grund: "Die Klassengröße muss eine ganze Zahl von 0 bis 31 sein (0 = nicht eingestellt)."};
-    const c = C(), tab = tabellen();
+    const c = C(), tab = tabellenV2() || tabellen();
     if (!c || !tab) return OHNE_CODEC;
     const hatTicket = typeof o.ticketId === "string" && o.ticketId.length > 0;
     const hatSkill = typeof o.skill === "string" && o.skill.length > 0;
@@ -217,7 +246,13 @@ Spiel.klassenraum = (() => {
     const variante = wunsch % 256;                                                            /* 0..255 */
     const kanon = art === "hand" ? kanonHand(basis, variante) : kanonGeneriert(skill, variante);
     if (kanon.fehler) return {fehler: kanon.fehler, grund: kanon.grund};
-    const code = c.auftragBauen({sitzung: id, art, index, variante});
+    /* Formatwahl (Architektur § 35): Die 58 eingefrorenen Handtickets und alle Fertigkeiten bleiben
+       beim v1-Code (6 Zeichen, alte Codes byte-gleich). Nur Handtickets ab Index 58 brauchen den
+       12-Bit-Index und bekommen den v2-Code (8 Zeichen, NL2-…). */
+    const v1Grenze = art === "hand" ? c.TABELLE_AUFTRAEGE_LAENGE : c.TABELLE_SKILLS_LAENGE;
+    const code = (typeof v1Grenze === "number" && index >= v1Grenze && typeof c.kodierenV2 === "function")
+      ? c.kodierenV2({sitzung: id, art, index, variante})
+      : c.auftragBauen({sitzung: id, art, index, variante});
     if (typeof code !== "string" || !code) return {fehler: "fassung", grund: "Der Codec konnte keinen Auftragscode bauen."};
     const titel = typeof o.titel === "string" && o.titel ? o.titel
       : (kanon.def && kanon.def.titel) || (art === "generiert" ? ((DATEN.skills || []).find(s => s.id === skill) || {}).name : ticketId) || "Klassenraum-Auftrag";
@@ -245,10 +280,13 @@ Spiel.klassenraum = (() => {
 
   /* ---------- ausCode (§ 5: reine Rechnung, keine Ausnahme, keine Speicheränderung) ---------- */
   function ausCode(eingabe){
-    const c = C(), tab = tabellen();
+    const c = C(), tab = tabellenV2() || tabellen();
     if (!c || !tab) return OHNE_CODEC;
     let r = null;
-    try { r = c.auftragLesen(eingabe, tab); } catch (e) { return {fehler: "prüfziffer", grund: "Der Code ließ sich nicht lesen."}; }
+    /* lesenV2 erkennt beide Formate an der Länge (6 Zeichen = v1, 8 = v2, Architektur § 35);
+       ohne v2-Codec bleibt der bewährte v1-Leser. */
+    try { r = (typeof c.lesenV2 === "function") ? c.lesenV2(eingabe, tab) : c.auftragLesen(eingabe, tab); }
+    catch (e) { return {fehler: "prüfziffer", grund: "Der Code ließ sich nicht lesen."}; }
     if (r === null || r === undefined) return null;                    /* nichts eingetippt = keine Fehlermeldung */
     if (r.ok !== true) {
       /* Der Codec liefert zu jeder Fehlerklasse einen Hinweis (z. B. „das sieht nach einem Ergebnis-Code aus") –
@@ -273,7 +311,7 @@ Spiel.klassenraum = (() => {
       def = kanon.def; eigene = !!kanon.eigene; seed = kanon.seed; schritte = kanon.schritte;
     }
     return {ticketId, seed, art: r.art, sitzung: r.sitzung, index: r.index, variante, skill, eigene, schritte,
-      code: r.code, _def: def};
+      code: r.code, format: r.format === 2 ? 2 : 1, _def: def};
   }
 
   /* ---------- sitzung / ergebnisCode / ergebnisLesen / ergebnisEintragen (§ 5, § 6) ---------- */
@@ -649,5 +687,5 @@ Spiel.klassenraum = (() => {
 
   return {erzeugen, ausCode, sitzung, sitzungen, sitzungWaehlen, sitzungLoeschen, migrierenStand, ergebnisCode, ergebnisLesen, ergebnisEintragen, ergebnisEntfernen, diagnoseZaehlen, diagnose, uebersicht, hilfeCode, hilfeLesen,
     exportieren, importieren, netzkennwert, tauglicheFertigkeiten, platz, platzSetzen, plaetze, plaetzeSetzen,
-    abnehmen, tabellen};
+    abnehmen, tabellen, tabellenV2};
 })();

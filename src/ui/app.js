@@ -69,6 +69,7 @@ UI.app = (() => {
 
   /* ---------- Thema ---------- */
   const einst = () => store.get("einst", {}) || {};
+  const lehrerModus = () => !!einst().lehrer;
   Bus.an("aussehen", () => themaAnwenden());
   Bus.an("ui-bereit", () => setTimeout(themaAnwenden, 0));            /* nach Spiel.laden: gekauftes Aussehen anwenden */
   function einstSetzen(teil){ const e = einst(); Object.assign(e, teil); store.set("einst", e); }
@@ -139,7 +140,8 @@ UI.app = (() => {
     for (const n of Object.keys(PLATZ)) if (!ansichten.has(n)) ansichten.set(n, Object.assign({name: n}, platzhalterDef(n)));
   }
   function liste(){
-    const namen = [...REIHE.filter(n => ansichten.has(n)), ...[...ansichten.keys()].filter(n => !REIHE.includes(n))];
+    const namen = [...REIHE.filter(n => ansichten.has(n)), ...[...ansichten.keys()].filter(n => !REIHE.includes(n))]
+      .filter(n => n !== "klassenraum" || lehrerModus());
     /* `kurz` ist die Beschriftung im Dock: die Spalte ist 76 px breit, lange Titel („Subnetting")
        brechen dort mitten im Wort um (gemessen 31.10.2026). Der volle Titel bleibt Titel, Tooltip
        und Statusfuß; im Dock steht die kurze Form. Fehlt sie, gilt wie bisher der Titel. */
@@ -152,6 +154,8 @@ UI.app = (() => {
     const vorher = aktiv && ansichten.get(aktiv);
     try { vorher?.verlassen?.(); } catch (e) { console.error(e); }
     UI.menue?.zu?.();
+    UI.toast?.alleZu?.();
+    for (const o of document.querySelectorAll(".sp-overlay")) { o.classList.remove("da"); setTimeout(() => o.remove(), 160); }
     aktiv = name;
     for (const [n, c] of gebaut) c.hidden = n !== name;
     const def = ansichten.get(name);
@@ -164,7 +168,50 @@ UI.app = (() => {
     for (const b of $$(".dock-knopf", root)) { const an = b.dataset.ansicht === name; b.classList.toggle("an", an); if (an) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     for (const b of $$(".kopf-nav-knopf", root)) { const an = b.dataset.ansicht === name; b.classList.toggle("an", an); if (an) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     if (el.fussWeg) el.fussWeg.textContent = "Ansicht: " + (def.titel || name);
+    if (el.fussEbene) el.fussEbene.hidden = name !== "labor";   /* Ebenen nur im Labor anzeigen */
+    if (el.kopfNav) kopfNavZeichnen();
     Bus.senden("ansicht", name);
+  }
+  /* Topbar-Navigation (4.2): Die 76-px-Seitenleiste entfällt. Primäre Punkte stehen direkt,
+     „Lernen“ und „Mehr“ bündeln den Rest; jeder Punkt bleibt über eine Gruppe erreichbar. */
+  const NAV_PRIMAER = ["heute", "postfach", "labor", "training"];
+  const NAV_LERNEN = ["subnetz", "wiki", "lernstand"];
+  const NAV_MEHR = ["kunden", "lehrplan", "projekt", "pruefung40", "shop", "klassenraum", "mitarbeit"];
+  function kopfNavZeichnen(){
+    if (!el.kopfNav) return;
+    const alle = liste(), find = n => alle.find(a => a.name === n);
+    const direkt = NAV_PRIMAER.map(find).filter(Boolean);
+    const lern = NAV_LERNEN.map(find).filter(Boolean);
+    const mehr = NAV_MEHR.map(find).filter(Boolean);
+    const bauen = a => {
+      const z = h("span", {class: "dock-zahl", hidden: true});
+      const b = h("button", {type: "button", class: "kopf-nav-knopf" + (a.name === aktiv ? " an" : "") + (a.platzhalter ? " spaeter" : ""),
+        "data-ansicht": a.name, title: a.titel, "aria-label": a.titel, onclick: () => ansicht(a.name)},
+        typeof a.symbol === "string" ? UI.symbol(a.symbol, 18) : a.symbol,
+        h("span", {class: "kopf-nav-text"}, a.kurz || a.titel), z);
+      if (a.name === aktiv) b.setAttribute("aria-current", "page");
+      return b;
+    };
+    const gruppe = (titel, eintraege) => {
+      if (!eintraege.length) return null;
+      const an = eintraege.some(a => a.name === aktiv);
+      return h("button", {type: "button", class: "kopf-nav-knopf" + (an ? " an" : ""), "aria-haspopup": "menu",
+        title: titel + " · " + eintraege.map(a => a.titel).join(", "),
+        onclick: e => {
+          const r = e.currentTarget.getBoundingClientRect();
+          UI.menue(r.left, r.bottom + 6, eintraege.map(a => ({text: a.titel, sym: a.symbol, fn: () => ansicht(a.name)})), {titel});
+        }}, h("span", {class: "kopf-nav-text"}, titel), UI.symbol("pfeilUnten", 14));
+    };
+    const toggle = h("button", {type: "button", class: "kopf-nav-knopf kopf-nav-toggle", "aria-haspopup": "menu", title: "Alle Ansichten",
+      onclick: e => {
+        const r = e.currentTarget.getBoundingClientRect();
+        UI.menue(r.left, r.bottom + 6, alle.map(a => ({text: a.titel, sym: a.symbol, fn: () => ansicht(a.name)})), {titel: "Ansichten"});
+      }}, UI.symbol("menue", 18), h("span", {class: "kopf-nav-text"}, "Menü"));
+    el.kopfNav.replaceChildren(
+      toggle,
+      h("div", {class: "kopf-nav-primaer", role: "group", "aria-label": "Arbeiten"}, direkt.map(bauen)),
+      lern.length ? gruppe("Lernen", lern) : null,
+      mehr.length ? gruppe("Mehr", mehr) : null);
   }
   function dockZeichnen(){
     if (!el.dock) return;
@@ -175,12 +222,14 @@ UI.app = (() => {
       if (a.name === aktiv) b.setAttribute("aria-current", "page");
       return b;
     }));
+    kopfNavZeichnen();
     aktualisieren();
   }
   function aktualisieren(){
     if (!el.dock) return;
-    for (const b of $$(".dock-knopf", el.dock)) {
+    for (const b of [...$$(".dock-knopf", el.dock), ...$$(".kopf-nav-knopf", el.kopfNav || el.dock)]) {
       const def = ansichten.get(b.dataset.ansicht), z = $(".dock-zahl", b);
+      if (!z) continue;
       let n = 0; try { n = def?.zaehler ? +def.zaehler() || 0 : 0; } catch (e) { console.error(e); }
       z.hidden = !n; z.textContent = n > 99 ? "99+" : String(n);
     }
@@ -311,6 +360,7 @@ UI.app = (() => {
         h("span", {class: "marke-name"}, "Netzwerk-Labor"),
         h("span", {class: "marke-version", title: typeof LABOR_BAU !== "undefined" ? "Baukennung " + LABOR_BAU + " (aus dem Inhalt der Bausteine)" : ""}, "v" + (typeof LABOR_VERSION !== "undefined" ? LABOR_VERSION : "dev")),
       ),
+      el.kopfNav = h("nav", {class: "kopf-nav", "aria-label": "Hauptnavigation"}),
       el.stand,
       h("div", {class: "kopf-werte"}, el.werte.euro.b, el.werte.ruf.b, el.werte.stufe.b, el.werte.offen.b),
       h("div", {class: "kopf-knoepfe"},
@@ -323,7 +373,13 @@ UI.app = (() => {
     el.flaeche = h("main", {class: "flaeche"});
     /* § 18.7: Statusfuß 28 px — reine Anzeige (Ansicht links, Zustand rechts), keine Bedienelemente. */
     el.fussWeg = h("span", {class: "fuss-text"}, "Bereit");
-    el.fussEbene = h("span", {class: "fuss-teil fuss-ebene"}, "Ebene IP");
+    /* 4.1: Ebenen-Wechsler dauerhaft in der Statuszeile (Nutzerbefund: er verschwand).
+       Fünf sichtbare Segmente statt eines versteckten Dropdowns – ein Klick, kein Menü. */
+    el.fussWahl = h("span", {class: "fuss-ebenen", role: "group", "aria-label": "Netz-Ebene"},
+      ...((UI.ebenen && UI.ebenen.LISTE) || []).map(l => h("button", {type: "button",
+        class: "fuss-ebene-knopf", "data-ebene": l.id, title: l.text,
+        onclick: () => { try { UI.ebenen.setzen(l.id); } catch (fehler) { console.error("Ebene", fehler); } }}, l.name)));
+    el.fussEbene = h("span", {class: "fuss-teil fuss-ebene"}, "Ebene ", el.fussWahl);
     el.fuss = h("footer", {class: "fuss", "aria-label": "Statuszeile"},
       h("span", {class: "fuss-teil fuss-live"}, h("i", {class: "fuss-punkt", "aria-hidden": "true"}), "live"),
       h("span", {class: "fuss-teil", role: "status", "aria-live": "polite"}, el.fussWeg),
@@ -333,7 +389,13 @@ UI.app = (() => {
     /* Statuszeile: Ebene mitziehen, wenn die Netz-Ebene wechselt (Bus „ebene" aus UI.ebenen) */
     try {
       const EBENEN_NAME = {physik: "Physik", vlan: "VLAN", ip: "IP-Netze", mac: "MAC-Tabellen", routen: "Routen"};
-      Bus.an("ebene", id => { if (el.fussEbene) el.fussEbene.textContent = "Ebene " + (EBENEN_NAME[id] || id); });
+      Bus.an("ebene", id => {
+        if (el.fussWahl) for (const b of el.fussWahl.querySelectorAll("[data-ebene]")) {
+          const an = b.getAttribute("data-ebene") === id;
+          b.classList.toggle("an", an); b.setAttribute("aria-pressed", an ? "true" : "false");
+        }
+        if (el.fussEbene) el.fussEbene.title = "Ebene " + (EBENEN_NAME[id] || id);
+      });
     } catch (e) { console.error(e); }
     if (UI.fenster.da()) fensterKopf(kopf);
     root.append(kopf, el.dock, el.flaeche, el.fuss);
@@ -548,6 +610,8 @@ UI.app = (() => {
       aussehenZeile("leiste", "Leiste", "Wie die kleine Leiste am Bildschirmrand aussieht. Weitere Stile gibt es im Shop."),
       zeile("Ereignisse", "Stromausfall, Kabelschaden, Notfall-Anruf … höchstens eines je 30 (selten) oder 15 Minuten Arbeit (normal), immer mit Erklärung. Fortschritt geht nie verloren.",
         wahl("Ereignisse", [["aus", "Aus"], ["selten", "Selten"], ["normal", "Normal"]], e.ereignisse || "selten", v => { einstSetzen({ereignisse: v}); if (Spiel._einst) Spiel._einst.ereignisse = v; })),
+      zeile("Lehrkraftmodus", "Blendet den Menüpunkt „Lehrkraft“ mit Klassenraum, Auftragscode und Sitzungen ein. Ohne diesen Schalter bleibt die Ansicht für Lernende unsichtbar.",
+        schalter(lehrerModus(), v => { einstSetzen({lehrer: v}); dockZeichnen(); })),
       zeile("Anpassung", "Automatisch: Nach zwei zähen Aufträgen in einer Fertigkeit kommt der nächste mit Gerüst (Tipp, Haken, Warnungen), nach drei Glanzergebnissen wird er kniffliger. Manuell: Es gilt nur das Niveau.",
         wahl("Anpassung", [["auto", "Automatisch"], ["manuell", "Manuell"]], e.anpassung || "auto", v => { einstSetzen({anpassung: v}); if (Spiel._einst) Spiel._einst.anpassung = v; })))});
     l.push({titel: "Erklärtiefe", fn: c => c.append(
@@ -626,7 +690,9 @@ UI.app = (() => {
     if (!["voll", "leiste", "tray"].includes(m) || m === modus) return;
     const alt = modus;
     try { Promise.resolve(store.sofort()).catch(e => console.warn("Speichern", e)); } catch (e) { console.warn(e); }
-    UI.menue?.zu?.(); UI.palette?.schliessen?.(); dialogZu();
+    UI.menue?.zu?.();
+    UI.toast?.alleZu?.();
+    for (const o of document.querySelectorAll(".sp-overlay")) { o.classList.remove("da"); setTimeout(() => o.remove(), 160); } UI.palette?.schliessen?.(); dialogZu();
     const container = document.getElementById("app");
     if (alt === "voll") abbauen();
     if (m === "voll" && UI.leiste.aufgebaut) UI.leiste.abbauen();

@@ -58,8 +58,14 @@ UI.lehrplan = (() => {
       ...jahre.map(j => filterKnopf(j ? "Jahr " + j : "Alle Jahre", jahr === j, () => { jahr = j; ansicht(c); })),
       h("span", {class: "lp-trenner", "aria-hidden": "true"}),
       ...["alle", "AP1", "AP2"].map(a => filterKnopf(a === "alle" ? "Alle AP" : a, ap === a, () => { ap = a; ansicht(c); })));
-    const raster = h("div", {class: "bn-raster lp-raster"},
-      ...s.lernfelder.filter(f => jahr === 0 || f.jahr === jahr).map(f => karte(karteStand, f)).filter(Boolean));
+    const sichtbar = s.lernfelder.filter(f => jahr === 0 || f.jahr === jahr);
+    const gefuellt = sichtbar.filter(f => !f.leer);
+    const leer = sichtbar.filter(f => f.leer);
+    const raster = h("div", {class: "bn-raster lp-raster"}, ...gefuellt.map(f => karte(karteStand, f)).filter(Boolean));
+    const luecke = leer.length ? h("section", {class: "bn-k lp-luecke", "aria-label": "Lernfelder ohne Laborfertigkeit"},
+      h("span", {class: "bn-kicker"}, "Noch ohne Laborfertigkeit"),
+      h("p", {class: "bn-meta"}, leer.map(f => f.id + " – " + f.titel).join(" · ")),
+      h("p", {class: "bn-meta"}, "Inhaltlich geübt über Wiki, Prüfungsfragen und Projekte; eine Laborfertigkeit folgt in 5.0.")) : null;
     const summe = h("section", {class: "bn-k lp-summe", "aria-label": "Prüfungsreife"},
       UI.bento.kopf("Überblick", "Prüfungsreife"),
       h("p", {class: "bn-meta"}, `${s.geuebt} von ${s.summe} Laborfertigkeiten geübt. ` +
@@ -68,7 +74,7 @@ UI.lehrplan = (() => {
       emp ? h("div", {class: "lp-empfehlung"},
         h("b", {}, "Nächster Schwerpunkt: " + emp.id + " – " + emp.titel),
         h("button", {type: "button", class: "knopf knopf-haupt", onclick: () => UI.app.ansicht("lernstand")}, "Im Lernstand üben")) : null);
-    c.replaceChildren(h("div", {class: "kr-seite lp-seite"}, kopf, filter, summe, raster));
+    c.replaceChildren(h("div", {class: "kr-seite lp-seite"}, kopf, filter, summe, raster, luecke));
     return c;
   }
 

@@ -22,3 +22,6 @@
 .lp-chip[data-zustand="nebel"]{opacity:.55}
 .lp-summe{gap:12px}
 .lp-empfehlung{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+
+.lp-luecke{gap:8px}
+.lp-luecke .bn-meta{margin:0}

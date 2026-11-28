@@ -108,6 +108,8 @@ UI.toast = (() => {
   }
   /* Meldung mit dieser id schließen (z. B. „Alle Ziele erfüllt“, sobald die Abnahme läuft) */
   toast.zu = id => { if (stapel) for (const alt of $$(".toast", stapel)) if (alt.dataset.id === id) alt._schliessen?.(false, true); };
+  /* 4.1: Beim Ansichtswechsel bleibt keine Meldung aus der alten Ansicht stehen. */
+  toast.alleZu = () => { if (stapel) for (const alt of $$(".toast", stapel)) alt._schliessen?.(false, true); };
   /* Beim Ansichtswechsel neu ausrichten: sonst behält ein im Labor entstandener Hinweis dessen Maße und
      liegt danach über der Hauptaktion des Postfachs (gemessen mit echtem Edge, 09.10.2026). */
   Bus.an("ansicht", () => { if (stapel && stapel.isConnected) ausrichten(stapel); });

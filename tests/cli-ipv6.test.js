@@ -47,7 +47,7 @@ gruppe("CLI: IPv6", () => {
     erwarte.gleich(if6(n.geraete.r1), [], "alle statischen Adressen entfernt");
   });
 
-  pruefe("Konsole: ungültige Adresse und ungültiges Präfix werden abgelehnt, autoconfig nicht als Erfolg", () => {
+  pruefe("Konsole: ungültige Adresse und ungültiges Präfix werden abgelehnt, autoconfig schaltet SLAAC ein", () => {
     const n = DATEN.beispiele.salon(), s = CLI.sitzung(n, "r1");
     e(s, "enable", "configure terminal", "interface Gi0/0");
     let r = e(s, "ipv6 address 2001:db8::zz/64");
@@ -59,8 +59,10 @@ gruppe("CLI: IPv6", () => {
     r = e(s, "ipv6 address 2001:db8:1::10");
     erwarte.wahr(r.fehler, "Adresse ohne Präfix abgelehnt");
     r = e(s, "ipv6 address autoconfig");
-    erwarte.wahr(r.fehler, "autoconfig ist im Piloten nicht gebaut");
-    erwarte.enthaelt(r.ausgabe, "nicht gebaut");
+    erwarte.falsch(r.fehler, r.ausgabe);
+    erwarte.gleich(n.geraete.r1.running.if["Gi0/0"].ip6auto, true, "SLAAC eingeschaltet");
+    e(s, "no ipv6 address autoconfig");
+    erwarte.gleich(n.geraete.r1.running.if["Gi0/0"].ip6auto, false, "no schaltet SLAAC zurück");
     erwarte.gleich(if6(n.geraete.r1), [], "keine Adresse durch die Fehlversuche");
   });
 

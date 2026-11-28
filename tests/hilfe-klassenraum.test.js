@@ -24,7 +24,7 @@
      4. HILFE-VORSCHLÄGE — hier gehört der Klassenraum NICHT hin: `DATEN.hilfen.VORSCHLAEGE` sind
         Terminal-Befehle (`bereich` ∈ Spiel.LEITER, jeder `befehl` wird in der echten CLI ausgeführt,
         tests/spiel-hilfe-vorschlaege.test.js). Der Klassenraum hat keinen Konsolenbefehl; ein Eintrag
-        dort wäre ein Vertragsbruch. Die 44 Vorschläge bleiben deshalb unberührt (Testfall 5).
+        dort wäre ein Vertragsbruch. Die 50 Vorschläge bleiben deshalb unberührt (Testfall 5).
 
    ERGEBNIS: KEINE LÜCKE — es wurde nichts geändert. Dieser Test hält nur fest, dass die Deckung da ist,
    damit sie nicht still verschwindet. Er prüft bewusst NICHT das Rendern der Wiki-LISTE: das ist die
@@ -142,10 +142,10 @@
         erwarte.enthaelt(suche, w, "Suchwort „" + w + "“ ist hinterlegt");
     });
 
-    pruefe("5 · Die 49 Hilfe-Vorschläge bleiben unberührt – und tragen keinen Klassenraum-Eintrag" + ZUSATZ, () => {
+    pruefe("5 · Die 50 Hilfe-Vorschläge bleiben unberührt – und tragen keinen Klassenraum-Eintrag" + ZUSATZ, () => {
       if (!KANN_LADEN) return;
       const V = DATEN.hilfen.VORSCHLAEGE;
-      erwarte.gleich(V.length, 49, "49 Vorschläge: 44 bestehende, je einer für lab.ipv6/lab.betrieb/lab.wlan (§ 17.1), OSPF (§ 29) und STP (§ 30)");
+      erwarte.gleich(V.length, 50, "50 Vorschläge: 44 bestehende, je einer für lab.ipv6/lab.betrieb/lab.wlan (§ 17.1), OSPF (§ 29), STP (§ 30) und WLAN-Lite (§ 33)");
       erwarte.gleich(V.filter(v => v.ebene === 2).length, 17, "weiterhin 17 auf Ebene 2 (15 + OSPF + STP)");
       erwarte.gleich(DATEN.skills.filter(s => !V.some(v => (v.skills || []).includes(s.id))).length, 0, "jede der 30 Fertigkeiten ist versorgt");
       /* Der Klassenraum hat keinen Konsolenbefehl – ein Vorschlag dort wäre ein Vertragsbruch.
@@ -203,7 +203,7 @@
       if (!KANN_LADEN) return;
       /* Vier Häuser geprüft: Wiki, Flächen, Führung, Vorschläge. Keine Lücke → nichts ergänzt. */
       erwarte.gleich([DATEN.wiki.klassenraum ? 1 : 0, quelle.length > 0 ? 1 : 0, typeof Spiel.naechster === "function" ? 1 : 0, DATEN.hilfen.VORSCHLAEGE.length].join("/"),
-        "1/1/1/49", "Wiki da · Flächen lesbar · Führung da · 49 Vorschläge (44 + 3 für § 17.1 + OSPF + STP)");
+        "1/1/1/50", "Wiki da · Flächen lesbar · Führung da · 50 Vorschläge (44 + 3 für § 17.1 + OSPF + STP + WLAN-Lite)");
       erwarte.gleich(Object.keys(DATEN.wiki).length, DATEN.skills.length + DATEN.wikiZusatz.length, "je Fertigkeit eine Wiki-Seite plus Zusatzseiten (§ 17.5: 30 + 7)");
       erwarte.wahr(DATEN.wikiZusatz.length >= 2, "mindestens die beiden Zusatzseiten klassenraum und uebergabe");
       erwarte.gleich(DATEN.skills.length, 30, "30 Fertigkeiten (append-only nach § 17.1)");

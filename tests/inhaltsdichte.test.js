@@ -19,11 +19,11 @@
 gruppe("Inhaltsdichte", () => {
   const ZEILEN = ["Wiki", "Lehrtext", "Minis", "Training", "Ticket", "Hilfe", "Injektor", "AP1+AP2"];
 
-  /* Namentliche Ausnahmen (§ 17.1): ohne Simulation gibt es weder Training noch Injektor.
-     lab.betrieb bekommt beides über vorhandene Störungs-Injektoren (O4) – nicht in der Ausnahme. */
+  /* Namentliche Ausnahme (§ 17.1): ohne Simulation gibt es weder Training noch Injektor.
+     lab.betrieb bekommt beides über vorhandene Störungs-Injektoren (O4); WLAN-Lite ist seit 4.1
+     simuliert (§ 33) und steht deshalb NICHT mehr in der Ausnahme. */
   const AUSNAHME_SIMULATION = {
     "lab.ipv6": "§17.1: IPv6 wird inhaltlich geübt (Adressierung, Planung, Konfiguration), nicht paketweise simuliert – Training und Injektor erzeugen eine Sim-Instanz.",
-    "lab.wlan": "§17.1: WLAN wird inhaltlich geübt; Funk hat kein Sim-Modell – Training und Injektor erzeugen eine Sim-Instanz.",
   };
 
   const skills = () => (DATEN.skills || []).map(s => s.id);
@@ -153,7 +153,7 @@ gruppe("Inhaltsdichte", () => {
     erwarte.gleich(fehlt, [], "Fertigkeiten mit offenen Dichte-Zeilen");
   });
 
-  pruefe("Inhaltsdichte: Ausnahmen sind echte, namentlich begründete Ausnahmen (lab.ipv6, lab.wlan)", () => {
+  pruefe("Inhaltsdichte: Ausnahmen sind echte, namentlich begründete Ausnahmen (lab.ipv6)", () => {
     const ids = new Set(skills());
     const falsch = [];
     for (const [id, grund] of Object.entries(AUSNAHME_SIMULATION)) {
@@ -168,7 +168,7 @@ gruppe("Inhaltsdichte", () => {
       if (!AUSNAHME_SIMULATION[id] && injektorZahl(id) < 1) falsch.push(id + ": unbegründet ohne Injektor");
     }
     erwarte.gleich(falsch, [], "Ausnahmen Training/Injektor (§17.1)");
-    erwarte.gleich(Object.keys(AUSNAHME_SIMULATION).length, 2, "genau zwei benannte Ausnahmen");
+    erwarte.gleich(Object.keys(AUSNAHME_SIMULATION).length, 1, "genau eine benannte Ausnahme");
   });
 
   /* Gegenprobe: dieselbe Prüffunktion MUSS eine künstlich eingeschmuggelte Lücke erkennen –

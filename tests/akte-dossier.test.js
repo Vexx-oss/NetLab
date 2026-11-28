@@ -21,10 +21,10 @@ gruppe("Spiel: Einsatzakte (Dossier)", () => {
   };
   const karte = (inst, art, felder) => Spiel.akte.hinzu(inst, Object.assign({art, titel: "Messung", befund: "Befund", ok: true}, felder));
 
-  pruefe("Schichtentreppe: Schichten 1-2-3-4-7, Summe der Beweiszahlen = Kartenzahl, Karten bleiben unverändert", kapsel(() => {
+  pruefe("OSI-Übersicht: alle sieben Schichten, Summe der Beweiszahlen = Kartenzahl, Karten bleiben unverändert", kapsel(() => {
     const leer = instanz("salon-01");
     const s0 = Spiel.akte.schichten(leer);
-    erwarte.gleich(s0.schichten.map(s => s.n), [1, 2, 3, 4, 7]);
+    erwarte.gleich(s0.schichten.map(s => s.n), [1, 2, 3, 4, 5, 6, 7]);
     erwarte.gleich([s0.gesamt, s0.ohne, s0.schichten.every(s => s.zahl === 0)], [0, 0, true], "leere Akte");
 
     const inst = instanz("baeckerei-01");
@@ -35,13 +35,25 @@ gruppe("Spiel: Einsatzakte (Dossier)", () => {
     karte(inst, "hotline", {von: "baeckerei", nach: null, ok: null, befund: "Kein Link", titel: "Kunde am Telefon"});
     const vorher = JSON.stringify(Spiel.akte.liste(inst));
     const s = Spiel.akte.schichten(inst);
-    erwarte.gleich(s.schichten.map(x => x.n), [1, 2, 3, 4, 7]);
+    erwarte.gleich(s.schichten.map(x => x.n), [1, 2, 3, 4, 5, 6, 7]);
     erwarte.gleich(s.gesamt, 5, "fünf Karten");
     erwarte.gleich(s.schichten.reduce((n, x) => n + x.zahl, 0) + s.ohne, s.gesamt, "Summe der Schichten = Kartenzahl");
-    erwarte.gleich(s.schichten.map(x => x.zahl), [1, 0, 1, 0, 0], "Beweise je Schicht");
+    erwarte.gleich(s.schichten.map(x => x.zahl), [1, 0, 1, 0, 0, 0, 0], "Beweise je Schicht");
     erwarte.gleich(s.ohne, 3, "Karten ohne Schicht: ok-Ping, Befehl, Kundenaussage");
     erwarte.gleich(s.schichten[2].name, "Vermittlung");
+    erwarte.gleich([s.schichten[4].praxis, s.schichten[5].praxis], [false, false], "Sitzung/Darstellung ohne Laborwerkzeug");
+    erwarte.wahr(s.schichten.every(x => x.name && x.frage && x.werkzeug), "jede Schicht nennt Name, Frage und Werkzeug");
+    erwarte.gleich(s.naechste, 2, "Vorschlag: die unterste Schicht ohne Beweis");
     erwarte.gleich(JSON.stringify(Spiel.akte.liste(inst)), vorher, "Zählen ändert keine Karte");
+  }));
+
+  pruefe("OSI-Zuordnung der Terminal-Messung: Werkzeug → Schicht, Unbekanntes bleibt ohne", kapsel(() => {
+    const f = Spiel.akte.schichtVonBefehl;
+    erwarte.gleich([f("ipconfig"), f("ip a"), f("ping 192.168.1.1"), f("tracert 8.8.8.8")], [3, 3, 3, 3], "Adresse und Weg sind Schicht 3");
+    erwarte.gleich([f("show vlan brief"), f("show interfaces status"), f("show mac address-table"), f("arp -a")], [2, 2, 2, 2], "Switch/MAC sind Schicht 2");
+    erwarte.gleich([f("nslookup server.local"), f("dig example.org"), f("curl http://server/")], [7, 7, 7], "Name und HTTP sind Schicht 7");
+    erwarte.gleich([f("telnet 10.0.0.5 445"), f("Test-NetConnection host -Port 443"), f("ss -tln")], [4, 4, 4], "Ports/TCP sind Schicht 4");
+    erwarte.gleich(f("show running-config"), null, "Konfigurationsanzeige ist keine Schichtmessung");
   }));
 
   pruefe("Fundort: Kabelkarte nennt beide Enden, Ping das Ziel, Befehl das Gerät, Kundenaussage nichts", kapsel(() => {

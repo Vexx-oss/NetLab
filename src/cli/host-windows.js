@@ -10,8 +10,10 @@
   const H = () => C.host;
   const G = s => h.geraet(s);
   const links = h.links, rechts = h.rechts;
-  const ADAPTER = p => p === "eth0" ? "Ethernet" : "Ethernet " + (Number(String(p).replace(/\D/g, "")) + 1);
-  const PORT_VON = name => { const n = String(name || "").trim().toLowerCase(); if (n === "ethernet") return "eth0"; const m = /^ethernet\s*(\d+)$/.exec(n); return m ? "eth" + (+m[1] - 1) : null; };
+  const ADAPTER = p => p === "eth0" ? "Ethernet" : (/^wlan/i.test(p) ? "WLAN" : "Ethernet " + (Number(String(p).replace(/\D/g, "")) + 1));
+  const PORT_VON = name => { const n = String(name || "").trim().toLowerCase(); if (n === "ethernet") return "eth0"; if (n === "wlan" || n === "wlan0" || n === "drahtlosnetzwerkverbindung") return "wlan0"; const m = /^ethernet\s*(\d+)$/.exec(n); return m ? "eth" + (+m[1] - 1) : null; };
+  /* Erstes vorhandenes Interface: PCs/Servers/NAS haben eth0, das Notebook nur wlan0 (§ 33). */
+  const prim = s => ports(s)[0] || "eth0";
   const KOPF = ["", "Windows-IP-Konfiguration", ""];
   const SIM_FEHLT = {ausgabe: "(Die Simulation ist noch nicht geladen.)", fehler: true};
   const ports = s => H().ports(s);
@@ -21,7 +23,7 @@
   function adapter(s, port, alle){
     const g = G(s), k = g.running.if[port] || {};
     if (k.an === false) return [];                                     /* deaktivierter Adapter erscheint nicht */
-    const z = ["", `Ethernet-Adapter ${ADAPTER(port)}:`, ""], mac = IP.macWindows((g.hw.macs || {})[port] || "");
+    const z = ["", `${/^wlan/i.test(port) ? "WLAN-Adapter" : "Ethernet-Adapter"} ${ADAPTER(port)}:`, ""], mac = IP.macWindows((g.hw.macs || {})[port] || "");
     const hw = () => { if (alle) z.push("   Beschreibung. . . . . . . . . . . : Netzwerkadapter (Labor)", `   Physische Adresse . . . . . . . . : ${mac}`,
                                         `   DHCP aktiviert. . . . . . . . . . : ${k.dhcp ? "Ja" : "Nein"}`, "   Autokonfiguration aktiviert . . . : Ja"); };
     if (!H().linkOben(s, port)) {
@@ -51,11 +53,12 @@
     return z;
   }
   function ipBefund(s){
-    if (!H().linkOben(s, "eth0")) return {befund: "Medium getrennt – kein Link", ok: false};
-    const a = adresse(s, "eth0");
+    const p = prim(s);
+    if (!H().linkOben(s, p)) return {befund: "Medium getrennt – kein Link", ok: false};
+    const a = adresse(s, p);
     if (!a.ip) return {befund: "keine IPv4-Adresse", ok: false};
-    const p = IP.maskeGueltig(a.maske) ? "/" + IP.praefix(a.maske) : "";
-    return {befund: `${a.quelle === "apipa" ? "APIPA " : ""}${a.ip}${p} · Gateway ${a.gw || "–"}${a.dns ? " · DNS " + a.dns : ""}`, ok: a.quelle !== "apipa" && !!a.gw};
+    const praefix = IP.maskeGueltig(a.maske) ? "/" + IP.praefix(a.maske) : "";
+    return {befund: `${a.quelle === "apipa" ? "APIPA " : ""}${a.ip}${praefix} · Gateway ${a.gw || "–"}${a.dns ? " · DNS " + a.dns : ""}`, ok: a.quelle !== "apipa" && !!a.gw};
   }
   const KEIN_ADAPTER = "Der Vorgang ist fehlgeschlagen, da sich kein Adapter in einem für diesen Vorgang zulässigen Status befindet.";
   function ipconfig(s, args){
@@ -219,7 +222,7 @@
     if (!t || t.fehler) return t;
     const ziel = args.find(a => a[0] !== "-" && a[0] !== "/");
     const hops = t.ausgabe.split("\n").filter(z => /^\s*\d+\s/.test(z));
-    return Object.assign({}, t, {ausgabe: ["", `Routenverfolgung zu ${ziel} über maximal 30 Abschnitte:`, `  0  ${G(s).running.hostname} [${adresse(s, "eth0").ip || "?"}]`,
+    return Object.assign({}, t, {ausgabe: ["", `Routenverfolgung zu ${ziel} über maximal 30 Abschnitte:`, `  0  ${G(s).running.hostname} [${adresse(s, prim(s)).ip || "?"}]`,
       ...hops.map(z => z.replace(/^(\s*\d+)\s+(?:(?:<?\d+ ms|\*)\s+)*/, "$1  ")), "", "Berechnung der Statistiken dauert ca. " + 25 * Math.max(1, hops.length) + " Sekunden ...",
       "(Im Labor sofort: Verlust je Abschnitt wie bei tracert – 0 %, solange Antworten kommen.)", "", "Ablaufverfolgung beendet."].join("\n")});
   }
@@ -229,7 +232,7 @@
     const opt = (args[0] || "").toLowerCase();
     if (opt === "-d") { Modell.laufzeit(s.netz, s.id).arp = {}; return ""; }
     if (opt !== "-a" && opt !== "-g") return {ausgabe: "Zeigt und ändert die IP-zu-Physikalisch-Adressübersetzungstabellen, die vom\nAddress Resolution Protocol (ARP) verwendet werden.\n\nARP -a      Zeigt die aktuellen ARP-Einträge an.\nARP -d      Löscht die ARP-Einträge.", fehler: !!opt};
-    const a = adresse(s, "eth0");
+    const a = adresse(s, prim(s));
     if (!a.ip) return {ausgabe: "Keine ARP-Einträge gefunden.", befund: "ARP-Cache leer (keine Adresse)", ok: false};
     const uhr = (s.netz.zustand && s.netz.zustand._uhr) || 0, eintraege = [];
     for (const [ip, e] of Object.entries(H().zustand(s).arp || {})) if (e && (e.bis == null || e.bis > uhr)) eintraege.push([ip, IP.macWindows(e.mac).toLowerCase(), "dynamisch"]);
@@ -243,11 +246,11 @@
   /* nslookup: Wortlaut der Fehlermeldungen Windows-ähnlich (deutsche Windows-Fassung nicht vollständig belegt) */
   function dnsServerName(s, ip){
     for (const g of Object.values(s.netz.geraete)) if (g.typ === "internet") for (const x of g.running.server || []) if (x.ip === ip) return x.name;
-    for (const g of Object.values(s.netz.geraete)) if (Modell.HOST[g.typ] && (g.running.if.eth0 || {}).ip === ip) return String(g.running.hostname || g.name).toLowerCase();
+    for (const g of Object.values(s.netz.geraete)) if (Modell.HOST[g.typ] && Object.values(g.running.if || {}).some(k => (k || {}).ip === ip)) return String(g.running.hostname || g.name).toLowerCase();
     return "UnKnown";
   }
   function nslookupAntwort(s, name, server){
-    const a = adresse(s, "eth0"), dns = server || a.dns;
+    const a = adresse(s, prim(s)), dns = server || a.dns;
     if (!dns) return {ausgabe: `*** Standardserver sind nicht verfügbar.\nServer:  UnKnown\nAddress:  127.0.0.1\n\n*** UnKnown kann ${name} nicht finden: No response from server`, fehler: true,
       befund: "kein DNS-Server eingetragen", ok: false, tipp: "Es ist kein DNS-Server eingetragen. Das siehst du mit „ipconfig /all“ (Zeile DNS-Server)."};
     const sim = h.sim(); if (!sim || typeof sim.dns !== "function") return SIM_FEHLT;
@@ -262,7 +265,7 @@
   function nslookup(s, args){
     const name = args.find(a => a[0] !== "-");
     if (!name) {
-      const a = adresse(s, "eth0");
+      const a = adresse(s, prim(s));
       s.nslookup = {server: null};
       return {ausgabe: [`Standardserver:  ${a.dns ? dnsServerName(s, a.dns) : "UnKnown"}`, `Address:  ${a.dns || "127.0.0.1"}`, "",
         "(Interaktiver Modus: Name eingeben · „server IP“ wechselt den Server · „exit“ beendet)"].join("\n"), modus: "nslookup"};
@@ -271,7 +274,7 @@
     const r = nslookupAntwort(s, name, server);
     /* Ehrliche Grenze (CLI-06): Die Sim kennt keinen Server-Parameter. Statt einer falschen Auskunft
        „Antwort von 203.0.113.9“ sagt die Konsole, dass immer der eingetragene DNS gefragt wird. */
-    const eigener = adresse(s, "eth0").dns;
+    const eigener = adresse(s, prim(s)).dns;
     if (server && server !== eigener && r && typeof r.ausgabe === "string") {
       r.ausgabe += `\n\n*** Hinweis: Im Labor fragt nslookup immer den eingetragenen DNS-Server (${eigener || "keiner"}); der Server-Parameter ist nicht nachgebaut (Grenze).`;
       r.tipp = r.tipp || "Der Server-Parameter wirkt im Labor nicht – die Simulation kennt nur den eingetragenen DNS-Server.";
@@ -291,10 +294,10 @@
     return z.join("\n");
   }
   function routePrint(s){
-    const a = adresse(s, "eth0"), z = ["===========================================================================", "IPv4-Routentabelle",
+    const a = adresse(s, prim(s)), z = ["===========================================================================", "IPv4-Routentabelle",
       "===========================================================================", "Aktive Routen:", "     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik"];
     const zeile = (ziel, maske, gw, ifip, m) => rechts(ziel, 17) + rechts(maske, 17) + rechts(gw, 17) + rechts(ifip, 17) + rechts(m, 7);
-    if (a.ip && H().linkOben(s)) {
+    if (a.ip && H().linkOben(s, prim(s))) {
       if (a.gw) z.push(zeile("0.0.0.0", "0.0.0.0", a.gw, a.ip, 25));
       if (IP.maskeGueltig(a.maske)) z.push(zeile(IP.netz(a.ip, a.maske), a.maske, "Auf Verbindung", a.ip, 281), zeile(a.ip, "255.255.255.255", "Auf Verbindung", a.ip, 281));
     }
@@ -311,9 +314,9 @@
       if (!ziel || !IP.gueltig(ziel)) return {ausgabe: "Der Routenbefehl ist ungültig.\nSyntax: route add 0.0.0.0 mask 0.0.0.0 <Gateway>  ·  route delete 0.0.0.0", fehler: true};
       if (ziel !== "0.0.0.0" || (maske && maske !== "0.0.0.0")) return {ausgabe: " OK! (Windows-ähnlich: Im Labor wirkt nur die Standardroute 0.0.0.0 – weitere Routen am Rechner sind nicht nachgebaut.)", fehler: true};
       if (w[0] === "add" && !(gw && IP.gueltig(gw))) return {ausgabe: "Der Routenbefehl ist ungültig: Gateway fehlt.", fehler: true};
-      if (w[0] === "add" && G(s).running.if.eth0.dhcp) return {ausgabe: " OK!\n(Die Adresse kommt per DHCP – eine feste Standardroute legst du besser mit netsh … static fest.)", fehler: false};
+      if (w[0] === "add" && (G(s).running.if[prim(s)] || {}).dhcp) return {ausgabe: " OK!\n(Die Adresse kommt per DHCP – eine feste Standardroute legst du besser mit netsh … static fest.)", fehler: false};
       const geaendert = H().aendern(s, w[0] === "add" ? `route add – Standardgateway ${gw}` : "route delete – Standardgateway entfernt",
-        () => Modell.setzen(s.netz, s.id, "if.eth0.gw", w[0] === "add" ? IP.zuText(IP.zuZahl(gw)) : ""));
+        () => Modell.setzen(s.netz, s.id, `if.${prim(s)}.gw`, w[0] === "add" ? IP.zuText(IP.zuZahl(gw)) : ""));
       return {ausgabe: " OK!", geaendert};
     }
     return {ausgabe: "Bearbeitet die Netzwerk-Routingtabellen.\n\nROUTE PRINT  ·  ROUTE ADD 0.0.0.0 MASK 0.0.0.0 <Gateway>  ·  ROUTE DELETE 0.0.0.0", fehler: true};
@@ -413,24 +416,24 @@
       if (a === "-computername") ziel = args[++i]; else if (a === "-port") port = +args[++i]; else if (a === "-informationlevel") i++; else if (!ziel && a[0] !== "-") ziel = args[i];
     }
     ziel = ziel || "internetbeacon.msedge.net";
-    const a = adresse(s, "eth0"), n = H().aufloesen(s, ziel);
+    const a = adresse(s, prim(s)), n = H().aufloesen(s, ziel);
     if (n.fehlt) return {ausgabe: `WARNUNG: Name resolution of ${ziel} failed\n\nComputerName   : ${ziel}\nRemoteAddress  :\nInterfaceAlias :\nSourceAddress  :\nPingSucceeded  : False`, fehler: true, trace: n.trace,
       befund: `Name „${ziel}“ nicht auflösbar`, ok: false};
     const kopf = [`ComputerName     : ${ziel}`, `RemoteAddress    : ${n.ip}`];
     if (port) {
       const r = tcpTest(s, n.ip, port) || {};
-      return {ausgabe: [...(r.ok ? [] : [`WARNUNG: TCP connect to (${n.ip} : ${port}) failed`, ""]), "", ...kopf, `RemotePort       : ${port}`, "InterfaceAlias   : Ethernet", `SourceAddress    : ${a.ip || ""}`, `TcpTestSucceeded : ${r.ok ? "True" : "False"}`].join("\n"),
+      return {ausgabe: [...(r.ok ? [] : [`WARNUNG: TCP connect to (${n.ip} : ${port}) failed`, ""]), "", ...kopf, `RemotePort       : ${port}`, `InterfaceAlias   : ${ADAPTER(prim(s))}`, `SourceAddress    : ${a.ip || ""}`, `TcpTestSucceeded : ${r.ok ? "True" : "False"}`].join("\n"),
         trace: r.trace, fehler: !r.ok, befund: `TCP ${port} zu ${ziel}: ${r.ok ? "offen" : "nicht erreichbar"}`, ok: !!r.ok};
     }
     const sim = h.sim(); if (!sim || typeof sim.ping !== "function") return SIM_FEHLT;
     const r = sim.ping(s.netz, s.id, n.ip, {anzahl: 1}) || {}, ok = (r.antworten || []).some(x => x.ok);
-    return {ausgabe: [...(ok ? [] : [`WARNUNG: Ping to ${n.ip} failed with status: TimedOut`, ""]), "", ...kopf, "InterfaceAlias         : Ethernet", `SourceAddress          : ${a.ip || ""}`,
+    return {ausgabe: [...(ok ? [] : [`WARNUNG: Ping to ${n.ip} failed with status: TimedOut`, ""]), "", ...kopf, `InterfaceAlias         : ${ADAPTER(prim(s))}`, `SourceAddress          : ${a.ip || ""}`,
       `PingSucceeded          : ${ok ? "True" : "False"}`, ok ? "PingReplyDetails (RTT) : 1 ms" : ""].filter(x => x !== "").join("\n"), trace: r.trace, fehler: !ok, befund: `Ping ${ziel}: ${ok ? "ok" : "keine Antwort"}`, ok};
   }
   function resolveDnsName(s, args){
     const name = args.find(a => a[0] !== "-");
     if (!name) return {ausgabe: "Resolve-DnsName : Der Parameter \"Name\" fehlt.", fehler: true};
-    const a = adresse(s, "eth0");
+    const a = adresse(s, prim(s));
     if (!a.dns) return {ausgabe: `Resolve-DnsName : ${name} : Es ist kein DNS-Server konfiguriert.`, fehler: true, befund: "kein DNS-Server eingetragen", ok: false};
     const sim = h.sim(); if (!sim || typeof sim.dns !== "function") return SIM_FEHLT;
     const d = sim.dns(s.netz, s.id, name) || {};
@@ -440,8 +443,8 @@
       befund: d.grund === "DNS_FAIL" ? `${name}: Name nicht gefunden` : `${name}: DNS-Server antwortet nicht`, ok: false};
   }
   function getNetIPConfiguration(s){
-    const a = adresse(s, "eth0");
-    return Object.assign({ausgabe: ["", "InterfaceAlias       : Ethernet", "InterfaceIndex       : 4", "InterfaceDescription : Netzwerkadapter (Labor)",
+    const a = adresse(s, prim(s));
+    return Object.assign({ausgabe: ["", `InterfaceAlias       : ${ADAPTER(prim(s))}`, "InterfaceIndex       : 4", "InterfaceDescription : Netzwerkadapter (Labor)",
       `NetProfile.Name      : ${a.ip ? "Netzwerk" : "Nicht identifiziertes Netzwerk"}`, `IPv4Address          : ${a.ip || ""}`, `IPv4DefaultGateway   : ${a.gw || ""}`, `DNSServer            : ${a.dns || ""}`, ""].join("\n")}, ipBefund(s));
   }
 
@@ -463,10 +466,10 @@
     "  powershell                                    Test-NetConnection, Resolve-DnsName, Get-NetIPConfiguration"].join("\n");
   const HOSTS = ["# Hosts-Datei (Labor): Einträge „IP-Adresse  Name“ haben Vorrang vor DNS.", "# Zeilen mit # sind Kommentare.", "#", "# 127.0.0.1    localhost"].join("\n");
   function systeminfo(s){
-    const g = G(s), a = adresse(s, "eth0"), k = g.running.if.eth0 || {};
+    const g = G(s), p = prim(s), a = adresse(s, p), k = g.running.if[p] || {};
     return ["", `Hostname:                                  ${g.running.hostname}`, `Betriebssystemname:                        Windows (Labor)`,
       "Betriebssystemhersteller:                  (Labor-Nachbau)", "Netzwerkkarte(n):                          1 Netzwerkkarte(n) installiert.",
-      "                                           [01]: Netzwerkadapter (Labor)", "                                                 Verbindungsname: Ethernet",
+      "                                           [01]: Netzwerkadapter (Labor)", `                                                 Verbindungsname: ${ADAPTER(p)}`,
       `                                                 DHCP aktiviert:  ${k.dhcp ? "Ja" : "Nein"}`, "                                                 IP-Adresse(n)",
       `                                                 [01]: ${a.ip || "–"}`].join("\n");
   }

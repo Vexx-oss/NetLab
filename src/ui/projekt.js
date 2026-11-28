@@ -36,15 +36,22 @@ UI.projekt = (() => {
           h("div", {class: "lern-kopf-aktionen"},
             knopf("Projektmappe starten", () => { P().starten(); zeichnen(); }, "primaer")))),
       h("div", {class: "bn-raster lern-raster"},
-        h("section", {class: "bn-k bn-s5 lern-voll", "data-projekt": "uebersicht"},
+        h("section", {class: "bn-k bn-s8", "data-projekt": "uebersicht"},
           h("header", {class: "lern-kachel-kopf"},
             h("span", {class: "bn-kicker"}, "Rubrik"),
             h("span", {class: "lern-zahl"}, P().gesamtPunkte() + " Punkte")),
           h("h3", {class: "bn-titel"}, "Acht Phasen"),
-          h("p", {class: "bn-meta"}, "Jede Phase hat eine Musterantwort und eine Rubrik. Die Projektmappe ist bestanden ab 50 Punkten."),
+          h("p", {class: "bn-meta"}, "Jede Phase hat eine Musterantwort und eine Rubrik."),
           h("ol", {class: "kr-aufgaben"}, phasen.map(p =>
-            h("li", {}, h("div", {}, h("b", {}, p.nr + ". " + p.titel),
-              h("p", {class: "bn-meta"}, p.punkte + " Punkte · " + p.minuten + " Minuten · " + p.artefakt))))))));
+            h("li", {}, h("div", {}, h("b", {}, p.titel),
+              h("p", {class: "bn-meta"}, p.punkte + " Punkte · " + p.minuten + " Minuten · " + p.artefakt)))))),
+        h("section", {class: "bn-k bn-s4 p40-karte"},
+          h("span", {class: "bn-kicker"}, "Bestehen"),
+          h("h3", {class: "bn-titel"}, "Ab 50 Punkten"),
+          h("p", {class: "bn-meta"}, "Doku 25 % · Präsentation und Fachgespräch 25 %. Die Musterantworten erscheinen erst nach dem Abschluss."),
+          h("p", {class: "bn-meta p40-letzte"}, "8 Phasen · 100 Punkte · eine Mappe"),
+          h("div", {class: "p40-karte-fuss"},
+            h("button", {type: "button", class: "knopf klein primaer", onclick: () => { P().starten(); zeichnen(); }}, "Projektmappe starten")))));
   }
 
   function laufend(s){
@@ -59,7 +66,7 @@ UI.projekt = (() => {
       h("ol", {class: "kr-aufgaben"}, phasen.map((x, j) =>
         h("li", {}, h("button", {type: "button", class: "knopf klein" + (j === i ? " primaer" : ""),
           onclick: () => { P().seiteSetzen(j); zeichnen(); }},
-          x.nr + ". " + x.titel + (P().notiz(x.id).trim() ? " ✓" : ""))))));
+          x.titel + (P().notiz(x.id).trim() ? " ✓" : ""))))));
     const text = P().notiz(p.id);
     const karte = h("section", {class: "bn-k bn-s5 lern-voll", "data-projekt": "phase"},
       h("header", {class: "lern-kachel-kopf"},

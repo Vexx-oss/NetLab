@@ -83,7 +83,7 @@ PAKET = "oss.vexx.netlab"
 # 3*10000 + 1*100 + 0 = 30100; die Hausregel verlangt einen Wert DARÜBER → 30101.
 # Angehoben am 28.11.2026 mit dem Fassungszug 3.1.0 → 4.0.0: abgeleitet wird
 # 4*10000 + 0*100 + 0 = 40000; die Hausregel verlangt einen Wert DARÜBER → 40001.
-VERSION_CODE = 40001
+VERSION_CODE = 40101
 
 SDK_ORTE = [
     Path(r"C:\Users\Student\android-sdk"),

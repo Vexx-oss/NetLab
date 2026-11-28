@@ -1,7 +1,7 @@
 "use strict";
 /* KLASSENRAUM — DIE OBERFLÄCHE (Bereich B): Lehrkräfte-Ansicht `klassenraum` und Azubi-Ansicht `mitarbeit`.
    Verbindlich: docs/entwicklung/Klassenraum/B – Oberfläche und Ablauf.md
-     § 1.2 Anmeldung        § 2.1/2.2 DOM      § 4 Startseiten-Zeile (Haken auf Bus „ansicht“)
+     § 1.2 Anmeldung        § 2.1/2.2 DOM      § 4 Startzeile (4.2: nicht mehr im Hub)
      § 6.1 Öffnungsweg      § 7 Ergebnis-Toast § 8 Block-Eingabe   § 9 Ampel   § 10 Datei…   § 11 Einstellungen
 
    WAS HIER BEWIESEN WIRD (jeder Fall nennt seinen Abschnitt):
@@ -203,7 +203,7 @@ gruppe("UI: Klassenraum" + KL_KLAR.zusatz, () => {
      Konzept — sobald eine Lehrkraft sieht, WER hängt, ist die Bewertung nur ein kleiner Schritt").
      Beide Helfer stehen absichtlich im Test und nicht im Produktivcode: der Wächter soll die
      Anzeige prüfen, nicht ein Teil von ihr sein. */
-  const KL_PERSONEN = /name|schueler|schüler|note|zensur|rang|bewertung|punkte/i;
+  const KL_PERSONEN = /name|schueler|schüler|\bnoten?\b|zensur|rang|bewertung|punkte/i;
   /* Personenbezogene FELDER in einem Datensatz (Sitzung, Ergebnissatz) — Namen, Noten, Ränge. */
   const klPersonenFelder = obj => Object.keys(obj || {}).filter(k => KL_PERSONEN.test(k));
   /* Personenbezogene WÖRTER im DOM: jedes Attribut und der gesamte Text des Baums. */
@@ -257,12 +257,12 @@ gruppe("UI: Klassenraum" + KL_KLAR.zusatz, () => {
     p.start();
     erwarte.gleich(p.registriert.map(r => r.name), ["klassenraum", "mitarbeit"], "Lehrkraft zuerst, dann der Azubi");
     const lehrer = p.registriert[0].def, schueler = p.registriert[1].def;
-    erwarte.gleich([lehrer.titel, lehrer.symbol], ["Klasse", "kunden"], "Andock-Knopf der Lehrkraft");
+    erwarte.gleich([lehrer.titel, lehrer.symbol], ["Lehrkraft", "kunden"], "Andock-Knopf der Lehrkraft");
     erwarte.gleich([schueler.titel, schueler.symbol], ["Auftrag", "akte"], "Andock-Knopf des Azubi");
     erwarte.gleich([typeof lehrer.zeigen, typeof lehrer.wieder, typeof schueler.zeigen, typeof schueler.wieder],
       ["function", "function", "function", "function"], "zeigen und wieder für beide");
     erwarte.gleich(p.abschnitte.map(a => a.titel), ["Klassenraum"], "der Einstellungsabschnitt");
-    erwarte.gleich(p.busHaken.map(b => b.art), ["ansicht", "zustand-geaendert", "spiel-geladen", "klassenraum"], "die Bus-Hörer");
+    erwarte.gleich(p.busHaken.map(b => b.art), ["klassenraum"], "nur der Ergebnis-Kanal; kein Hub-Haken mehr");
   }));
 
   pruefe("Lehrkraft: Sitzung anlegen zeigt den Code GROSS, kopierbar — und er kommt aus erzeugen (B § 2.1)", () => klKapsel(() => {
@@ -282,23 +282,21 @@ gruppe("UI: Klassenraum" + KL_KLAR.zusatz, () => {
     erwarte.gleich(p.rufe.filter(r => r[0] === "kopieren").map(r => r[1]), [s.code], "kopiert wird derselbe Code");
   }));
 
-  /* KLR-03 (W2): Die Lehrkraft-Auswahl bot 76 Aufträge an, der 6-Bit-Codec adressiert nur 58 –
-     18 Optionen scheiterten erst nach dem Klick. Jetzt kommen die Optionen aus der Codec-Tabelle,
-     mit sichtbarem Hinweis auf die Formatgrenze (3.1). */
-  pruefe("KLR-03: die Lehrkraft sieht nur die 58 per Code adressierbaren Aufträge (Formatgrenze 3.1)", () => klKapsel(() => {
+  /* KLR-03 (W2/4.1): Der 6-Bit-Codec adressierte nur 58 der Handtickets. Mit dem v2-Codec
+     (Architektur § 35) sind ALLE Tickets wählbar: die ersten 58 per NL-, die übrigen per NL2-.
+     Geprüft wird gegen die volle Ticketliste, nicht gegen ein Literal. */
+  pruefe("KLR-03: die Lehrkraft sieht alle per Code adressierbaren Aufträge (v1 58 + v2)", () => klKapsel(() => {
     const p = klPruefstand();
     p.start();
     const c = p.zeige(0);
-    const tab = Spiel.klassenraum.tabellen();
+    const tab = Spiel.klassenraum.tabellenV2();
+    erwarte.wahr(!!tab && Array.isArray(tab.auftraege.ids), "tabellenV2 liefert die volle Auftragsliste");
     const ids = tab.auftraege.ids.slice();
-    erwarte.gleich(ids.length, 58, "die Codec-Tabelle bleibt bei 58 Aufträgen (STAND-Ausnahme)");
+    erwarte.gleich(ids.length, DATEN.tickets.length, "die Auswahl deckt alle Handtickets ab");
+    erwarte.gleich(ids.length, Spiel.ticketReihe().length, "die Codec-Tabelle ist die lebende Ticketreihe");
     const optionen = klFinde(c, "option").filter(o => String(o.value || "").startsWith("id:"));
     erwarte.gleich(optionen.length, ids.length, "die Auswahl bietet genau die adressierbaren Aufträge an");
     erwarte.gleich(optionen.map(o => String(o.value).slice(3)), ids, "in Codec-Reihenfolge, keine Fremden");
-    /* Gegenprobe: ein nicht adressierbarer Auftrag steht NICHT in der Auswahl. */
-    const fremd = (DATEN.tickets || []).map(t => t.id).find(id => !ids.includes(id));
-    erwarte.wahr(!!fremd, "es gibt nicht adressierbare Aufträge (Gegenprobe möglich)");
-    erwarte.falsch(optionen.some(o => String(o.value) === "id:" + fremd), "nicht adressierbarer Auftrag fehlt in der Auswahl: " + fremd);
     /* Jede angebotene Option liefert wirklich einen Auftrag (frischer Speicher je Code). */
     const kaputt = [];
     for (const id of ids){
@@ -307,11 +305,12 @@ gruppe("UI: Klassenraum" + KL_KLAR.zusatz, () => {
       if (!r || r.fehler) kaputt.push(id + ": " + ((r && r.grund) || "?"));
     }
     erwarte.gleich(kaputt, [], "jede angebotene Option erzeugt einen Auftrag ohne Fehler");
-    /* Der Hinweis auf die Formatgrenze steht sichtbar in der Ansicht. */
+    /* Der Hinweis nennt das neue Format: 6 Zeichen (v1) und 8 Zeichen (v2, NL2-…). */
     const text = klText(c);
-    erwarte.enthaelt(text, "Formatgrenze", "der Hinweis nennt die Formatgrenze");
-    erwarte.enthaelt(text, "3.1", "und den Formatwechsel 3.1");
-    erwarte.enthaelt(text, String(ids.length), "mit der Zahl der adressierbaren Aufträge");
+    erwarte.enthaelt(text, "Code-Format", "der Hinweis nennt das Code-Format");
+    erwarte.enthaelt(text, "alle " + ids.length, "und sagt, dass alle Aufträge adressierbar sind");
+    erwarte.enthaelt(text, "6 Zeichen", "die alte v1-Länge");
+    erwarte.enthaelt(text, "NL2-", "und das v2-Präfix");
   }));
 
   pruefe("Lehrkraft: sechs sichtbare Bedienelemente, Azubi: drei — mehr gibt es nicht (B § 2.1/2.2, R12)", () => klKapsel(() => {
@@ -426,31 +425,15 @@ gruppe("UI: Klassenraum" + KL_KLAR.zusatz, () => {
     erwarte.gleich(p.rufe.filter(r => r[0] === "spiel-oeffnen").length, 1, "und der Auftrag ist trotzdem offen");
   }));
 
-  pruefe("Startseiten-Zeile hängt sich in den Hub — über den Bus, ohne hub.js (B § 4, L5)", () => klKapsel(() => {
+  pruefe("Startseite bleibt frei: kein Klassenraum-Code im Hub; die Zeile lebt in der Lehrkraft (4.2)", () => klKapsel(() => {
     const p = klPruefstand();
     p.start();
-    erwarte.gleich(klFinde(p.seite, ".kl-start").length, 1, "die Zeile steht in .hb-seite");
-    erwarte.gleich(klFinde(p.seite, ".kl-start-feld")[0].getAttribute("placeholder"), "NL-4F7K-2Q", "mit dem Code-Platzhalter");
-    const knopf = klFinde(p.seite, "button")[0];
-    erwarte.gleich(knopf.className.split(" ").includes("primaer"), false, "kein primaer (Rauchtest haupt())");
-    erwarte.gleich(knopf.className.split(" ").includes("hb-annehmen"), false, "und kein hb-annehmen");
-    p.K.startEinhaengen();
-    erwarte.gleich(klFinde(p.seite, ".kl-start").length, 1, "zweimal einhängen ergibt eine Zeile");
-    const feld = klFinde(p.seite, ".kl-start-feld")[0];
-    const s = klSitzung("salon-terminal");
-    feld.value = s.code.slice(0, -1) + (s.code.endsWith("A") ? "B" : "A");
-    knopf.click();
-    erwarte.gleich(p.rufe.filter(r => r[0] === "toast").length, 0, "kein Toast auf der Startseite");
-    erwarte.gleich(klFinde(p.seite, ".kl-hinweis").length, 1, "die Fehlerzeile steht unter dem Feld");
-    erwarte.enthaelt(klText(klFinde(p.seite, ".kl-hinweis")[0]), "Prüfziffer", "mit A's Grund");
-    feld.value = s.code;
-    knopf.click();
-    erwarte.gleich(p.rufe.filter(r => r[0] === "spiel-oeffnen").length, 1, "gültiger Code öffnet auch von hier");
-    /* Neuaufbau des Hubs wirft die Zeile weg — der Haken hängt sie frisch wieder ein (Spiel.neu). */
-    p.seite.replaceChildren();
-    erwarte.gleich(klFinde(p.seite, ".kl-start").length, 0, "nach dem Neuaufbau ist sie weg");
-    p.busHaken.find(b => b.art === "zustand-geaendert").fn();
-    erwarte.gleich(klFinde(p.seite, ".kl-start").length, 1, "der Haken hängt sie wieder ein");
+    erwarte.gleich(klFinde(p.seite, ".kl-start").length, 0, "der Hub trägt keine Startzeile mehr");
+    const zeile = p.K.startZeile();
+    erwarte.wahr(!!zeile, "startZeile() bleibt für die Lehrkraft-Ansicht nutzbar");
+    const feld = klFinde(zeile, ".kl-start-feld")[0];
+    erwarte.wahr(!!feld, "die Zeile hat ein Code-Feld");
+    erwarte.gleich(feld.getAttribute("placeholder"), "NL-4F7K-2Q", "mit dem Code-Platzhalter");
   }));
 
   pruefe('„Datei…“ benutzt den Hausdialog mit Escape statt eines eigenen Overlays (B § 10, app.js:246-265)', () => klKapsel(() => {

@@ -6,6 +6,7 @@
 UI.spiel = (() => {
   const S = {inst: null, live: null, liveTimer: null, hilfeOffen: false, hilfeAnsicht: null, demo: null, seniorTimer: null, coach: null, vorhersageGefragt: new Set(),
     mappe: {offen: false, reiter: "brief", mehr: false, erstes: false, rein: false, ausloeser: null, fokusReiter: false},
+    kurzZu: new Set(),
     weg: {iid: null, liste: []}, probe: false};
   const kunde = id => (Spiel.kundenDaten ? Spiel.kundenDaten(id) : (DATEN.kunden || {})[id]) || {name: id || "Kunde", symbol: "✉", farbe: "--accent", ansprechpartner: {name: ""}};
   const NIV = {E: "Einstieg", AP1: "AP1", AP2: "AP2"};
@@ -49,7 +50,7 @@ UI.spiel = (() => {
     S.einstiegStart = Spiel.einstieg.begruessungNoetig();
     S.einstiegSchluss = false;
     UI.labor.laden(r.netz, {titel: r.def.titel, verlauf: r.verlauf, auftrag: el => auftrag(el),
-      ebene: UI.ebenen.fuerSkills(r.def.skills), ansichtMenue: niveau !== "E", fernwartung: r.def.fernwartung || null,
+      ebene: UI.ebenen.fuerSkills(r.def.skills), ansichtMenue: true,   /* 4.1: Ebenen-Wechsler bleibt immer sichtbar (Nutzerbefund) */ fernwartung: r.def.fernwartung || null,
       fernInfo: r.def.fernwartung ? fernInfo(r.def, r.inst) : null,
       blatt: r.def.blatt ? el => UI.blatt.zeichnen(el, r.inst) : null,
       warnungen: () => Spiel.regeln(r.inst).warnungen});          /* Stufenregeln: „!“ je Niveau und Hilfestufe */
@@ -123,6 +124,10 @@ UI.spiel = (() => {
         /* 3.1.0 (B3/3): Bei 960/720 ist die Werkzeugleiste ausgeblendet — dieser Knopf in der (dort
            sichtbaren) Auftragszeile öffnet die Kernaktionen als body-level Menü „Aktionen“.
            K_net +1 nur auf diesen Breiten (Lead-Freigabe); 1440/1366 unverändert. */
+        (typeof innerWidth === "number" && innerWidth < 1100)
+          ? h("button", {type: "button", class: "knopf geist am-insp", title: "Inspektor öffnen: Gerät, Adresse, Aktionsakte",
+              onclick: () => { try { UI.labor.dock("inspektor"); UI.labor.inspektor?.(true); } catch (fehler) { console.error("Inspektor", fehler); } }}, "Inspektor")
+          : null,
         (typeof innerWidth === "number" && innerWidth < 1100 && typeof UI !== "undefined" && UI.laborAktionen && typeof UI.menue === "function")
           ? h("button", {type: "button", class: "knopf geist am-aktionen", "data-aktionen": "1", "aria-haspopup": "menu",
               title: "Aktionen: Konsole, Messen, Konfigurieren, Akte, Abnahme", onclick: e => {
@@ -132,6 +137,7 @@ UI.spiel = (() => {
           : null));
     const ungespeichert = Spiel.speichernErwartet(def, niveau) ? Spiel.ungespeicherteGeraete(inst) : [];
     el.append(h("div", {class: "sp-auftrag", style: {"--k": `var(${k.farbe || "--accent"})`}}, zeile,
+      !S.kurzZu.has(inst.iid) ? kurzKarte(inst, def) : null,
       S.einstiegStart ? einstiegKarte() : null,
       ungespeichert.length ? h("p", {class: "sp-ungespeichert"}, UI.symbol("sicherung", 15), " Nicht gespeichert: ", ungespeichert.map(g => g.name).join(", "),
         niveau === "AP2" ? " – die Abnahme startet die Geräte neu!" : " – nach einem Neustart wäre die Änderung weg.") : null,
@@ -1090,6 +1096,26 @@ UI.spiel = (() => {
     const letzte = !c.blasen || (S.coach.blase || 0) >= c.blasen.length - 1;    /* Geräte erst zeigen, wenn die Aufgabe dasteht */
     if (letzte && c.zeigen.length) setTimeout(() => UI.labor.hervorheben(c.zeigen.map(g => ({geraet: g})), 4500), 250);
   }
+  /* Kurzauftrag direkt in der Auftragszeile: Symptom, Ziel und der erste konkrete Schritt.
+     Der Azubi muss nicht erst die Mappe öffnen, um zu verstehen, was er tun soll (4.2). */
+  function kurzKarte(inst, def){
+    const ziel = (def.ziele || []).find(z => z.typ === "erreichbar" || z.typ === "blockiert") || (def.ziele || [])[0];
+    const symptom = String(def.symptom || "").split(/(?<=[.!?])\s+/).slice(0, 2).join(" ");
+    const erst = Spiel.LEITER && Spiel.LEITER[0] ? Spiel.LEITER[0] : null;
+    const d = h("details", {class: "sp-kurz", "aria-label": "Kurzauftrag"});
+    d.append(
+      h("summary", {class: "sp-kurz-kopf"},
+        UI.symbol("info", 15),
+        h("b", {}, "Dein Auftrag"),
+        h("span", {class: "sp-kurz-symptom"}, symptom || "Der Kunde meldet eine Störung."),
+        h("span", {class: "sp-kurz-pfeil", "aria-hidden": "true"}, "▾")),
+      h("div", {class: "sp-kurz-inhalt"},
+        ziel ? h("p", {}, h("b", {}, "Ziel: "), ziel.text || "Der Weg muss wieder funktionieren.") : null,
+        h("p", {}, h("b", {}, "Erster Schritt: "), erst ? erst.frage + " Werkzeug: " + erst.werkzeug + "." : "Klick ein Gerät an und öffne im Inspektor Adresse und Link."),
+        h("button", {type: "button", class: "knopf geist klein", title: "Kurzauftrag ausblenden", onclick: (e) => { e.preventDefault(); S.kurzZu.add(inst.iid); UI.labor.auftragNeu(); }}, "Ausblenden")));
+    return d;
+  }
+
   function coachLeiste(){
     const c = COACH[S.coach.schritt];
     const def = S.inst ? Spiel.defVon(S.inst) : null, k = kunde(S.inst?.kunde || def?.kunde);

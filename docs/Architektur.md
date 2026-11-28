@@ -14,19 +14,19 @@ Diese Notiz ist der **Vertrag** zwischen den Bausteinen. Wer ein Modul baut, hä
 
 - **Eigenes Desktop-Programm** (Tauri 2). Die Spielhalle bleibt unberührt; nur `lernmotor.js` wird zur Bauzeit aus `../FISI-Spielhalle/src/` eingebunden (Konzept § 8.3).
 - **Schlichtes JavaScript**, keine ES-Module, kein npm, kein Bundler. Jede Datei ist ein klassisches Skript. `bauen.py` hängt sie in fester Reihenfolge zusammen.
-- **Namensräume statt Globals-Wildwuchs.** Jede Schicht hat genau ein globales Objekt, das ihre *erste* Datei anlegt, alle weiteren erweitern es:
+- **Namensräume statt Globals-Wildwuchs.** Jede Schicht hat genau ein globales Objekt, das ihre _erste_ Datei anlegt, alle weiteren erweitern es:
 
-| Schicht | Objekt | Erste Datei | DOM? | Zeit/Zufall? |
-|---|---|---|---|---|
-| Kern | `IP`, `Bus`, `Zufall`, `store`, `heute`, `plusTage`, `tageZwischen`, `tief`, `esc` | `kern/basis.js`, `kern/netz.js` | nein | nur `jetzt()` in basis |
-| Modell | `Modell` | `modell/geraete.js` | nein | nein |
-| Simulation | `Sim` | `sim/engine.js` | **nie** | **nie** (virtuelle Zeit, Seed) |
-| Konsole | `CLI` | `cli/parser.js` | **nie** | **nie** |
-| Spiel | `Spiel` | `spiel/zustand.js` | nein | nur über `jetzt()` |
-| Daten | `DATEN` | `daten/lehrtexte.js` | nein | nein |
-| Plattform | `Plattform` | `plattform/plattform.js` | ja | ja |
-| Oberfläche | `UI` | `ui/dom.js` | ja | ja |
-| Lernmotor | `L` | Spielhalle `lernmotor.js` | nein | Datum |
+| Schicht    | Objekt                                                                             | Erste Datei                     | DOM?    | Zeit/Zufall?                   |
+| ---------- | ---------------------------------------------------------------------------------- | ------------------------------- | ------- | ------------------------------ |
+| Kern       | `IP`, `Bus`, `Zufall`, `store`, `heute`, `plusTage`, `tageZwischen`, `tief`, `esc` | `kern/basis.js`, `kern/netz.js` | nein    | nur `jetzt()` in basis         |
+| Modell     | `Modell`                                                                           | `modell/geraete.js`             | nein    | nein                           |
+| Simulation | `Sim`                                                                              | `sim/engine.js`                 | **nie** | **nie** (virtuelle Zeit, Seed) |
+| Konsole    | `CLI`                                                                              | `cli/parser.js`                 | **nie** | **nie**                        |
+| Spiel      | `Spiel`                                                                            | `spiel/zustand.js`              | nein    | nur über `jetzt()`             |
+| Daten      | `DATEN`                                                                            | `daten/lehrtexte.js`            | nein    | nein                           |
+| Plattform  | `Plattform`                                                                        | `plattform/plattform.js`        | ja      | ja                             |
+| Oberfläche | `UI`                                                                               | `ui/dom.js`                     | ja      | ja                             |
+| Lernmotor  | `L`                                                                                | Spielhalle `lernmotor.js`       | nein    | Datum                          |
 
 - `sim/`, `cli/`, `modell/`, `kern/`, `spiel/`, `daten/` laufen **headless in Node** (`tests/run.js`). Deshalb: kein `document`, kein `window`, kein `Date.now()`/`Math.random()` in `sim/` und `cli/`. Spiel nutzt `jetzt()` aus basis (in Tests ersetzbar).
 - Deutsche Bezeichner wie in der Spielhalle. Anrede im Spiel „du“.
@@ -170,6 +170,7 @@ Ein **Netz** ist reines JSON:
 - **Modell-API — vollständige exportierte Oberfläche (`src/modell/geraete.js:295-298`):** `TYPEN`, `NAMEN`,
   `PORTS`, `DIENSTPORTS`, `IOS`, `HOST`, `OS_STANDARD`, `osVon`, `werkszustand`, `subIf`, `switchPort`,
   `routerIf`, `hostIf`, `neu`, `geraet`, `entfernen`, `ports`, `kabelAn`, `freierPort`, `verbinden`,
+  `wlanAnmeldung`,
   `trennen`, `portAn`, `linkOben`, `portStatus`, `pfad`, `lesen`, `setzen`, `loeschen`, `geraetSetzen`,
   `vlan`, `laufzeit`, `macsVergessen`, `speichern`, `neustart`, `startupLoeschen`, `kopie`, `gleich`,
   `ungespeichert`, `adressen`, `pruefen` → `[{geraet, feld, code, text}]`, `konfig` (= running).
@@ -360,7 +361,7 @@ Pflicht (Test): Jede Lösung erfüllt alle Ziele; das Start-Netz verletzt mindes
 
 ### 7.2 Spielstand (`store "labor"`, `v:3`)
 
-*Der Lebenszyklus der Wiederholungs-Tickets im Postfach steht in § 7.5.*
+_Der Lebenszyklus der Wiederholungs-Tickets im Postfach steht in § 7.5._
 
 `{ v, euro, ruf, stufe, kunden:{[id]:{vertrag, ampel, seit, sterne:[]}}, postfach:[TicketInstanz], aktiv:iid|null, erledigt:[{id, sterne, tag, hilfe}], playbooks:{slots, aktiv:[skill]}, tag:{…Arbeitstag…}, zuletzt:ms, einstieg:{…} }`
 (Die Liste ist ein Auszug; weitere Felder u. a. `naechsteIid`, `buch`, `angebot`, `dex`, `tagesraetsel`, `tagebuch`. Die **Einstellungen** liegen NICHT hier, sondern unter dem eigenen Store-Schlüssel `"einst"` — `st.einst` gibt es nicht.)
@@ -373,6 +374,7 @@ Pflicht (Test): Jede Lösung erfüllt alle Ziele; das Start-Netz verletzt mindes
 **Auftragsvielfalt (neu 06.10.2026, `spiel/postfach.js` · `spiel/generator.js` · `daten/basis.js`)**
 
 Vorher war jeder handgeschriebene Auftrag starr: `def.netz` ignorierte den Instanz-Seed, das Netz war bei Seed 1 und Seed 987654321 in **46 von 46** Fällen byte-gleich. Jetzt:
+
 - `def.fuerSeed(seed)` liefert die Fassung je Instanz-Seed — Adressen, Ziele, Lösung und Hilfen werden mit dem Seed gebaut und je `(id, seed)` gemerkt (≤ 32 Fassungen je Ticket). Alle Zufallsströme kommen aus `Zufall(seed)`; ohne Seed bleibt die Definition **byte-gleich** wie vorher.
 - `def.fehlerstellen = [{injektor, stelle}]` — wo kein `ziel`/`wahl` festgeschrieben ist, wählt der Seed die Fehlerstelle; derselbe Fehler kommt nie zweimal im selben Auftrag vor.
 - `Spiel.ticketGueltig(def)` ist die Selbstprüfung jeder Seed-Fassung (Startbruch mit erwartetem Grund, Lösung heilt, Vorlagen-Regression). Fällt eine Fassung durch, bleibt die **feste** Fassung spielbar — eine gewürfelte Variante darf nie unlösbar werden.
@@ -388,16 +390,16 @@ Bus-Ereignisse: `netz-geaendert`, `ticket-neu`, `ticket-geloest`, `zustand-geaen
 
 ### 7.4 Speichern — verbindlicher Vertrag (06.10.2026)
 
-| Punkt | Vertrag |
-|---|---|
-| Schlüssel | `labor` (Spielstand), `einst` (Einstellungen), `sandbox` (freies Labor), `labor-sicherung` (rollierende Zweitsicherung), **`klassenraum`** (Klassenraum-Sitzungen, `fassung: 2` seit 3.0.0 — Nachtrag 09.10.2026, § 12.1). Geschrieben wird der **ganze** Speicher als ein JSON unter dem einen Schlüssel `netzwerk-labor` — im Browser und in der Android-Fassung in `localStorage`, im Desktop-Programm über Tauri in `spielstand.json`. Neue Schlüssel brauchen **keine** Änderung an `kern/basis.js` — die Speicher-Map ist frei |
-| Entprellung | **genau eine**: `SPEICHER.entprellung = 1500 ms` (`kern/basis.js`). `Spiel.speichern()` markiert nur „schmutzig"; geschrieben wird 1500 ms nach der **letzten** Änderung. `Spiel.AUTOSPEICHERN_MS = 0` — die frühere zweite Schicht (400 ms in `spiel/ticket.js`) ist entfallen |
-| Sofort schreiben | `store.sofort()`; im Spiel `Spiel.sofortSpeichern()` (Rückgabe immer erfüllt — ein Fehler ist bereits gemeldet). Aufrufer: Auftragsabschluss `spiel/abnahme.js` (bestanden **und** nicht bestanden), Ticket öffnen `spiel/ticket.js`, Käufe `spiel/wirtschaft.js` · `spiel/werkzeuge.js` · `spiel/playbooks.js`, Meilensteine `spiel/karriere.js` (Aufstieg, Fest gesehen), App in den Hintergrund `ui/start.js` (`pagehide`, `beforeunload`, `visibilitychange` → `hidden`) |
-| Kennzeichen | `store.stand()` → `{art:"schreibt"\|"gesichert"\|"fehler", fehler, zeit}`. Der Bus meldet jede echte Änderung als `speicher-stand`, ein Fehler zusätzlich als `speicher-fehler`. Die Kopfzeile zeigt daraus „… sichert / ✓ gesichert / ⚠ nicht gesichert" (`ui/app.js`, `role="status"`, kein Klickziel, keine Animation; unter 380 px Breite Kurzform) |
-| Fehler | Ein gescheiterter Schreibvorgang lässt `schmutzig` **stehen** (der nächste Versuch nimmt den Stand mit), füllt `SPEICHER.fehler` und meldet ihn über den Bus; der Entpreller fängt seine eigene Ablehnung ab. Vorher blieb ein voller Speicher stumm |
-| Sicherung | `Spiel.SICHERUNG = "labor-sicherung"`, Inhalt `{v, zeit, stand}`. Angelegt **vor einer Migration** (`v < Spiel.VERSION`) und **vor einem Import** (`Spiel.sicherungAnlegen(roh, true)`); eine frische Sicherung bleibt `Spiel.SICHERUNG_FRISCH_MS = 60 s` unangetastet, damit die Migration nach dem Neuladen die Import-Sicherung nicht ersetzt |
-| Import | `Spiel.importPruefen(d)`: fremdes Format (`format !== "netzwerk-labor"` oder fehlendes `speicher`) und **zu neue** Stände (`labor.v > Spiel.VERSION`) werden abgewiesen; **alte** Stände und Stände ganz ohne `v`-Feld sind erlaubt — die Migration holt sie herein. Geprüft wird die Schemaversion, nicht die Programmversion der Datei |
-| Nicht im Stand | Laufzeit je Instanz (`Spiel._lz`: Verlauf, Startnetz, Ziele, `letzteArbeit`) und alles, was `ui/` nur anzeigt. Ein Neuladen holt den **Stand** zurück, nicht die Sitzung |
+| Punkt            | Vertrag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Schlüssel        | `labor` (Spielstand), `einst` (Einstellungen), `sandbox` (freies Labor), `labor-sicherung` (rollierende Zweitsicherung), **`klassenraum`** (Klassenraum-Sitzungen, `fassung: 2` seit 3.0.0 — Nachtrag 09.10.2026, § 12.1). Geschrieben wird der **ganze** Speicher als ein JSON unter dem einen Schlüssel `netzwerk-labor` — im Browser und in der Android-Fassung in `localStorage`, im Desktop-Programm über Tauri in `spielstand.json`. Neue Schlüssel brauchen **keine** Änderung an `kern/basis.js` — die Speicher-Map ist frei |
+| Entprellung      | **genau eine**: `SPEICHER.entprellung = 1500 ms` (`kern/basis.js`). `Spiel.speichern()` markiert nur „schmutzig"; geschrieben wird 1500 ms nach der **letzten** Änderung. `Spiel.AUTOSPEICHERN_MS = 0` — die frühere zweite Schicht (400 ms in `spiel/ticket.js`) ist entfallen                                                                                                                                                                                                                                                      |
+| Sofort schreiben | `store.sofort()`; im Spiel `Spiel.sofortSpeichern()` (Rückgabe immer erfüllt — ein Fehler ist bereits gemeldet). Aufrufer: Auftragsabschluss `spiel/abnahme.js` (bestanden **und** nicht bestanden), Ticket öffnen `spiel/ticket.js`, Käufe `spiel/wirtschaft.js` · `spiel/werkzeuge.js` · `spiel/playbooks.js`, Meilensteine `spiel/karriere.js` (Aufstieg, Fest gesehen), App in den Hintergrund `ui/start.js` (`pagehide`, `beforeunload`, `visibilitychange` → `hidden`)                                                         |
+| Kennzeichen      | `store.stand()` → `{art:"schreibt"\|"gesichert"\|"fehler", fehler, zeit}`. Der Bus meldet jede echte Änderung als `speicher-stand`, ein Fehler zusätzlich als `speicher-fehler`. Die Kopfzeile zeigt daraus „… sichert / ✓ gesichert / ⚠ nicht gesichert" (`ui/app.js`, `role="status"`, kein Klickziel, keine Animation; unter 380 px Breite Kurzform)                                                                                                                                                                              |
+| Fehler           | Ein gescheiterter Schreibvorgang lässt `schmutzig` **stehen** (der nächste Versuch nimmt den Stand mit), füllt `SPEICHER.fehler` und meldet ihn über den Bus; der Entpreller fängt seine eigene Ablehnung ab. Vorher blieb ein voller Speicher stumm                                                                                                                                                                                                                                                                                 |
+| Sicherung        | `Spiel.SICHERUNG = "labor-sicherung"`, Inhalt `{v, zeit, stand}`. Angelegt **vor einer Migration** (`v < Spiel.VERSION`) und **vor einem Import** (`Spiel.sicherungAnlegen(roh, true)`); eine frische Sicherung bleibt `Spiel.SICHERUNG_FRISCH_MS = 60 s` unangetastet, damit die Migration nach dem Neuladen die Import-Sicherung nicht ersetzt                                                                                                                                                                                     |
+| Import           | `Spiel.importPruefen(d)`: fremdes Format (`format !== "netzwerk-labor"` oder fehlendes `speicher`) und **zu neue** Stände (`labor.v > Spiel.VERSION`) werden abgewiesen; **alte** Stände und Stände ganz ohne `v`-Feld sind erlaubt — die Migration holt sie herein. Geprüft wird die Schemaversion, nicht die Programmversion der Datei                                                                                                                                                                                             |
+| Nicht im Stand   | Laufzeit je Instanz (`Spiel._lz`: Verlauf, Startnetz, Ziele, `letzteArbeit`) und alles, was `ui/` nur anzeigt. Ein Neuladen holt den **Stand** zurück, nicht die Sitzung                                                                                                                                                                                                                                                                                                                                                             |
 
 **Gemessen (06.10.2026, Edge headless, Einzeldatei-Fassung, 1366×768):** `Spiel.speichern()` 2010 → **1512 ms** bis zum Schreibvorgang, Netzwechsel 2415 → 1515 ms, Auftragsabschluss 2436 → **6,7 ms** (Gegenprobe des Prüfers: 22 ms), Kauf 3,8 ms (Prüfer: 24 ms), Verstecken der Seite 0 → 1 Schreibvorgang. Spielstand: **26.554 B** beim Start, 27.420 B nach einem Abschluss, 102.799 B bei 30 Postfach-Instanzen. Grenze: ein Prozess-Tod **ohne** `hidden`-Wechsel verliert die letzten ≤ 1500 ms.
 
@@ -537,7 +539,7 @@ Spiel.postfachZiel() → 2 | 3                  // bis zum 2. erledigten Auftrag
 ### 9.3 Welle 1, Sitzung S2 „Bogen“ (Hub, Tagesrätsel, Fehlerdex, Spieltagebuch)
 
 Spielstand **`v:2`** (Migration: fehlende Felder bekommen ihren Standardwert, ein `v:1`-Stand lädt unverändert weiter).
-*Aktueller Stand ist `v:3` — siehe § 13 (Feld `training`, 07.10.2026).*
+_Aktueller Stand ist `v:3` — siehe § 13 (Feld `training`, 07.10.2026)._
 
 ```js
 st.dex          = { [injektor]: { gesehen:"2026-10-04", verstanden:null|"2026-10-05" } }
@@ -579,8 +581,12 @@ Spiel.plan.diff(a, b) → [ {geraet, pfad, soll, ist} | {geraet, kabel:"fehlt"|"
 Spiel.plan.abweichungen(inst) → [geraeteId]          // Plan ↔ Labor, für „Abweichungen markieren“ (kostet wie Hilfestufe 4)
 
 inst.akte     = [ {n, t, art:"ping"|"trace"|"kabel"|"befehl"|"plan", von, nach, befund, schicht:null|1..7, grund:null|code, ok, wichtig:false} ]
-Spiel.akte.ausPing(inst, {von, nach, ergebnis}) · .ausKabeltest(inst, {kabel, oben, grund}) · .stern(inst, n) · .liste(inst)
-  // befund = was ein echtes Werkzeug zeigt („Zeitüberschreitung“, „Zielhost nicht erreichbar“); Grund/Schicht nur im Einstieg sichtbar
+Spiel.akte.ausPing(inst, {von, nach, ergebnis}) · .ausBefehl(inst, {geraet, befehl, befund, ok}) · .ausKabeltest(inst, {kabel, oben, grund}) · .stern(inst, n) · .liste(inst)
+  // befund = was ein echtes Werkzeug zeigt („Zeitüberschreitung“, „Zielhost nicht erreichbar“); Grund nur im Einstieg sichtbar
+Spiel.akte.OSI → [{n:1..7, name, frage, werkzeug, praxis}]          // vollständiges Modell; praxis=false für Sitzung/Darstellung
+Spiel.akte.schichtVonBefehl(befehl) → 1|2|3|4|7|null                // Werkzeug → Schicht (ipconfig 3, show vlan 2, nslookup 7 …)
+Spiel.akte.schichten(inst) → {schichten:[{n, name, frage, werkzeug, praxis, zahl}], ohne, gesamt, naechste}
+  // naechste = unterste praktische Schicht ohne Beweis, sonst unterste mit fehlgeschlagenem Beweis („von unten nach oben“)
 inst.verdacht = { schicht, ursache:injektor, geraet, t, vorEingriff:bool, treffer:null|"schicht"|"ursache"|"voll" }
 Spiel.verdacht.optionen(inst) → { schichten:[{n, name, text}], ursachen:[{id, titel, schicht}] (4 Fehlerarten, eine richtig), geraete:[{id, name}] } | null
 Spiel.verdacht.setzen(inst, {schicht, ursache, geraet}) · .bewerten(inst) → {treffer, gesetzt, vorEingriff, richtig:{ursache, schicht, geraete}, text}
@@ -591,7 +597,7 @@ st.werkzeuge  = { kabeltester:bool, netzpruefer:bool }   // Shop „Werkzeuge“
 
 - **Dock** (`ui/editor.js`, Präfix `lb-dock`): ein Bereich rechts mit Reitern Inspektor · Simulation · Plan · Akte (Terminal folgt in C). Ein Reiter erscheint erst, wenn er Inhalt hat; ist keiner da, gibt es kein Dock (R5). Breite `clamp(260px, 40% − 72px, 440px)` der Laborbreite → die Fläche behält ≥ 60 %. Die Simulation liegt nicht mehr unten. `UI.labor.dock(reiter|null)`, `UI.labor.dockReiter(id, {titel, symbol, verfuegbar})`; `inspektor(zu)` und `simulation(zu)` gelten weiter.
 - **Netzplan** (`ui/netzplan.js`, Präfix `np-`): Reiter „Plan“ im Dock und in der Auftragsmappe; Zeichnung automatisch in Ebenen ausgerichtet (Internet → Router/Firewall → Switches → Endgeräte), Schrift ≥ 14 px, Tabelle daneben. Klick auf ein Plan-Gerät hebt es im Labor hervor und wählt es.
-- **Akte** (`ui/akte.js`, Präfix `ak-`): Reiter „Akte“ – Verdacht oben, darunter Beweiskarten (neueste zuerst, ★ markiert).
+- **Akte** (`ui/akte.js`, Präfix `ak-`): Reiter „Akte“ – Verdacht oben, darunter Beweiskarten (neueste zuerst, ★ markiert). Die **OSI-Diagnose** zeigt alle sieben Schichten mit Alltagsfrage, Werkzeug und Beweiszahl; die unterste unbelegte Schicht ist als „als Nächstes“ markiert, darunter steht der konkrete nächste Blick samt Werkzeug. Ein aufklappbarer **Profi-Workflow** erklärt die Methode (Symptom → von unten prüfen → Beweis → Hypothese → handeln → dokumentieren). Die alte Zahlen-Treppe (1/2/3/4/7 ohne Namen) ist ersetzt.
 
 ### 9.5 Welle 2, Phase C „Terminal“
 
@@ -605,7 +611,7 @@ inst.befehle = [ {t, geraet, befehl, ok} ]                      // ausgeführte 
 inst.antworten = { [ziel.id]: "eingetragener Wert" }             // Zielart „antwort“ (Eingabe in der Mappe)
 ```
 
-**Arbeitsziele (C4, `spiel/arbeitsziele.js`):** Netzziele prüft die Simulation am Netz; Arbeitsziele prüfen, was der Spieler im Auftrag *getan* hat. `Sim.pruefeZiel` kennt sie nicht – nur `Spiel.zielPruefen(netz, ziel, inst)`.
+**Arbeitsziele (C4, `spiel/arbeitsziele.js`):** Netzziele prüft die Simulation am Netz; Arbeitsziele prüfen, was der Spieler im Auftrag _getan_ hat. `Sim.pruefeZiel` kennt sie nicht – nur `Spiel.zielPruefen(netz, ziel, inst)`.
 
 ```js
 Ziel {typ:"befehl", geraet, muster:"^ipconfig( /all)?$", beispiel:"ipconfig", text}
@@ -657,7 +663,7 @@ Spiel.postfach()                                     // gesperrte Form steht unt
 st.erledigt[i].form                                  // Form jedes Abschlusses (Mischer, Tagebuch)
 ```
 
-**Provisorium oder sauber?** (`spiel/varianten.js`): Handtickets mit Änderungen an IOS-Geräten (Liste `Spiel.VARIANTEN_TICKETS`) bieten beim ersten Öffnen eine Wahl. *Provisorium:* nur die Netzziele, kein Neustart-Test, Lohn × 0,6, Schuld → nach 3 weiteren Abschlüssen kommt der Folgeauftrag („Das Provisorium von neulich …“: dasselbe Netz, der Fehler ist nach einem Neustart zurück, Ziele + Sicherung). *Sauber:* Netzziele + „gespeichert“ je geändertem IOS-Gerät + Änderungsnotiz (`notiz`), Lohn × 1,2.
+**Provisorium oder sauber?** (`spiel/varianten.js`): Handtickets mit Änderungen an IOS-Geräten (Liste `Spiel.VARIANTEN_TICKETS`) bieten beim ersten Öffnen eine Wahl. _Provisorium:_ nur die Netzziele, kein Neustart-Test, Lohn × 0,6, Schuld → nach 3 weiteren Abschlüssen kommt der Folgeauftrag („Das Provisorium von neulich …“: dasselbe Netz, der Fehler ist nach einem Neustart zurück, Ziele + Sicherung). _Sauber:_ Netzziele + „gespeichert“ je geändertem IOS-Gerät + Änderungsnotiz (`notiz`), Lohn × 1,2.
 
 ```js
 inst.variante = null|"provisorium"|"sauber"          // ohne Wahl gelten die Grundziele
@@ -738,15 +744,15 @@ UI.labor.fernFertig()                               // Sitzungsfenster in den Zu
 **Vertrauen zahlt aus** (`spiel/kundenakte.js`, § 20 F5 – R4 „jede Belohnung öffnet etwas“):
 
 ```js
-Spiel.VERTRAUEN_LOHN = {empfehlung:3, rabatt:4, rabattAnteil:0.2}
-st.empfehlungen = { [kunde]: {von, tag} }           // durch Empfehlung eine Stufe früher offen
-st.kundenakte[kunde].empfohlen = true                // dieser Kunde hat seine (einmalige) Empfehlung ausgesprochen
+Spiel.VERTRAUEN_LOHN = { empfehlung: 3, rabatt: 4, rabattAnteil: 0.2 };
+st.empfehlungen = { [kunde]: { von, tag } }; // durch Empfehlung eine Stufe früher offen
+st.kundenakte[kunde].empfohlen = true; // dieser Kunde hat seine (einmalige) Empfehlung ausgesprochen
 ```
 
 ## 10 · DHCP-Tiefe (D1 aus `Plan – Ausbau 1.2.md`) — verbindlicher Vertrag (05.10.2026, Stand 2.9.0)
 
-*Wiederhergestellt am 31.10.2026 für 3.0.0 (Commit `9716b08` hatte § 10–§ 18 gelöscht). Datenformen zuerst
-hier, dann im Code; Zahlen ausschließlich aus `docs/STAND.md`.*
+_Wiederhergestellt am 31.10.2026 für 3.0.0 (Commit `9716b08` hatte § 10–§ 18 gelöscht). Datenformen zuerst
+hier, dann im Code; Zahlen ausschließlich aus `docs/STAND.md`._
 
 **Regressionsschutz.** Nach jeder Änderung an `src/sim/` oder `src/modell/`: `node tools/sim-stand.js` —
 „Simulation unverändert" oder die Abweichung ist ausdrücklich als gewollt benannt (mit Begründung). Die
@@ -757,20 +763,29 @@ Testzahl misst `docs/STAND.md`, nicht dieser Abschnitt.
 ```js
 /* Router/Firewall als DHCP-Server: running.dhcp */
 dhcp = {
-  an: false,                       // Server an/aus
-  pools: [{
-    name, netz, maske, gw, dns,    // vorhanden
-    start: "", anzahl: 50,         // Adressbereich wie host.js
-    domain: "",                    // Option 15
-    leaseS: 86400,                 // Lease-Dauer in Sekunden; 0/fehlend = Sim.T.LEASE
-    reservierungen: [{ mac:"02:00:…", ip:"192.168.10.20", name:"drucker" }],
-  }],
-  ausgeschlossen: [{von, bis}],
-}
+  an: false, // Server an/aus
+  pools: [
+    {
+      name,
+      netz,
+      maske,
+      gw,
+      dns, // vorhanden
+      start: "",
+      anzahl: 50, // Adressbereich wie host.js
+      domain: "", // Option 15
+      leaseS: 86400, // Lease-Dauer in Sekunden; 0/fehlend = Sim.T.LEASE
+      reservierungen: [
+        { mac: "02:00:…", ip: "192.168.10.20", name: "drucker" },
+      ],
+    },
+  ],
+  ausgeschlossen: [{ von, bis }],
+};
 /* Host (pc/server/nas) als DHCP-Server: running.dienste.dhcp – dieselben Pool-Felder
    (start, anzahl, domain, leaseS, reservierungen); ausgeschlossen gilt auch hier. */
 /* Switch: running.snooping */
-snooping = { an:false, vertraut:["Gi0/1"] }   // vertraute Ports (Richtung Server)
+snooping = { an: false, vertraut: ["Gi0/1"] }; // vertraute Ports (Richtung Server)
 ```
 
 **Einheitlichkeit ist Pflicht:** Router-Pool und Host-Pool haben dieselbe Form; fehlende Felder werden
@@ -807,13 +822,13 @@ Leases ohne `t1/t2` gelten als „kein T1 bekannt", nicht als Fehler.
 
 ### 10.4 Neue Gründe (Codes) — genau diese fünf, keine weiteren
 
-| Code | Schicht | Ausgelöst wenn |
-|---|---|---|
-| `DHCP_LEASE_EXPIRED` | 7 | Lease abgelaufen und in diesem Lauf kein neues Angebot |
-| `DHCP_RESERVED_BUSY` | 7 | Reservierung zeigt auf eine nicht freie Adresse — der Server gibt kein Angebot |
-| `DHCP_ROGUE_OFFER` | 7 | Client nimmt ein Angebot eines unerwarteten Servers |
-| `DHCP_SNOOPING_BLOCKED` | 2 | Server-Antwort an einem nicht vertrauten Switch-Port |
-| `DHCP_CONFLICT` | 7 | Eine Adresse liegt auf mehr als einem Gerät; der Server überspringt sie und nennt diesen Grund |
+| Code                    | Schicht | Ausgelöst wenn                                                                                 |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `DHCP_LEASE_EXPIRED`    | 7       | Lease abgelaufen und in diesem Lauf kein neues Angebot                                         |
+| `DHCP_RESERVED_BUSY`    | 7       | Reservierung zeigt auf eine nicht freie Adresse — der Server gibt kein Angebot                 |
+| `DHCP_ROGUE_OFFER`      | 7       | Client nimmt ein Angebot eines unerwarteten Servers                                            |
+| `DHCP_SNOOPING_BLOCKED` | 2       | Server-Antwort an einem nicht vertrauten Switch-Port                                           |
+| `DHCP_CONFLICT`         | 7       | Eine Adresse liegt auf mehr als einem Gerät; der Server überspringt sie und nennt diesen Grund |
 
 **Vorrang, wenn mehrere zutreffen:** `DHCP_RESERVED_BUSY` → `DHCP_CONFLICT` → `DHCP_POOL_EMPTY` →
 `DHCP_LEASE_EXPIRED` → `DHCP_NO_OFFER`. Der Client wiederholt den Discover bis zu 3×; ein Server-Grund steht
@@ -842,7 +857,7 @@ die einzige Ergänzung). Renew nutzt die vorhandenen Typen `request`/`ack`; neue
 
 ## 12 · Klassenraum (Lehrer/Schüler, Hobby-Ebene) — Vertrag
 
-*Stand 3.0.0 (31.10.2026/01.11.2026).* Dieses Kapitel ersetzt den am 30.10.2026 mit
+_Stand 3.0.0 (31.10.2026/01.11.2026)._ Dieses Kapitel ersetzt den am 30.10.2026 mit
 Commit `9716b08` gelöschten Abschnitt § 12 und führt ihn auf den gemessenen Code-Stand fort. Quellen:
 `docs/entwicklung/Klassenraum/` A–D, historischer Stand `32cf209`, `src/spiel/klassenraum.js`,
 `src/spiel/klassenraum-codec.js`, `src/ui/klassenraum.js`, `src/spiel/abnahme.js`,
@@ -855,15 +870,15 @@ keine Note, keine Rangfolge, keinen Vergleich. Ohne Konto, ohne Server, ohne Net
 Determinismus) und B (Oberfläche, Ampel, Export/Import) tragen den Unterricht vollständig; C (lokaler
 Server) und D (QR) sind **nicht gebaut** und bleiben 3.1 (§ 12.6/§ 12.7).
 
-| Gegenstand | Festlegung |
-|---|---|
-| Auftragscode | `NL-XXXX-XX` — 10 Zeichen, 30 Bit Nutzteil + 2 Prüfzeichen (mod 31 / mod 32), Alphabet ohne I, O, 0, 1 |
-| Ergebnis-Code | `E-XXXX-XXX` — 9 Zeichen, 25 Bit (Sitzung 5 · Platz 5 · halbe Sterne 4 · Fehlversuche 2 · Dauer 9) + 2 Prüfzeichen |
-| Hilfecode | `H-XXXX-XX` — 9 Zeichen, 20 Bit (Sitzung 5 · Platz 5 · erfüllte Ziele 5 · offene Ziele 5) + 2 Prüfzeichen (§ 12.5) |
-| Speicher | eigener Schlüssel **`klassenraum`** neben `labor`, `einst`, `sandbox`, `labor-sicherung`; `fassung: 2` seit 3.0.0 (§ 12.1) |
-| Öffnungsweg | `Spiel.klassenraum.ausCode(code)` → `Spiel.instanzErstellen({…, quelle:"klassenraum", ohneFlow:true})` → `inst.klassenraum = {sitzung, platz, code}` → `Spiel.oeffnen(iid)` |
-| Abnahme | `Spiel.klassenraum.abnehmen(inst)` (delegiert an `Spiel.abnahme`), Ergebnis-Code nur bei bestanden; die Instanz wird danach entfernt, Geld/Ruf/Karriere bleiben unberührt (`src/spiel/abnahme.js`) |
-| Bewertung | **keine** — ausdrücklich Nutzerentscheidung 09.10.2026; wer später bewerten will, ändert einen Vertrag, nicht eine Einstellung |
+| Gegenstand    | Festlegung                                                                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auftragscode  | `NL-XXXX-XX` — 10 Zeichen, 30 Bit Nutzteil + 2 Prüfzeichen (mod 31 / mod 32), Alphabet ohne I, O, 0, 1                                                                                             |
+| Ergebnis-Code | `E-XXXX-XXX` — 9 Zeichen, 25 Bit (Sitzung 5 · Platz 5 · halbe Sterne 4 · Fehlversuche 2 · Dauer 9) + 2 Prüfzeichen                                                                                 |
+| Hilfecode     | `H-XXXX-XX` — 9 Zeichen, 20 Bit (Sitzung 5 · Platz 5 · erfüllte Ziele 5 · offene Ziele 5) + 2 Prüfzeichen (§ 12.5)                                                                                 |
+| Speicher      | eigener Schlüssel **`klassenraum`** neben `labor`, `einst`, `sandbox`, `labor-sicherung`; `fassung: 2` seit 3.0.0 (§ 12.1)                                                                         |
+| Öffnungsweg   | `Spiel.klassenraum.ausCode(code)` → `Spiel.instanzErstellen({…, quelle:"klassenraum", ohneFlow:true})` → `inst.klassenraum = {sitzung, platz, code}` → `Spiel.oeffnen(iid)`                        |
+| Abnahme       | `Spiel.klassenraum.abnehmen(inst)` (delegiert an `Spiel.abnahme`), Ergebnis-Code nur bei bestanden; die Instanz wird danach entfernt, Geld/Ruf/Karriere bleiben unberührt (`src/spiel/abnahme.js`) |
+| Bewertung     | **keine** — ausdrücklich Nutzerentscheidung 09.10.2026; wer später bewerten will, ändert einen Vertrag, nicht eine Einstellung                                                                     |
 
 ### 12.1 Datenform — `store "klassenraum"`, `fassung: 2`
 
@@ -921,40 +936,40 @@ Beide Richtungen **werfen nie** — fremdes/beschädigtes JSON ergibt `{fehler:"
 `hilfeCode` · `hilfeLesen` · `exportieren` · `importieren` · `netzkennwert` · `tauglicheFertigkeiten` ·
 `platz` · `platzSetzen` · `plaetze` · `plaetzeSetzen` · `abnehmen` · `tabellen`.
 
-| Aufruf | Rückgabe | Zusicherung |
-|---|---|---|
-| `erzeugen({ticketId?, skill?, seed?, dauerMin?, titel?, plaetze?, bestaetigen?})` | `sitzung` \| `{warnung, sitzung?}` | legt eine Sitzung an und schreibt sofort; fehlender Seed wird gezogen und steht im Code; hat die **aktive** Sitzung bereits Ergebnisse, wird sie **ohne `bestaetigen: true` nicht ersetzt** — Rückgabe `{warnung:"sitzung-hat-ergebnisse"}` (3.0.0) |
-| `ausCode(code)` | `{ticketId, seed, art, sitzung, index, variante, skill, eigene, schritte, …}` \| `{fehler, grund}` \| `null` | wirft nie; `null` nur bei leerer Eingabe; normalisiert Groß-/Kleinschreibung und Trennstriche |
-| `sitzung()` | aktive `Sitzung` \| `null` | liest nur `store "klassenraum"`, nie den Spielstand |
-| `sitzungen()` | `[{id, titel, art, code, erstellt, plaetze, ergebnisse, aktiv}]` | **neu 3.0.0 (KLR-01a):** Übersicht aller Sitzungen, Kopien, keine Innenreferenzen |
-| `sitzungWaehlen(id)` | `{ok, sitzung}` \| `{fehler:"sitzung", grund}` | **neu 3.0.0:** setzt `aktiv`; unbekannte id ist ein Fehler, kein stilles Ersetzen |
-| `ergebnisCode(inst, abnahme)` | `"E-…"` \| `{fehler, grund}` | trägt Sitzung, Platz, halbe Sterne, Fehlversuche, Dauer und Prüfsumme; nur bei bestandener Abnahme |
-| `ergebnisLesen(code)` | `{ok, sitzung, platz, sterne, dauerS, versuche, code}` \| `{fehler, grund}` | wirft nie; prüft Prüfsumme und Codewert |
-| `ergebnisEintragen(code)` | `{ok, neu, platz, sterne}` \| `{fehler, grund}` | **idempotent** (derselbe Code ändert nichts, `neu:false`); fremde Sitzung ist ein Fehler |
-| `hilfeCode(inst)` · `hilfeLesen(code)` | `"H-…"` \| `{fehler, grund}` · `{ok, sitzung, platz, schritt, offen, code}` | siehe § 12.5; wirft nie |
-| `exportieren()` · `importieren(text)` | JSON-String · `{ok, sitzungen, aktiv}` \| `{fehler, grund}` | verlustfrei, überstehen Neustart; 3.0.0: **alle** Sitzungen (§ 12.1) |
-| `netzkennwert(netz)` | 6 Zeichen \| `""` | siehe § 12.4; keine Ausnahme |
-| `tauglicheFertigkeiten()` | `[{skill, index, ersterSeed}]` | nur Fertigkeiten, für die hier wirklich ein Auftrag baubar ist |
-| `platz()` · `platzSetzen(z)` · `plaetze()` · `plaetzeSetzen(z)` | `0..31` · `{ok}` \| `{fehler:"wahl"}` | eigener Platz · Klassengröße der aktiven Sitzung (0 = nicht eingestellt) |
-| `abnehmen(inst)` | `{ok, klassenraum, bestanden, sterne, abnahme, lernen, def, inst, …}` | Spiel erhält kein Geld/keinen Ruf; `lernen` läuft über den normalen Lernmotor |
-| `tabellen()` | `{auftraege, skills, …}` | Prüffläche; eingefrorene Tabellen (§ 12.8) |
+| Aufruf                                                                            | Rückgabe                                                                                                     | Zusicherung                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `erzeugen({ticketId?, skill?, seed?, dauerMin?, titel?, plaetze?, bestaetigen?})` | `sitzung` \| `{warnung, sitzung?}`                                                                           | legt eine Sitzung an und schreibt sofort; fehlender Seed wird gezogen und steht im Code; hat die **aktive** Sitzung bereits Ergebnisse, wird sie **ohne `bestaetigen: true` nicht ersetzt** — Rückgabe `{warnung:"sitzung-hat-ergebnisse"}` (3.0.0) |
+| `ausCode(code)`                                                                   | `{ticketId, seed, art, sitzung, index, variante, skill, eigene, schritte, …}` \| `{fehler, grund}` \| `null` | wirft nie; `null` nur bei leerer Eingabe; normalisiert Groß-/Kleinschreibung und Trennstriche                                                                                                                                                       |
+| `sitzung()`                                                                       | aktive `Sitzung` \| `null`                                                                                   | liest nur `store "klassenraum"`, nie den Spielstand                                                                                                                                                                                                 |
+| `sitzungen()`                                                                     | `[{id, titel, art, code, erstellt, plaetze, ergebnisse, aktiv}]`                                             | **neu 3.0.0 (KLR-01a):** Übersicht aller Sitzungen, Kopien, keine Innenreferenzen                                                                                                                                                                   |
+| `sitzungWaehlen(id)`                                                              | `{ok, sitzung}` \| `{fehler:"sitzung", grund}`                                                               | **neu 3.0.0:** setzt `aktiv`; unbekannte id ist ein Fehler, kein stilles Ersetzen                                                                                                                                                                   |
+| `ergebnisCode(inst, abnahme)`                                                     | `"E-…"` \| `{fehler, grund}`                                                                                 | trägt Sitzung, Platz, halbe Sterne, Fehlversuche, Dauer und Prüfsumme; nur bei bestandener Abnahme                                                                                                                                                  |
+| `ergebnisLesen(code)`                                                             | `{ok, sitzung, platz, sterne, dauerS, versuche, code}` \| `{fehler, grund}`                                  | wirft nie; prüft Prüfsumme und Codewert                                                                                                                                                                                                             |
+| `ergebnisEintragen(code)`                                                         | `{ok, neu, platz, sterne}` \| `{fehler, grund}`                                                              | **idempotent** (derselbe Code ändert nichts, `neu:false`); fremde Sitzung ist ein Fehler                                                                                                                                                            |
+| `hilfeCode(inst)` · `hilfeLesen(code)`                                            | `"H-…"` \| `{fehler, grund}` · `{ok, sitzung, platz, schritt, offen, code}`                                  | siehe § 12.5; wirft nie                                                                                                                                                                                                                             |
+| `exportieren()` · `importieren(text)`                                             | JSON-String · `{ok, sitzungen, aktiv}` \| `{fehler, grund}`                                                  | verlustfrei, überstehen Neustart; 3.0.0: **alle** Sitzungen (§ 12.1)                                                                                                                                                                                |
+| `netzkennwert(netz)`                                                              | 6 Zeichen \| `""`                                                                                            | siehe § 12.4; keine Ausnahme                                                                                                                                                                                                                        |
+| `tauglicheFertigkeiten()`                                                         | `[{skill, index, ersterSeed}]`                                                                               | nur Fertigkeiten, für die hier wirklich ein Auftrag baubar ist                                                                                                                                                                                      |
+| `platz()` · `platzSetzen(z)` · `plaetze()` · `plaetzeSetzen(z)`                   | `0..31` · `{ok}` \| `{fehler:"wahl"}`                                                                        | eigener Platz · Klassengröße der aktiven Sitzung (0 = nicht eingestellt)                                                                                                                                                                            |
+| `abnehmen(inst)`                                                                  | `{ok, klassenraum, bestanden, sterne, abnahme, lernen, def, inst, …}`                                        | Spiel erhält kein Geld/keinen Ruf; `lernen` läuft über den normalen Lernmotor                                                                                                                                                                       |
+| `tabellen()`                                                                      | `{auftraege, skills, …}`                                                                                     | Prüffläche; eingefrorene Tabellen (§ 12.8)                                                                                                                                                                                                          |
 
 **3.0-Erweiterung KLR-04a (Sitzungen löschen/ersetzen, keine stille Kappung).** Verbindlich:
 
-| Aufruf | Rückgabe | Verhalten |
-|---|---|---|
-| `erzeugen({…, bestaetigen:true})` | `sitzung` \| `{warnung:"sitzung-hat-ergebnisse"}` | ersetzt die **aktive** Sitzung mit Ergebnissen nur mit `bestaetigen:true`; die alte Sitzung bleibt in `sitzungen[]` erhalten (KLR-01a). **32. Sitzung** (alle Kennungen 1..31 belegt) → `{fehler:"sitzung", grund}` ohne Änderung. |
+| Aufruf                                | Rückgabe                                                                                             | Verhalten                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `erzeugen({…, bestaetigen:true})`     | `sitzung` \| `{warnung:"sitzung-hat-ergebnisse"}`                                                    | ersetzt die **aktive** Sitzung mit Ergebnissen nur mit `bestaetigen:true`; die alte Sitzung bleibt in `sitzungen[]` erhalten (KLR-01a). **32. Sitzung** (alle Kennungen 1..31 belegt) → `{fehler:"sitzung", grund}` ohne Änderung.                                                                                                                                                               |
 | `sitzungLoeschen(id, {bestaetigen?})` | `{ok:true, geloescht, aktiv}` \| `{warnung:"sitzung-hat-ergebnisse"}` \| `{fehler:"sitzung", grund}` | **neu 3.0.0 (KLR-04a):** löscht eine gespeicherte Sitzung samt Ergebnissen. Unbekannte id → Fehler, kein stilles Nichts. Hat die Sitzung Ergebnisse, nur mit `bestaetigen:true` (sonst Warnung ohne Änderung). War sie aktiv, wird `aktiv` auf die zuletzt angelegte verbleibende Sitzung gesetzt oder auf `null`; frei gewordene Kennung darf wieder vergeben werden; `zaehler` bleibt monoton. |
-| `erzeugen({…, plaetze})` | … | **kein stilles Klemmen mehr:** `plaetze > 31` oder negativ → `{fehler:"wahl", grund}` ohne Anlegen (vorher still 0); `0` bleibt „nicht eingestellt". |
+| `erzeugen({…, plaetze})`              | …                                                                                                    | **kein stilles Klemmen mehr:** `plaetze > 31` oder negativ → `{fehler:"wahl", grund}` ohne Anlegen (vorher still 0); `0` bleibt „nicht eingestellt".                                                                                                                                                                                                                                             |
 
 Abnahme: `tests/klassenraum-sitzungen.test.js` (oder neue Datei) — 31 Sitzungen anlegen → 32. ergibt `{fehler:"sitzung"}` und Speicher unverändert; `sitzungLoeschen` ohne `bestaetigen` bei Ergebnissen → Warnung ohne Änderung; mit `bestaetigen:true` → Sitzung weg, `aktiv` sauber, freie Kennung wieder vergebbar; Gegenprobe rot bei eingeschmuggeltem Fehlverhalten.
 
 **Ergebnis-Korrektur (KLR-04a, 31.10.2026) — ergänzt die Tabelle:**
 
-| Aufruf | Rückgabe | Verhalten |
-|---|---|---|
-| `ergebnisEintragen(code, {ersetzen?, bestaetigen?})` | `{ok, neu, platz, sterne}` \| `{ok:true, neu:false, ersetzt:true}` \| `{warnung:"platz-hat-ergebnis"}` | derselbe Code bleibt idempotent (`neu:false`, Grund „doppelt"); ein **anderer** Code am selben Platz ersetzt nur mit `ersetzen:true` **und** `bestaetigen:true`, sonst `{warnung:"platz-hat-ergebnis"}` ohne Änderung. |
-| `ergebnisEntfernen(platz, {bestaetigen?})` | `{ok:true, entfernt:platz}` \| `{fehler:"platz", grund}` \| `{fehler:"wahl", grund}` | **neu 3.0.0 (KLR-04a):** entfernt den Eintrag am Platz aus der **aktiven** Sitzung; kein Eintrag dort → `{fehler:"platz"}` (kein stilles Nichts); Platz außerhalb 0..31 → `{fehler:"wahl"}`. Die Rückfrage [Abbrechen][Ersetzen][Entfernen] führt die Oberfläche (task-41). |
+| Aufruf                                               | Rückgabe                                                                                               | Verhalten                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ergebnisEintragen(code, {ersetzen?, bestaetigen?})` | `{ok, neu, platz, sterne}` \| `{ok:true, neu:false, ersetzt:true}` \| `{warnung:"platz-hat-ergebnis"}` | derselbe Code bleibt idempotent (`neu:false`, Grund „doppelt"); ein **anderer** Code am selben Platz ersetzt nur mit `ersetzen:true` **und** `bestaetigen:true`, sonst `{warnung:"platz-hat-ergebnis"}` ohne Änderung.                                                      |
+| `ergebnisEntfernen(platz, {bestaetigen?})`           | `{ok:true, entfernt:platz}` \| `{fehler:"platz", grund}` \| `{fehler:"wahl", grund}`                   | **neu 3.0.0 (KLR-04a):** entfernt den Eintrag am Platz aus der **aktiven** Sitzung; kein Eintrag dort → `{fehler:"platz"}` (kein stilles Nichts); Platz außerhalb 0..31 → `{fehler:"wahl"}`. Die Rückfrage [Abbrechen][Ersetzen][Entfernen] führt die Oberfläche (task-41). |
 
 Grenz-Signale: `ergebnisEntfernen` meldet unzulässige Plätze als `wahl`; `ergebnisEintragen` behält für
 kaputte Codes die Vertragsklassen aus § 12.3 (`länge`/`zeichen`/`prüfziffer`), damit bestehende Tests und
@@ -964,17 +979,17 @@ UI-Texte gültig bleiben. `erzeugen({plaetze > 31})` → `{fehler:"wahl"}` (sieh
 
 **Diagnose-Aggregat (KLR-05a, 31.10.2026).** Anonyme Zähler der gelesenen Hilfecodes je „Schritt" (= erfüllte Ziele):
 
-| Aufruf | Rückgabe | Verhalten |
-|---|---|---|
+| Aufruf                  | Rückgabe                                          | Verhalten                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `diagnoseZaehlen(code)` | `{ok:true, schritt, anzahl}` \| `{fehler, grund}` | liest einen H-Code über `hilfeLesen` und zählt ihn in der **Sitzung des Codes** (auch wenn eine andere aktiv ist, analog `ergebnisEintragen`). Unbekannte Sitzung → `{fehler:"sitzung"}`; unlesbarer Code → bestehende Codec-Fehlerklassen. Wiederholtes Einlesen zählt erneut (bewusste Grenze, kein Personenbezug, keine Dedup-Daten). |
-| `diagnose()` | `{plaetze, gesamt, schritte:[{schritt, anzahl}]}` | anonymes Ziel-Histogramm der **aktiven** Sitzung; `plaetze` ist der Nenner für „Schritt k: n von 20“, `schritte` aufsteigend, nur beobachtete Schritte. Keine Einzelzuordnung, kein Personenbezug. |
+| `diagnose()`            | `{plaetze, gesamt, schritte:[{schritt, anzahl}]}` | anonymes Ziel-Histogramm der **aktiven** Sitzung; `plaetze` ist der Nenner für „Schritt k: n von 20“, `schritte` aufsteigend, nur beobachtete Schritte. Keine Einzelzuordnung, kein Personenbezug.                                                                                                                                       |
 
 Abnahme: `tests/klassen-diagnose.test.js` — 20 H-Codes (5×Schritt 1, 7×Schritt 2, 8×Schritt 3) → Zählung 5/7/8, gesamt 20; Gegenprobe: ein eingeschmuggeltes Personenfeld (`name`/`platz`) macht rot; keine Einzelzuordnung im Speicher. Kein neues Bedienelement (R12 bleibt 6; Anzeige = KLR-05b).
 
 **20-Übersicht (KLR-08a, 31.10.2026) — ergänzt die Tabelle:**
 
-| Aufruf | Rückgabe | Verhalten |
-|---|---|---|
+| Aufruf         | Rückgabe                                                                                                                                           | Verhalten                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uebersicht()` | `null` \| `{plaetze, eingerichtet, dauerMin, erstellt, abgegeben:[platz], offen:[platz], fertig, offenAnzahl, ohnePlatz, restMinuten, abgelaufen}` | **neu 3.0.0 (KLR-08a):** reine Daten der **aktiven** Sitzung, keine Namen. `abgegeben` = Plätze mit Ergebnis (aufsteigend); `offen` = Plätze 1..plaetze ohne Ergebnis (aufsteigend); `fertig`/`offenAnzahl` = Längen; `ohnePlatz` = Einträge mit Platz 0 oder > plaetze; `restMinuten` = max(0, ceil((erstellt + dauerMin·60000 − jetzt())/60000)), `abgelaufen` = restMinuten 0. `plaetze:0` → `eingerichtet:false`, `offen:[]`, `offenAnzahl:0` (kein erfundener Nenner); ohne aktive Sitzung `null`. |
 
 `erzeugen({…})` **erbt die Klassenstärke:** fehlt `plaetze` beim Anlegen, übernimmt die neue Sitzung die Klassengröße der bisher aktiven Sitzung (sichtbar statt still 0); ein ausdrückliches `plaetze` (auch 0) gewinnt.
@@ -1045,14 +1060,14 @@ gebauten QR behaupten (VIS-04); die UI folgt erst nach dem JS-Port (KLR-07 → 3
 
 ### 12.8 Grenzen (bewusst) und 3.0/3.1-Schnitt
 
-| Grenze | Festlegung | Wo belegt |
-|---|---|---|
-| Adressierbare Aufträge | **58** von 76 Handtickets — der Auftragscode hat 6 Bit (0..63); die 2.1-Tickets sind nicht klassenraum-adressierbar, der Formatwechsel kommt erst **3.1** mit Migrationsweg | `src/spiel/klassenraum.js` TABELLE_AUFTRAEGE, `docs/STAND.md` Ausnahme „Klassenraum-Codec" |
-| Fertigkeiten | 30 in `DATEN.skills`, davon 28 mit Injektor; `lab.ipv6`/`lab.wlan` stehen ehrlich auf `tauglich:false` (inhaltlich geübt, nicht paketweise simuliert) | TABELLE_SKILLS, § 17.1 |
-| Sitzungen (3.0.0) | mehrere Sitzungen je Gerät, **eine aktiv**; keine still ersetzte Sitzung mit Ergebnissen (KLR-01a/b); Sitzungskennung 1..31, Plätze 0..31 | dieser Abschnitt, § 12.1/§ 12.2 |
-| Kein Schutz gegen Abschreiben | wer den Code hat, hat den Auftrag — gewollt | — |
-| Keine Identität, keine Zeit-/Sperrlogik, keine Serverpflicht, kein QR im Browser, keine Auswertung über die Ampel hinaus | 2.x/3.0 | D § 8 |
-| 3.1 | C1-Server, QR-UI, Codec-Formatwechsel mit Migration, Diagnose bleibt anonym (§ KLR-05 in `docs/entwicklung/Konzept – 3.0.md`) | Konzept 3.0 §5 |
+| Grenze                                                                                                                   | Festlegung                                                                                                                                                                  | Wo belegt                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Adressierbare Aufträge                                                                                                   | **58** von 76 Handtickets — der Auftragscode hat 6 Bit (0..63); die 2.1-Tickets sind nicht klassenraum-adressierbar, der Formatwechsel kommt erst **3.1** mit Migrationsweg | `src/spiel/klassenraum.js` TABELLE_AUFTRAEGE, `docs/STAND.md` Ausnahme „Klassenraum-Codec" |
+| Fertigkeiten                                                                                                             | 30 in `DATEN.skills`, davon 28 mit Injektor; `lab.ipv6`/`lab.wlan` stehen ehrlich auf `tauglich:false` (inhaltlich geübt, nicht paketweise simuliert)                       | TABELLE_SKILLS, § 17.1                                                                     |
+| Sitzungen (3.0.0)                                                                                                        | mehrere Sitzungen je Gerät, **eine aktiv**; keine still ersetzte Sitzung mit Ergebnissen (KLR-01a/b); Sitzungskennung 1..31, Plätze 0..31                                   | dieser Abschnitt, § 12.1/§ 12.2                                                            |
+| Kein Schutz gegen Abschreiben                                                                                            | wer den Code hat, hat den Auftrag — gewollt                                                                                                                                 | —                                                                                          |
+| Keine Identität, keine Zeit-/Sperrlogik, keine Serverpflicht, kein QR im Browser, keine Auswertung über die Ampel hinaus | 2.x/3.0                                                                                                                                                                     | D § 8                                                                                      |
+| 3.1                                                                                                                      | C1-Server, QR-UI, Codec-Formatwechsel mit Migration, Diagnose bleibt anonym (§ KLR-05 in `docs/entwicklung/Konzept – 3.0.md`)                                               | Konzept 3.0 §5                                                                             |
 
 **Abgrenzung zu älteren Dokumenten.** `docs/entwicklung/Klassenraum/` A–D bleiben Protokolle; wo sie sich
 widersprechen, gilt dieser Abschnitt (Leitungsentscheidungen L1–L7 und O1 vom 09.10.2026). Insbesondere:
@@ -1063,9 +1078,9 @@ für die Klassenraum-Ansichten nicht aufgeweicht.
 
 ## 13 · Hilfestellung — Stufen und Schnittstellen (07.10.2026) — verbindlicher Vertrag
 
-*Wiederhergestellt 31.10.2026. Vollständiger Vertragstext:
+_Wiederhergestellt 31.10.2026. Vollständiger Vertragstext:
 [`entwicklung/Hilfestellung – Stufen und Schnittstellen.md`](<entwicklung/Hilfestellung – Stufen und Schnittstellen.md>);
-bei Widerspruch gilt der Vertragstext. Dieser Abschnitt hält fest, was für den ganzen Bau gilt.*
+bei Widerspruch gilt der Vertragstext. Dieser Abschnitt hält fest, was für den ganzen Bau gilt._
 
 **Anlass (Auftrag des Nutzers, 07.10.2026).** Ein Azubi kann die Syntaxen nicht kennen, hat im Spielflow aber
 keinen Zugriff auf eine Lernnotiz. Die Hilfe muss dorthin, wo er steht: ins **Terminal**, in die **Leiste**
@@ -1073,25 +1088,25 @@ und in einen **Trainingsbereich abseits der Aufträge** — schrittweise mit dem
 
 ### 13.1 Die drei Achsen (nicht verwechseln)
 
-| Achse | Feld | Werte | Bedeutung |
-|---|---|---|---|
-| **Bildungsstand** | `Spiel.einst.stufe` | `azubi` \| `azubi-plus` \| `geselle` \| `meister` | Voreinstellung des **Menschen**; wird nie automatisch geändert |
-| Erklärtiefe | `Spiel.einst.niveau` | `E` \| `AP1` \| `AP2` | Wie ausführlich Konsole und Simulation erklären |
-| Prüfungsstrenge | `Spiel.einst.wahl`, `inst.niveau` | `auto` \| `E` \| `AP1` \| `AP2` | Wie streng ein einzelnes Ticket bewertet wird |
+| Achse             | Feld                              | Werte                                             | Bedeutung                                                      |
+| ----------------- | --------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
+| **Bildungsstand** | `Spiel.einst.stufe`               | `azubi` \| `azubi-plus` \| `geselle` \| `meister` | Voreinstellung des **Menschen**; wird nie automatisch geändert |
+| Erklärtiefe       | `Spiel.einst.niveau`              | `E` \| `AP1` \| `AP2`                             | Wie ausführlich Konsole und Simulation erklären                |
+| Prüfungsstrenge   | `Spiel.einst.wahl`, `inst.niveau` | `auto` \| `E` \| `AP1` \| `AP2`                   | Wie streng ein einzelnes Ticket bewertet wird                  |
 
 `Spiel.stufe.setzen(id)` zieht `einst.niveau` nach, lässt es aber einzeln verstellbar.
 
 ### 13.2 Neue und geänderte Datenformen
 
-| Gegenstand | Festlegung |
-|---|---|
-| Rang | `Spiel.stufe.rang(id)` → 1…4; verglichen wird **immer** über den Rang, nie über den Namen; Rückfall `azubi` (kein Wurf) |
+| Gegenstand           | Festlegung                                                                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rang                 | `Spiel.stufe.rang(id)` → 1…4; verglichen wird **immer** über den Rang, nie über den Namen; Rückfall `azubi` (kein Wurf)                                                                               |
 | Hilfekonto je Ticket | `Spiel.HILFE_KONTO = {azubi:6, "azubi-plus":4, geselle:2, meister:0}`; gezählt **je Ticket** über `Spiel.stufe.hilfeZiehen(inst)`; ein leerer Vorrat sperrt nicht — die nächste Sprosse kostet Sterne |
-| Vorschläge | `DATEN.hilfen.VORSCHLAEGE`; `bereich` ist **immer** eine `Spiel.LEITER[].id` (`link`, `vlan`, `ip`, `gateway`, `route`, `dienst`); `art` ∈ {`pruefen`, `aendern`} |
-| Entscheidung | `Spiel.hilfe.passend/geruest/leiter/syntaxBruecke` (nur angefügt); die Oberfläche entscheidet nichts selbst |
-| Fehlertexte | `Spiel.fehlertext({netz, id, modus, art, eingabe, ausgabe, fehler})`, Tiefe aus `Spiel.stufe.text(...)` |
-| Mini-Anker | `Spiel.mini.hilfe(id)` (Denkhilfe, **nie** die Lösung) und `Spiel.mini.anker(id)` → `{titel, text, quelle, wiki}` |
-| Training | `Spiel.st.training = {je: {[szenarioId]: {versucht, bestanden, bestes}}}` — Spielstand `v:3`; Szenarien `DATEN.trainings`, Logik `Spiel.training` |
+| Vorschläge           | `DATEN.hilfen.VORSCHLAEGE`; `bereich` ist **immer** eine `Spiel.LEITER[].id` (`link`, `vlan`, `ip`, `gateway`, `route`, `dienst`); `art` ∈ {`pruefen`, `aendern`}                                     |
+| Entscheidung         | `Spiel.hilfe.passend/geruest/leiter/syntaxBruecke` (nur angefügt); die Oberfläche entscheidet nichts selbst                                                                                           |
+| Fehlertexte          | `Spiel.fehlertext({netz, id, modus, art, eingabe, ausgabe, fehler})`, Tiefe aus `Spiel.stufe.text(...)`                                                                                               |
+| Mini-Anker           | `Spiel.mini.hilfe(id)` (Denkhilfe, **nie** die Lösung) und `Spiel.mini.anker(id)` → `{titel, text, quelle, wiki}`                                                                                     |
+| Training             | `Spiel.st.training = {je: {[szenarioId]: {versucht, bestanden, bestes}}}` — Spielstand `v:3`; Szenarien `DATEN.trainings`, Logik `Spiel.training`                                                     |
 
 ### 13.3 Verhalten, das vertraglich feststeht
 
@@ -1108,7 +1123,7 @@ und in einen **Trainingsbereich abseits der Aufträge** — schrittweise mit dem
 
 ## 15 · Nachtrag des Nutzers: Wiederholungssperre, Führung, generierte Fragen (09.10.2026) — Vertrag
 
-*Wiederhergestellt am 31.10.2026 für 3.0.0.*
+_Wiederhergestellt am 31.10.2026 für 3.0.0._
 
 **Anlass.** Nach dem Fahrplan-Auftrag verlangte der Nutzer vier Dinge: (1) Aufträge dürfen sich in einer Sitzung
 nicht schnell wiederholen, (2) im Labor soll bei Bedarf der nächste nötige Schritt gezeigt werden („pulsiert oder
@@ -1117,20 +1132,20 @@ Release ausarbeiten.
 
 ### 15.1 Neue und geänderte Datenformen
 
-| Gegenstand | Festlegung |
-|---|---|
-| Wiederholungssperre | `Spiel.st.mini` trägt `zug` (Zugnummer) und `gespielt` (Mini-id → Zugnummer); `zuletzt` bleibt das Sperrfenster (25). Pro Fertigkeit kommt jedes Mini einmal, danach das am längsten nicht gespielte. Alte/beschädigte Stände werden rekonstruiert, nie geworfen |
-| Mischung | `Spiel.MINI.GENERIERT = 3` — jede dritte Frage darf generiert sein |
-| Generierte Fragen | `DATEN.fragenVorlagen` (11 Vorlagen) und `DATEN.fragenDenkfehler` (20 Arten); `Spiel.fragen.erzeuge/erzeugeVoll/fuerSkill/merken/von/ausId/alle`; Id `gf-<vorlage>-<seed>`, aus sich selbst wiederherstellbar; generierte Fragen stehen **nicht** in `Spiel.mini.alle()` |
-| Nächster Schritt | `Spiel.naechster(inst)` → `{geraet, ziel, text, bereich}` oder ehrlich `null`; dazu `Spiel.naechsterBedarf/-Wartezeit/-Wann/-Stufe`, `FUEHRUNG_NACH_MS` 90 s, `FUEHRUNG_ZEIGEN_MS` 15 s, `NAECHSTER_WANN` (`azubi`/`azubi-plus` „nachzeit", `geselle` „nachfehler", `meister` „nein") |
-| Vierte Quelle | `quelle: "klassenraum"` ist aus Postfach, Offen-Zähler und „Heute"-Kachel ausgenommen (wie `training`) und nimmt am Ereignistakt **nicht** teil |
+| Gegenstand          | Festlegung                                                                                                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wiederholungssperre | `Spiel.st.mini` trägt `zug` (Zugnummer) und `gespielt` (Mini-id → Zugnummer); `zuletzt` bleibt das Sperrfenster (25). Pro Fertigkeit kommt jedes Mini einmal, danach das am längsten nicht gespielte. Alte/beschädigte Stände werden rekonstruiert, nie geworfen                      |
+| Mischung            | `Spiel.MINI.GENERIERT = 3` — jede dritte Frage darf generiert sein                                                                                                                                                                                                                    |
+| Generierte Fragen   | `DATEN.fragenVorlagen` (11 Vorlagen) und `DATEN.fragenDenkfehler` (20 Arten); `Spiel.fragen.erzeuge/erzeugeVoll/fuerSkill/merken/von/ausId/alle`; Id `gf-<vorlage>-<seed>`, aus sich selbst wiederherstellbar; generierte Fragen stehen **nicht** in `Spiel.mini.alle()`              |
+| Nächster Schritt    | `Spiel.naechster(inst)` → `{geraet, ziel, text, bereich}` oder ehrlich `null`; dazu `Spiel.naechsterBedarf/-Wartezeit/-Wann/-Stufe`, `FUEHRUNG_NACH_MS` 90 s, `FUEHRUNG_ZEIGEN_MS` 15 s, `NAECHSTER_WANN` (`azubi`/`azubi-plus` „nachzeit", `geselle` „nachfehler", `meister` „nein") |
+| Vierte Quelle       | `quelle: "klassenraum"` ist aus Postfach, Offen-Zähler und „Heute"-Kachel ausgenommen (wie `training`) und nimmt am Ereignistakt **nicht** teil                                                                                                                                       |
 
 ### 15.2 Verhalten, das vertraglich feststeht
 
 1. **Rotation statt Filter.** Jedes Mini einer Fertigkeit kommt einmal dran, bevor sich eines wiederholt; bei
    echter Erschöpfung das am längsten nicht gespielte. Alles deterministisch über `Zufall` — kein
    `Math.random`, kein Datum.
-2. **Die Führung verrät nichts.** Der Statustext der Simulation *ist* die Lösung; bei Netz-Zielen zeigt der
+2. **Die Führung verrät nichts.** Der Statustext der Simulation _ist_ die Lösung; bei Netz-Zielen zeigt der
    Fingerzeig deshalb nur Gerätename und Zieltext, nie die Ursache. Er erscheint **nur auf Bedarf** (Knopfdruck
    oder 90 s ohne Fortschritt), einmal je Stillstand, und verschwindet, sobald der Schritt getan ist; `meister`
    bekommt sie nie ungefragt.
@@ -1144,7 +1159,7 @@ Release ausarbeiten.
 
 ## 16 · Welle 1 (2.1 + 3.0-Gerüst) — verbindlicher Vertrag (26.10.2026)
 
-*Wiederhergestellt am 31.10.2026 für 3.0.0.*
+_Wiederhergestellt am 31.10.2026 für 3.0.0._
 
 **Anlass.** Diese Session baut das Maximal-Programm 3.0 in Wellen. Welle 1 umfasst 2.1 S1/S2 (Wahrheit,
 Korrektheit) sowie parallel UX-P1 und das Werkstatt-Gerüst. Damit Code und Doku nicht auseinanderlaufen, steht
@@ -1152,14 +1167,14 @@ hier zuerst die Datenform.
 
 ### 16.1 Eine Zahlenquelle: `docs/STAND.md` (generiert)
 
-| Gegenstand | Festlegung |
-|---|---|
-| Erzeuger | `tools/stand.py` erzeugt `docs/STAND.md` und einen markierten Block in `README.md`; Quelle sind **Messungen** (Testlauf, Modulliste des Baus, Dateisystem ort), keine getippten Zahlen |
-| Blockmarker | `<!-- STAND:ANFANG -->` … `<!-- STAND:ENDE -->`; Handarbeit in diesem Bereich wird überschrieben |
-| Prüfmodus | `python tools/stand.py --pruefen` vergleicht erzeugten Text mit den Dateien; Abweichung → Exit 1 mit betroffener Zeile |
-| Pflichtfelder | Fassung, Baukennung, Tests (grün/gesamt/übersprungen), Testdateien, headless Module, Bau-Module, `src/`-Dateien und -Zeilen (Methode benannt), Einzeldatei Bytes + SHA256, Inhalte (Tickets, Minis, Injektoren, Trainings, Wiki-Seiten, Fertigkeiten), `docs/doku`-Seiten |
-| Geltung | README, Liesmich, AGENTS, Bauen, SITZUNGSABSCHLUSS und CHANGELOG nennen diese Zahlen nur noch über `STAND.md`; historische Abschnitte bleiben unangetastet |
-| R12-Messung | Rohmessung `Nachweise/rauch/r12.json` (`rauch.py --r12`, je Breite × Ansicht, `gemessen:false` + Grund statt 0); verbindliche Datei `Nachweise/3.0/r12.json` (`ethos.py --dom --r12`); eine Zahlenquelle ist die Zeile „R12 Bedienelemente“ in `docs/STAND.md`; Norm = **gemessene Ratsche**: Anzahl Verstöße über der Grenze aus `tests/stil-stand.json`, Zuwachs = ROT |
+| Gegenstand    | Festlegung                                                                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Erzeuger      | `tools/stand.py` erzeugt `docs/STAND.md` und einen markierten Block in `README.md`; Quelle sind **Messungen** (Testlauf, Modulliste des Baus, Dateisystem ort), keine getippten Zahlen                                                                                                                                                                                   |
+| Blockmarker   | `<!-- STAND:ANFANG -->` … `<!-- STAND:ENDE -->`; Handarbeit in diesem Bereich wird überschrieben                                                                                                                                                                                                                                                                         |
+| Prüfmodus     | `python tools/stand.py --pruefen` vergleicht erzeugten Text mit den Dateien; Abweichung → Exit 1 mit betroffener Zeile                                                                                                                                                                                                                                                   |
+| Pflichtfelder | Fassung, Baukennung, Tests (grün/gesamt/übersprungen), Testdateien, headless Module, Bau-Module, `src/`-Dateien und -Zeilen (Methode benannt), Einzeldatei Bytes + SHA256, Inhalte (Tickets, Minis, Injektoren, Trainings, Wiki-Seiten, Fertigkeiten), `docs/doku`-Seiten                                                                                                |
+| Geltung       | README, Liesmich, AGENTS, Bauen, SITZUNGSABSCHLUSS und CHANGELOG nennen diese Zahlen nur noch über `STAND.md`; historische Abschnitte bleiben unangetastet                                                                                                                                                                                                               |
+| R12-Messung   | Rohmessung `Nachweise/rauch/r12.json` (`rauch.py --r12`, je Breite × Ansicht, `gemessen:false` + Grund statt 0); verbindliche Datei `Nachweise/3.0/r12.json` (`ethos.py --dom --r12`); eine Zahlenquelle ist die Zeile „R12 Bedienelemente“ in `docs/STAND.md`; Norm = **gemessene Ratsche**: Anzahl Verstöße über der Grenze aus `tests/stil-stand.json`, Zuwachs = ROT |
 
 ### 16.2 Skip-Gate (2.1 S1)
 
@@ -1169,21 +1184,21 @@ Die Definition „übersprungen = 0 Zusicherungen" (`tests/harness.js`) bleibt u
 
 ### 16.3 TTL und Probe-Art je Betriebssystem (2.1 S2)
 
-| Gegenstand | Festlegung |
-|---|---|
+| Gegenstand     | Festlegung                                                                                                                                                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TTL-Startwerte | `src/sim/l3.js`: Windows-Ziele 128, Linux-Ziele (Server/NAS mit Linux-Betriebssystem) **64**. Genau ein Startwert je **Endgerätetyp** (PC/Server/NAS); Router, Switch und Internet führen ihre eigenen TTL-Konstanten in ihren Modulen |
-| Traceroute | Windows-Endgeräte senden ICMP-Echo; Linux-Endgeräte senden UDP-Proben auf hohe Ports, wie im Wiki gelehrt. Die sichtbare Ausgabe bleibt gleich; nur Sim-Gründe dürfen abweichen |
-| Referenzstand | `tests/sim-stand.json` wird nach der Änderung bewusst neu erzeugt; die Abweichung wird im CHANGELOG begründet. Danach ist `node tools/sim-stand.js` grün |
+| Traceroute     | Windows-Endgeräte senden ICMP-Echo; Linux-Endgeräte senden UDP-Proben auf hohe Ports, wie im Wiki gelehrt. Die sichtbare Ausgabe bleibt gleich; nur Sim-Gründe dürfen abweichen                                                        |
+| Referenzstand  | `tests/sim-stand.json` wird nach der Änderung bewusst neu erzeugt; die Abweichung wird im CHANGELOG begründet. Danach ist `node tools/sim-stand.js` grün                                                                               |
 
 ### 16.4 Design-Tokens und Bewegung (UX-P1)
 
-| Gegenstand | Festlegung |
-|---|---|
-| Dauer-Tokens | `--dauer-kurz:80ms` · `--dauer:160ms` · `--dauer-mittel:240ms` · `--dauer-lang:320ms`; Zähler `--dauer-zaehler:700ms`; Easings `--ease-standard`, `--ease-out`, `--ease-pop` |
-| JS-Zugriff | genau eine Funktion `UI.zeit()` liest Tokens per `getComputedStyle`; Animations-/Wartepfade in `src/ui/` enthalten keine ms-Literale mehr. `SCHRITT_MS` bleibt Datenkonstante, wird aber an das Tempo gekoppelt |
-| Lesbarkeit | alle Text-Tokens ≥ 4,5:1 auf `--bg`/`--panel`/`--panel-2` in beiden Schemata |
-| Press | genau **eine** `.knopf:active`-Transform-Regel; Druck 80 ms |
-| Icons | UI-Chrome (Knöpfe, Überschriften, Chips) nutzt `UI.symbol`; Emoji nur in Klartext-Copy außerhalb der Chrome |
+| Gegenstand   | Festlegung                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dauer-Tokens | `--dauer-kurz:80ms` · `--dauer:160ms` · `--dauer-mittel:240ms` · `--dauer-lang:320ms`; Zähler `--dauer-zaehler:700ms`; Easings `--ease-standard`, `--ease-out`, `--ease-pop`                                    |
+| JS-Zugriff   | genau eine Funktion `UI.zeit()` liest Tokens per `getComputedStyle`; Animations-/Wartepfade in `src/ui/` enthalten keine ms-Literale mehr. `SCHRITT_MS` bleibt Datenkonstante, wird aber an das Tempo gekoppelt |
+| Lesbarkeit   | alle Text-Tokens ≥ 4,5:1 auf `--bg`/`--panel`/`--panel-2` in beiden Schemata                                                                                                                                    |
+| Press        | genau **eine** `.knopf:active`-Transform-Regel; Druck 80 ms                                                                                                                                                     |
+| Icons        | UI-Chrome (Knöpfe, Überschriften, Chips) nutzt `UI.symbol`; Emoji nur in Klartext-Copy außerhalb der Chrome                                                                                                     |
 
 ### 16.5 Werkstatt-Gerüst (3.0, Welle 1)
 
@@ -1191,15 +1206,15 @@ Die Definition „übersprungen = 0 Zusicherungen" (`tests/harness.js`) bleibt u
 Autosave bei `netz-geaendert`, erreichbar über „Freies Labor"). Die Werkstatt **erweitert** diesen Weg, sie
 erfindet keinen zweiten.
 
-| Gegenstand | Festlegung |
-|---|---|
-| Datenform | Speicher `"sandbox"` bleibt `{v:1, netz}`; neue **optionale** Felder (`name`, `vorlage`) sind erlaubt, alte Stände tolerieren sie (nie werfen). Die Karriere (`"labor"`) wird nie berührt |
-| Netzform | unverändert `{geraete:{id:{…}}, kabel:[…]}` wie `UI.labor.laden(netz, …)`; keine neuen Gerätetypen in Welle 1 |
-| Module | `src/spiel/werkstatt.js` → `Spiel.werkstatt` (reine Logik), `src/ui/werkstatt.js` → `UI.werkstatt` (Gerüst), `src/stil/werkstatt.css`; `bauen.py` lädt `src/spiel/*.js` und `src/ui/*.js` alphabetisch |
-| Editor-Mengen | Auswahl-Erweiterung ausschließlich UI-Zustand: `Z.auswahl` bleibt für Einzelgerät; neu `Z.auswahlSet` + `UI.labor.auswahlMehr()`; Duplizieren erzeugt **einen** Verlaufsschritt, Namen mit Suffix `-2`/`-3`, Kabel werden nicht mitdupliziert |
-| Minimap | reine Ansicht (SVG-Vorschau), keine Datenform, kein Speicher |
-| Wirkung vor Grün | Das Gerüst zählt erst als gebaut, wenn es aus dem echten Weg erreichbar ist (`UI.sandbox.laden()` → Werkstatt-Leiste, Beleg `tests/ui-werkstatt.test.js`) |
-| Nicht in Welle 1 | Vorlagen-Inhalte, Challenge-Karten, PDU/PCAP, Export, neue Gerätetypen, Zonen |
+| Gegenstand       | Festlegung                                                                                                                                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Datenform        | Speicher `"sandbox"` bleibt `{v:1, netz}`; neue **optionale** Felder (`name`, `vorlage`) sind erlaubt, alte Stände tolerieren sie (nie werfen). Die Karriere (`"labor"`) wird nie berührt                                                     |
+| Netzform         | unverändert `{geraete:{id:{…}}, kabel:[…]}` wie `UI.labor.laden(netz, …)`; keine neuen Gerätetypen in Welle 1                                                                                                                                 |
+| Module           | `src/spiel/werkstatt.js` → `Spiel.werkstatt` (reine Logik), `src/ui/werkstatt.js` → `UI.werkstatt` (Gerüst), `src/stil/werkstatt.css`; `bauen.py` lädt `src/spiel/*.js` und `src/ui/*.js` alphabetisch                                        |
+| Editor-Mengen    | Auswahl-Erweiterung ausschließlich UI-Zustand: `Z.auswahl` bleibt für Einzelgerät; neu `Z.auswahlSet` + `UI.labor.auswahlMehr()`; Duplizieren erzeugt **einen** Verlaufsschritt, Namen mit Suffix `-2`/`-3`, Kabel werden nicht mitdupliziert |
+| Minimap          | reine Ansicht (SVG-Vorschau), keine Datenform, kein Speicher                                                                                                                                                                                  |
+| Wirkung vor Grün | Das Gerüst zählt erst als gebaut, wenn es aus dem echten Weg erreichbar ist (`UI.sandbox.laden()` → Werkstatt-Leiste, Beleg `tests/ui-werkstatt.test.js`)                                                                                     |
+| Nicht in Welle 1 | Vorlagen-Inhalte, Challenge-Karten, PDU/PCAP, Export, neue Gerätetypen, Zonen                                                                                                                                                                 |
 
 ### 16.6 Schreibrechte Welle 1 (historischer Auszug)
 
@@ -1208,9 +1223,9 @@ Ein Schreiber je Datei; die damalige Aufteilung steht im Git-Stand `9716b08^`. F
 
 ## 17 · Welle 2+3 (2.1 S3–S8) — verbindlicher Vertrag (29.10.2026, Stand 2.9.0)
 
-*Wiederhergestellt am 31.10.2026 für 3.0.0 (Commit `9716b08` hatte § 10–§ 18 gelöscht). Der Abschnitt
+_Wiederhergestellt am 31.10.2026 für 3.0.0 (Commit `9716b08` hatte § 10–§ 18 gelöscht). Der Abschnitt
 beschreibt den Vertrag der Welle 2+3; Zahlen stehen ausschließlich in `docs/STAND.md`, historische
-Sollzahlen sind als solche benannt.*
+Sollzahlen sind als solche benannt._
 
 **Anlass.** Nach Welle 1 (S1 Wahrheit, S2 Korrektheit) wurde 2.1 zu Ende gebaut: S3 Prüfungsnähe/Generator,
 S4 Hilfeleiter/Doku-Ziele, S5 Lehrtexte/Fragen/Dichte, S6a/S6b IPv6/Betrieb/WLAN, S7 Volumen/Terminologie,
@@ -1218,11 +1233,11 @@ S8 Fassung 2.1.0. Es gilt weiter: ein Schreiber je Datei, keine halbfertigen Bei
 
 ### 17.1 Drei neue Fertigkeiten (S6a/S6b) — **append-only**
 
-| Index | id | Name | ap | Pflichtinhalte |
-|---:|---|---|---|---|
-| 27 | `lab.ipv6` | IPv6: Adressen, Präfixe, NDP | AP1 | Wiki-Seite (≥4 Abschnitte, Quellen), Lehrtext E/AP1/AP2, 6 Minis, 1 Ticket, 1 Hilfe, Senior-Frage, Prüfungsfrage, ≥1 Injektor; **kein Training** (namentliche Ausnahme, `docs/STAND.md`) |
-| 28 | `lab.betrieb` | Betrieb und Überwachung (Syslog, Schwellwert, Backup, Uptime) | AP2 | wie oben, 6 Minis, 1 Training, 1 Ticket, 1 Hilfe, ≥1 Injektor |
-| 29 | `lab.wlan` | WLAN: SSID, VLAN, Sicherheit, Gastnetz | AP1 | wie oben, 8 Minis, 2 Tickets, 1 Hilfe, ≥2 Injektoren; **kein Training** (namentliche Ausnahme, `docs/STAND.md`) |
+| Index | id            | Name                                                          | ap  | Pflichtinhalte                                                                                                                                                                           |
+| ----: | ------------- | ------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    27 | `lab.ipv6`    | IPv6: Adressen, Präfixe, NDP                                  | AP1 | Wiki-Seite (≥4 Abschnitte, Quellen), Lehrtext E/AP1/AP2, 6 Minis, 1 Ticket, 1 Hilfe, Senior-Frage, Prüfungsfrage, ≥1 Injektor; **kein Training** (namentliche Ausnahme, `docs/STAND.md`) |
+|    28 | `lab.betrieb` | Betrieb und Überwachung (Syslog, Schwellwert, Backup, Uptime) | AP2 | wie oben, 6 Minis, 1 Training, 1 Ticket, 1 Hilfe, ≥1 Injektor                                                                                                                            |
+|    29 | `lab.wlan`    | WLAN: SSID, VLAN, Sicherheit, Gastnetz                        | AP1 | wie oben, 8 Minis, 2 Tickets, 1 Hilfe, ≥2 Injektoren; **kein Training** (namentliche Ausnahme, `docs/STAND.md`)                                                                          |
 
 - **Anhängeregel:** ausschließlich ans **Ende** von `DATEN.skills`; bestehende Indizes 0–26 bleiben unverändert.
   `src/spiel/klassenraum-codec.js`: `TABELLE_SKILLS_LAENGE = 30`. Alte Codes bleiben gültig (Index < 27).
@@ -1237,12 +1252,12 @@ S8 Fassung 2.1.0. Es gilt weiter: ein Schreiber je Datei, keine halbfertigen Bei
 
 ### 17.2 Generator, Prüfung, Abnahme (S3)
 
-| Gegenstand | Festlegung |
-|---|---|
+| Gegenstand         | Festlegung                                                                                                                                                                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Generierte Tickets | `symptomText`/`briefingText` liefern vier Bausteine (Anlass mit Zeit · Beobachtung in Kundensprache · Folge · was schon versucht wurde), 180–420 Zeichen, 2–4 Sätze, **0 Ursachenwörter** (`docs/entwicklung/Stilfaden – Auftragstexte.md`), Titel 15–46 Zeichen, deterministisch über `Zufall` (kein `Math.random`, kein Datum) |
-| Stil-Gate | `tools/texte-messen.js --pruefen` prüft 100 Seeds je Form (Prüfung, Tagesrätsel, Postfach) und die Handtickets; Exit 1 bei Verstoß |
-| Prüfung | Alle **30** Fertigkeiten erreichbar (auch Stufe 6 und `lab.portsec`); Blueprint je AP1/AP2 (Fertigkeitssets), 3 Aufgaben/25 min und IHK-Notenschlüssel unverändert |
-| Abnahme-Regression | Basis-Paare zusätzlich zu ICMP: **Dienste** (HTTP, DNS, DHCP, Druckfreigabe/Port 445) und **Drucker-Endgeräte**; mindestens **5** Dienst-/Drucker-Fälle in den Tests; `REGRESSION_MAX` darf dafür angehoben werden; keine neue Datenform |
+| Stil-Gate          | `tools/texte-messen.js --pruefen` prüft 100 Seeds je Form (Prüfung, Tagesrätsel, Postfach) und die Handtickets; Exit 1 bei Verstoß                                                                                                                                                                                               |
+| Prüfung            | Alle **30** Fertigkeiten erreichbar (auch Stufe 6 und `lab.portsec`); Blueprint je AP1/AP2 (Fertigkeitssets), 3 Aufgaben/25 min und IHK-Notenschlüssel unverändert                                                                                                                                                               |
+| Abnahme-Regression | Basis-Paare zusätzlich zu ICMP: **Dienste** (HTTP, DNS, DHCP, Druckfreigabe/Port 445) und **Drucker-Endgeräte**; mindestens **5** Dienst-/Drucker-Fälle in den Tests; `REGRESSION_MAX` darf dafür angehoben werden; keine neue Datenform                                                                                         |
 
 **Prüfung ist hilfefrei (LRN-01, 3.0.0).** `Spiel.pruefung.hilfeGesperrt(inst, optionen)` ist wahr, wenn
 `optionen.pruefung === true`, wenn `inst.quelle === "pruefung"`, oder wenn `Spiel.pruefung.aktiv()` einen laufenden
@@ -1265,19 +1280,20 @@ Laden bereinigt), wird sie **nicht** übersprungen: `Spiel.pruefung.abgeben()` l
 `teile.length`. Folge: 2 von 3 gelöst → 66,67 Punkte (Note 4), nicht 100/Note 1; voll gelöst bleibt 100/Note 1.
 Abnahme: `tests/pruefung-abgeben.test.js` — voll gelöst 3 Teile/100/Note 1; eine Instanz entfernt →
 `teile.length` 3, `fehlt:true`, punkte ≤ 67, Note 4 (Gegenprobe: altes Überspringen wäre 100/Note 1).
+
 ### 17.3 Hilfeleiter und Doku-Ziele (S4)
 
-| Gegenstand | Festlegung |
-|---|---|
-| SENIOR_FRAGEN | Schlüssel = `DATEN.skills`-id; **30/30** vorhanden |
-| Stufe 5 | Ohne eigenes `hilfen`-Feld **kein Lösungstext-Fallback**: nur Handlungshinweise („Prüfe zuerst, ob …"); Stufe 6 bleibt „Lösung vorführen" |
-| Doku-Ziel | Vorhandene Formen `notiz` (≥ 20 Zeichen) / `tabelle` / `audit` wiederverwenden; die 17 Briefings, die Protokoll/Wartungsbuch fordern, bekommen ein Ziel; **kein neuer Zieltyp**, keine neue Datenform |
-| Stufen 5/6 | ≥ 10 / ≥ 8 Handtickets mit echten Themen (Firewall/Log, NAS-Rechte/Backup, Port-Security in der Halle, …); alle Texte im Stilfaden, Symptom ohne Ursachenwörter |
+| Gegenstand    | Festlegung                                                                                                                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SENIOR_FRAGEN | Schlüssel = `DATEN.skills`-id; **30/30** vorhanden                                                                                                                                                    |
+| Stufe 5       | Ohne eigenes `hilfen`-Feld **kein Lösungstext-Fallback**: nur Handlungshinweise („Prüfe zuerst, ob …"); Stufe 6 bleibt „Lösung vorführen"                                                             |
+| Doku-Ziel     | Vorhandene Formen `notiz` (≥ 20 Zeichen) / `tabelle` / `audit` wiederverwenden; die 17 Briefings, die Protokoll/Wartungsbuch fordern, bekommen ein Ziel; **kein neuer Zieltyp**, keine neue Datenform |
+| Stufen 5/6    | ≥ 10 / ≥ 8 Handtickets mit echten Themen (Firewall/Log, NAS-Rechte/Backup, Port-Security in der Halle, …); alle Texte im Stilfaden, Symptom ohne Ursachenwörter                                       |
 
 ### 17.4 Lehrtexte, Fragen, Dichte (S5)
 
 - `lehrtexte.js`: 12 neue Texte — 9 fehlende Fertigkeiten (`lab.switch, lab.subnetz, lab.tcp, lab.cli,
-  lab.speichern, lab.rostick, lab.portfwd, lab.dmz, lab.storage`) + 3 neue (`lab.ipv6, lab.betrieb, lab.wlan`)
+lab.speichern, lab.rostick, lab.portfwd, lab.dmz, lab.storage`) + 3 neue (`lab.ipv6, lab.betrieb, lab.wlan`)
   → Texte auf 30/30 Fertigkeiten; Quellen nur Whitelist. **Datenform (append-only):** `DATEN.lehrtexte` bleibt
   für die Sim-Codes unverändert; die Skill-Texte kommen als zusätzliche Schlüssel mit der Skill-id dazu
   (`DATEN.lehrtexte["lab.switch"] = {titel, skill, E, AP1, AP2, quelle}`). `DATEN.lehrtextFuer(skill, niveau)`
@@ -1329,6 +1345,7 @@ Die Tabelle `TABELLE_AUFTRAEGE` in `src/spiel/klassenraum.js` ist ein **Literal*
 Codes bleiben dadurch gültig, auch wenn neue Tickets an anderer Stelle der lebenden Reihenfolge stehen.
 
 **Entscheidung.**
+
 1. **Kein Formatwechsel** in 2.1 (keine 7-Bit-Indizes). Die 6-Bit-Grenze bleibt; das Format wird erst in **3.1**
    angehoben (dann mit Fassungs-/Migrationsweg, vgl. § 12.8).
 2. `TABELLE_AUFTRAEGE` bleibt **unverändert die 58 IDs in historischer Reihenfolge**;
@@ -1344,10 +1361,10 @@ Codes bleiben dadurch gültig, auch wenn neue Tickets an anderer Stelle der lebe
 
 ## 18 · Frontend-Redesign — Gestaltungsvertrag (29.10.2026) — verbindlicher Vertrag
 
-*Wiederhergestellt am 31.10.2026 für 3.0.0. Der vollständige Gestaltungsvertrag mit allen Farbtabellen,
+_Wiederhergestellt am 31.10.2026 für 3.0.0. Der vollständige Gestaltungsvertrag mit allen Farbtabellen,
 Komponenten- und Shell-Maßen steht im Git-Stand `9716b08^:docs/Architektur.md` und in
 [`entwicklung/Design – Spielspaß 2.0.md`](<entwicklung/Design – Spielspaß 2.0.md>); für 3.0.0 gelten die dort
-festgehaltenen Tokens und Regeln, ergänzt durch die Abschnitte 21–26.*
+festgehaltenen Tokens und Regeln, ergänzt durch die Abschnitte 21–26._
 
 **Anlass.** Der Nutzer hat ein „komplettes Redesign des Frontends" beauftragt: **Optik + Shell neu, Bedienlogik
 und Ansichten bleiben**. Basis ist die Bildvorlage **A · „Matrix-Elegant"** unter
@@ -1356,14 +1373,14 @@ Typo-Skala, Shell-Maße, Komponenten und die Zuordnung zu den Dateien — „Ver
 
 ### 18.1 Geltung und Nicht-Ziele
 
-| Gegenstand | Festlegung |
-|---|---|
-| Gilt für | alle sichtbaren Flächen des Web-/Windows-/Einzeldatei-Baus: Tokens, Typo, Shell (Kopfzeile, linke Leiste, Statusfuß), Karten, Knöpfe, Dialoge, Toasts, Netzfläche, Werkzeuge, alle Ansichten |
-| Gilt **nicht** für | Bedienlogik, DOM-Verträge, Datenformen, Simulation, Tests mit Verhaltenszusicherung, Inhaltstexte — diese bleiben unangetastet |
-| Basis-Vorlage | **A · Matrix-Elegant**; B (Holo-Suite) und C (Neon-Blueprint) bleiben Stimmungshilfen, kein Vertragsbestandteil |
-| Nicht-Ziele | keine neuen Ansichten, keine neuen Gerätetypen, keine neuen Inhalte/Tickets, kein Umbau der Android-Eigenheiten über die gemeinsamen Tokens hinaus, keine Änderung an `tests/sim-stand.json` |
-| Grundsatz | die Vorlage ist **Stimmungsvorlage**, keine 1:1-Implementierung: Mikrolabels 8–9 px werden auf ≥ 11 px gehoben (§ 18.5) |
-| Veraltet | § 16.4 bleibt in Kraft (Bewegung, Icon-Regel, Press-Regel) und wird durch § 18.5–18.9 ergänzt; bei Widerspruch gilt § 18 |
+| Gegenstand         | Festlegung                                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gilt für           | alle sichtbaren Flächen des Web-/Windows-/Einzeldatei-Baus: Tokens, Typo, Shell (Kopfzeile, linke Leiste, Statusfuß), Karten, Knöpfe, Dialoge, Toasts, Netzfläche, Werkzeuge, alle Ansichten |
+| Gilt **nicht** für | Bedienlogik, DOM-Verträge, Datenformen, Simulation, Tests mit Verhaltenszusicherung, Inhaltstexte — diese bleiben unangetastet                                                               |
+| Basis-Vorlage      | **A · Matrix-Elegant**; B (Holo-Suite) und C (Neon-Blueprint) bleiben Stimmungshilfen, kein Vertragsbestandteil                                                                              |
+| Nicht-Ziele        | keine neuen Ansichten, keine neuen Gerätetypen, keine neuen Inhalte/Tickets, kein Umbau der Android-Eigenheiten über die gemeinsamen Tokens hinaus, keine Änderung an `tests/sim-stand.json` |
+| Grundsatz          | die Vorlage ist **Stimmungsvorlage**, keine 1:1-Implementierung: Mikrolabels 8–9 px werden auf ≥ 11 px gehoben (§ 18.5)                                                                      |
+| Veraltet           | § 16.4 bleibt in Kraft (Bewegung, Icon-Regel, Press-Regel) und wird durch § 18.5–18.9 ergänzt; bei Widerspruch gilt § 18                                                                     |
 
 ### 18.5 Typografie
 
@@ -1372,16 +1389,16 @@ Typo-Skala, Shell-Maße, Komponenten und die Zuordnung zu den Dateien — „Ver
 `--mono: JetBrains Mono` (400/600 — Mikrolabels, IPs, Messwerte, Statuszeile). **Keine neuen Schriftdateien,
 keine Netzschriften.**
 
-| Token | px | Verwendung |
-|---|---|---|
-| `--fs-1` | **11** | Mikrolabels (Mono, Versalien, Sperrung `.08em`), SVG-Beschriftung, Chips, Statuszeile — **Untergrenze für funktionale Beschriftung** |
-| `--fs-2` | **12.5** | dichte Zeilen, Tabellen, Hinweise |
-| `--fs-3` | **14** | Standard-Fließtext in Karten und Formularen |
-| `--fs-4` | **16** | Grundtext (`body`) |
-| `--fs-5` | **20** | Kartentitel, Abschnittsüberschriften |
-| `--fs-6` | **28** | H2/Ansichtstitel |
-| `--fs-7` | **34** | H1 klein / große Zahlen |
-| `--fs-8` | **44** | H1 der Vorlage A (44/46) |
+| Token    | px       | Verwendung                                                                                                                           |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `--fs-1` | **11**   | Mikrolabels (Mono, Versalien, Sperrung `.08em`), SVG-Beschriftung, Chips, Statuszeile — **Untergrenze für funktionale Beschriftung** |
+| `--fs-2` | **12.5** | dichte Zeilen, Tabellen, Hinweise                                                                                                    |
+| `--fs-3` | **14**   | Standard-Fließtext in Karten und Formularen                                                                                          |
+| `--fs-4` | **16**   | Grundtext (`body`)                                                                                                                   |
+| `--fs-5` | **20**   | Kartentitel, Abschnittsüberschriften                                                                                                 |
+| `--fs-6` | **28**   | H2/Ansichtstitel                                                                                                                     |
+| `--fs-7` | **34**   | H1 klein / große Zahlen                                                                                                              |
+| `--fs-8` | **44**   | H1 der Vorlage A (44/46)                                                                                                             |
 
 **Regeln:** Funktionale Beschriftung **nie unter 11 px** (Gate `ui-typografie.test.js`). Mono nur für **Daten**
 (IPs, Ports, Messwerte, Status, Mikrolabels), nicht für Fließtext. **13 px und 15 px** sind Altlasten aus
@@ -1397,6 +1414,7 @@ verschieben", „es fehlen noch so die ganzen ambient, atmenden, pulsierenden ef
 Beleg: Nachweise/Prototypen-Runde3/audit/NOTIZ.md (13 Signale mit Messwerten) und audit-umsetzung/NOTIZ.md.
 
 **Umsetzung (Dateien, je ein Schreiber).**
+
 - hub.css / karriere.css / spiel.css: Heute-Datenflächen 10 → 2 (Rahmen gesamt 12 → 7, Rest = Buttons),
   Typo-Hierarchie statt 11-px-Monokultur (Anteil <= 12,5 px: 87 % → 77 %, >= 14 px: 12 → 22 Knoten),
   Messing-Versalien 41 → 0; Lernstand 119 → 79 Rahmen, Kompetenzbereich kartenlos; Shop von 4 auf 2
@@ -1437,9 +1455,9 @@ Die Leitsätze:
 1. **Bedienlogik, Datenwege und Spielzustand bleiben unverändert.** Keine Änderung an
    `src/sim/`, `src/modell/`, `src/kern/`, `src/cli/`; Ansichten rufen dieselben `Spiel.*`-Wege.
 2. **Test-Haken bleiben** (Klassen und Bedeutung): `.sp-postfach/.sp-pf-liste/.sp-leser/.sp-mail/
-   .sp-brief/.sp-knoepfe/.sp-blatt/.sp-hilfe/.sp-leiter`, `.hb-seite`, `.kr-seite/.kr-kopf/
-   .kr-raster/.kr-kunde/.ka-block`, `.tr-seite/.tr-liste/.tr-karte/.tr-geruest/.tr-quelle/
-   .tr-ergebnis/.tr-offen/.tr-grund/.tr-lernen/.tr-fehler*`, Leisten-Haken siehe Test
+.sp-brief/.sp-knoepfe/.sp-blatt/.sp-hilfe/.sp-leiter`, `.hb-seite`, `.kr-seite/.kr-kopf/
+.kr-raster/.kr-kunde/.ka-block`, `.tr-seite/.tr-liste/.tr-karte/.tr-geruest/.tr-quelle/
+.tr-ergebnis/.tr-offen/.tr-grund/.tr-lernen/.tr-fehler*`, Leisten-Haken siehe Test
    `spiel-leiste-hilfe.test.js` (`.lk-zeile` mit exakter Kindfolge, `.lk-auf`, `.lk-mini`,
    `.lk-mini-hilfe`, `Mini`-Zeichen, Hilfe-Knopf).
 3. **Nur Tokens.** Neue Flächen nutzen ausschließlich `basis.css`-Tokens. Schrift nur
@@ -1451,7 +1469,7 @@ Die Leitsätze:
    Kunden-Emoji (`DATEN.kunden[*].symbol`) wird in den Kundenflächen durch Monogramme ersetzt.
 5. **Gemeinsame Bausteine der Leitung:** `src/stil/bento.css` (12-Spalten-Raster `.bn-raster`,
    Kachel `.bn-k` mit Varianten `flach|akzent|iris|geld`, `.bn-kopf/.bn-kicker/.bn-titel/.bn-lead/
-   .bn-meta/.bn-fuss/.bn-zeile/.bn-wert/.bn-chips/.bn-chip/.bn-marke/.bn-trenner/.bn-leer`,
+.bn-meta/.bn-fuss/.bn-zeile/.bn-wert/.bn-chips/.bn-chip/.bn-marke/.bn-trenner/.bn-leer`,
    Spalten `.bn-s3…s12`) und `src/ui/bento.js` (`UI.bento.monogramm/initialen/kachel/kopf`).
 6. **Ein Schreiber je Datei.** Postfach: `spiel.js` + `spiel.css`; Kunden: `karriere.js` (nur
    Kunden/Kundenakte) + `karriere.css` + `kundenakte.css`; Dashboard: `hub.js` + `hub.css`;
@@ -1478,6 +1496,7 @@ Windows-`.exe` wurde dagegen gebaut, mit `tools/q-echt.py` echt bedient und gest
 mit ausdrücklicher Nutzerfreigabe veröffentlicht. **Patch 2.5.1** (31.10.2026) verkürzt den
 Zuklapp-Timer der Leiste von 5 s auf 1 s. Einzelheiten:
 [`Übergabe – Stand 30.10.2026 – Bento 2.5`](<entwicklung/Übergabe – Stand 30.10.2026 – Bento 2.5.md>).
+
 ## 23 · Runde 4 — Jobdoku, Flugschreiber, Fenster (31.10.2026) — verbindlicher Vertrag
 
 **Auftrag (Nutzer, sinngemäß).** Die noch alten Flächen (Verdacht/Akte, Lernstand, Simulator,
@@ -1487,6 +1506,7 @@ gedacht, nicht poliert; ausgeliefert als Fassung 2.6.0 inklusive Push, Tag, Rele
 Vollfassung: [`Entwurf – Runde 4 (Jobdoku & QoL)`](<entwicklung/Entwurf – Runde 4 (Jobdoku & QoL).md>).
 
 **Neue und getrennte Oberflächen-Dateien (Phase 0, Verhalten unverändert).**
+
 - `src/ui/lernstand.js` (`UI.lernstand`: Ansicht, Kompetenzkarte, Prüfungstag, Training) und
   `src/ui/shop.js` (`UI.shop`: Werkstattregal, Kauf) sind aus `src/ui/karriere.js`
   ausgelagert; `src/stil/lernstand.css` und `src/stil/shop.css` aus `karriere.css`.
@@ -1496,6 +1516,7 @@ Vollfassung: [`Entwurf – Runde 4 (Jobdoku & QoL)`](<entwicklung/Entwurf – Ru
 - `src/ui/naechster.js` (`UI.naechster`) und `src/ui/fehlerziel.js` (`UI.fehlerziel`) neu.
 
 **Datenformen und Schnittstellen (nur additiv).**
+
 - `Spiel.akte`: `Spiel.akte.schichten(inst) → [{n, name, text, karten}]`,
   `Spiel.akte.fundort(karte, inst) → ziel|null`, `Spiel.akte.fortschritt(inst) → {…}`,
   `Spiel.akte.bericht(inst) → Text (ohne Lösung)`; `Spiel.akte.FORTSCHRITT` = die sechs Stufen
@@ -1514,6 +1535,7 @@ Vollfassung: [`Entwurf – Runde 4 (Jobdoku & QoL)`](<entwicklung/Entwurf – Ru
   Anzeigehilfen (keine Änderung an Schwellen, Vorrat oder Bezahlwegen).
 
 **Oberfläche (Präfixe bleiben, Testhaken bleiben).**
+
 - Einsatzakte `ak-` (Reiter `akte` im Dock; `.ak-karten/.ak-karte/.ak-verdacht/.ak-chip`
   bleiben), Ausbildungs-Cockpit `lern-`/`nst-`/`kk-` (`.kr-kopf`/`.kr-seite` bleiben),
   Flugschreiber `si-` (`.si-kopf`, `.si-warn`, `.si-hilfe` neu; `.si-zeile` bleibt),
@@ -1545,6 +1567,7 @@ Full Skill Usage und Agenten-Schwärme. Vollfassung:
 [`Entwurf – Runde 5 (Leiste & Auftragsmappe)`](<entwicklung/Entwurf – Runde 5 (Leiste & Auftragsmappe).md>).
 
 **Auftragsbogen (A).**
+
 - `UI.spiel.mappeAuf(reiter="brief", erstes=false, mitFokus=true)` — optionaler dritter Parameter;
   `mappeZu()` unverändert. Fokus geht in die Mappe und beim Schließen zurück zum Auslöser.
 - Zustand: solange die Mappe offen ist, trägt `.labor` die Klasse `mappe-an`; `editor.css`
@@ -1568,6 +1591,7 @@ wird auf ganze Portzeilen gerundet (rAF + ResizeObserver) — keine angeschnitte
 SVI-Verwaltungskarte liegt im VLAN-Reiter.
 
 **Mini-Leiste (C) — Konzept „Begleiter".** Die Leiste löst keine Aufträge; sie begleitet:
+
 - zugeklappt 300×56: Stufe · Rolle vollständig, drei Werte in einer Zeile (`€/h · Ruf · offen`),
   Deckkraft Standard `0.92` (`store "einst".leiste.deckkraft`, geklemmt 0,6–1; Regler in app.js
   60–100 %), Hover 1;
@@ -1633,27 +1657,27 @@ Formelsammlung. Kein Geld, kein Ruf, kein Spielstand-Feld.
 
 - `Spiel.subnetz` (`src/spiel/subnetz.js`): `VERSION`, `STUFEN` (`E|AP1|AP2`), `ARTEN` (11 Typen:
   `netzid, broadcast, hosts, maske, block, subnetze, vlsm, zusammenfassen, vlan-port,
-  vlan-erreichbar, trunk`), `rechnen(ip, praefix)`, `maskeZuPraefix`, `praefixZuMaske`,
+vlan-erreichbar, trunk`), `rechnen(ip, praefix)`, `maskeZuPraefix`, `praefixZuMaske`,
   `gleichesNetz`, `plan(basis, bedarf)`, `zusammenfassen(netze)`, `aufgabe({art, niveau, seed})`,
   `satz({arten?, niveau, anzahl, seed})`, `pruefen(aufgabe, antwort)`,
   `antwort(aufgabe, richtig, {hilfe?, spiel?})`, `fortschritt()`, `modulSetzen(id, status)`,
   `zuruecksetzen()`. Deterministisch über einen gesäten Generator; **kein** `Math.random`, keine
   Uhr, kein Datum.
 - Aufgabe: `{id, art, niveau, skill, titel, frage, lage[], eingabe{art, optionen?}, loesung{wert, text},
-  rechenweg[{n, titel, text, ergebnis}], erklaerung, hinweis, visual{art, preset}, quelle}`.
+rechenweg[{n, titel, text, ergebnis}], erklaerung, hinweis, visual{art, preset}, quelle}`.
   `rechenweg` endet in `loesung.wert`; genau eine richtige Antwort; alle Angaben in `lage`.
 - `DATEN.subnetzLehrplan` (`src/daten/subnetz-lehrplan.js`): `version`, `formelsammlung[]`,
   `module[8]` (feste Reihenfolge `bits, maske, block, netzid, schneiden, vlsm, vlan, pruefung`) mit
   `stufe, titel, kicker, lead, kern[], merksatz, visuell{art, preset}, beispiel[{titel, aufgabe,
-  schritte[], ergebnis}], uebung{arten, niveau, anzahl}, pruefung{arten, niveau, anzahl, bestehen},
-  verweise{wiki, werkzeug, training}, dauerMin, quelle`.
+schritte[], ergebnis}], uebung{arten, niveau, anzahl}, pruefung{arten, niveau, anzahl, bestehen},
+verweise{wiki, werkzeug, training}, dauerMin, quelle`.
 - `UI.subnetzwerkzeuge` (`src/ui/subnetz-werkzeuge.js`): `liste()` (6 Werkzeuge), `zeichnen(container,
-  id, opts)` → `{zerstoeren()}`, `spiele.liste()` (3 Spiele), `spiele.starten(container, id, opts)`.
+id, opts)` → `{zerstoeren()}`, `spiele.liste()` (3 Spiele), `spiele.starten(container, id, opts)`.
   Werkzeuge: `bitlabor, maskenleiste, blocklineal, rechner, vlsm, vlan`. Spiele: `praefix-blitz,
-  netz-sortierer, vlan-patcher`.
+netz-sortierer, vlan-patcher`.
 - Eigener Speicher `store "subnetz"` **v:1**, ausschließlich über die API:
   `{v:1, module:{[id]:{status:"neu"|"gelesen"|"geuebt"|"sicher", richtig, falsch, serie}},
-  spiele:{[id]:{bestwert, runden}}, gesamt:{richtig, falsch, serie}}`. `Spiel.st` (v:3) bleibt
+spiele:{[id]:{bestwert, runden}}, gesamt:{richtig, falsch, serie}}`. `Spiel.st` (v:3) bleibt
   unverändert — keine Migration, alte Stände bleiben gültig.
 
 **Lernen und Verbuchung.** Ausschließlich über `L.ueben(skill, ok, {hilfe})` / `L.fehler("labor-subnetz",
@@ -1768,9 +1792,19 @@ Je Schnittstelle ein Feld `ip6` (Array, Standard `[]`):
 
 ```js
 ip6: [
-  { adresse: "fe80::21a:2bff:fe3c:4d01", praefix: 64, art: "link-local", quelle: "auto" },
-  { adresse: "2001:db8:10::10",           praefix: 64, art: "global",     quelle: "statisch" }
-]
+  {
+    adresse: "fe80::21a:2bff:fe3c:4d01",
+    praefix: 64,
+    art: "link-local",
+    quelle: "auto",
+  },
+  {
+    adresse: "2001:db8:10::10",
+    praefix: 64,
+    art: "global",
+    quelle: "statisch",
+  },
+];
 ```
 
 - `art`: `"link-local"` | `"global"` | `"multicast"` (nur lesend erzeugt).
@@ -1800,13 +1834,13 @@ Zieladresse. `Sim._kurz` beschreibt die Pakete in einem Satz.
 
 **Pilotumfang (paketweise):**
 
-| Baustein | Verhalten |
-|---|---|
-| ICMPv6 Echo | `ping6` Host↔Host, Hop Limit 64, Echo Request/Reply, RTT aus virtueller Zeit |
-| NDP NS/NA | Auflösung Link-Local/Global auf demselben Link; NS an `ff02::1:ffXX:XXXX`; NA unicast |
-| RS/RA | Router sendet RA (Präfix, M/O-Flags), Host lernt Präfix und Default-Router |
-| SLAAC | Host bildet Globaladresse per EUI-64 aus RA-Präfix; DAD im Piloten **vereinfacht** (ein NS, keine Konfliktbehandlung) |
-| Link-Local | jede IPv6-Schnittstelle hat automatisch `fe80::/64` (EUI-64), auch ohne Konfiguration |
+| Baustein    | Verhalten                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| ICMPv6 Echo | `ping6` Host↔Host, Hop Limit 64, Echo Request/Reply, RTT aus virtueller Zeit                                          |
+| NDP NS/NA   | Auflösung Link-Local/Global auf demselben Link; NS an `ff02::1:ffXX:XXXX`; NA unicast                                 |
+| RS/RA       | Router sendet RA (Präfix, M/O-Flags), Host lernt Präfix und Default-Router                                            |
+| SLAAC       | Host bildet Globaladresse per EUI-64 aus RA-Präfix; DAD im Piloten **vereinfacht** (ein NS, keine Konfliktbehandlung) |
+| Link-Local  | jede IPv6-Schnittstelle hat automatisch `fe80::/64` (EUI-64), auch ohne Konfiguration                                 |
 
 **Nicht im Piloten:** IPv6-Routing über Router, ACL6, DHCPv6, Prefix-Delegation, Multicast-
 Gruppenverwaltung, Fragmentierung, Extension-Header. Diese folgen in 4.0 Welle 1b mit eigenem
@@ -1816,13 +1850,13 @@ Vertragsnachtrag.
 
 Neue `Sim.GRUENDE` (Schicht 3, Skill `lab.ipv6`):
 
-| Grund | Text (Kurzform) |
-|---|---|
-| `IPV6_DISABLED` | An der Schnittstelle ist IPv6 nicht eingeschaltet. |
-| `NO_IP6` | Die Schnittstelle hat keine IPv6-Adresse. |
-| `NDP_NO_REPLY` | Keine NDP-Antwort (Neighbor Solicitation unbeantwortet). |
-| `RA_MISSING` | Kein Router Advertisement — SLAAC kann kein Präfix lernen. |
-| `NO_IP6_ROUTE` | Keine IPv6-Route (erst ab Routing-Nachtrag). |
+| Grund           | Text (Kurzform)                                            |
+| --------------- | ---------------------------------------------------------- |
+| `IPV6_DISABLED` | An der Schnittstelle ist IPv6 nicht eingeschaltet.         |
+| `NO_IP6`        | Die Schnittstelle hat keine IPv6-Adresse.                  |
+| `NDP_NO_REPLY`  | Keine NDP-Antwort (Neighbor Solicitation unbeantwortet).   |
+| `RA_MISSING`    | Kein Router Advertisement — SLAAC kann kein Präfix lernen. |
+| `NO_IP6_ROUTE`  | Keine IPv6-Route (erst ab Routing-Nachtrag).               |
 
 Jeder Grund braucht einen Lehrtext E/AP1/AP2, einen Fehlertext und mindestens einen Test.
 `tests/sim-stand.json` wird **bewusst** um ein IPv6-Szenario erweitert; die Abweichung wird im
@@ -1830,16 +1864,16 @@ CHANGELOG benannt.
 
 ### 28.5 Konsole
 
-| Befehl | Modus | Wirkung |
-|---|---|---|
-| `ipv6 unicast-routing` | config | Router darf IPv6 weiterleiten (Pilot: nur Flag + `show`) |
-| `ipv6 address <adresse>/<praefix>` | config-if | statische Globaladresse |
-| `ipv6 address autoconfig` | config-if | SLAAC einschalten |
-| `no ipv6 address …` | config-if | Adresse entfernen |
-| `show ipv6 interface brief` | exec | Adressen, Status, Link-Local |
-| `show ipv6 neighbors` | exec | NDP-Cache |
-| `show ipv6 route` | exec | Routen (Pilot: `C`, `L`, `S`) |
-| `ping ipv6 <adresse>` | Host-Terminal | Echo über IPv6 |
+| Befehl                             | Modus         | Wirkung                                                  |
+| ---------------------------------- | ------------- | -------------------------------------------------------- |
+| `ipv6 unicast-routing`             | config        | Router darf IPv6 weiterleiten (Pilot: nur Flag + `show`) |
+| `ipv6 address <adresse>/<praefix>` | config-if     | statische Globaladresse                                  |
+| `ipv6 address autoconfig`          | config-if     | SLAAC einschalten                                        |
+| `no ipv6 address …`                | config-if     | Adresse entfernen                                        |
+| `show ipv6 interface brief`        | exec          | Adressen, Status, Link-Local                             |
+| `show ipv6 neighbors`              | exec          | NDP-Cache                                                |
+| `show ipv6 route`                  | exec          | Routen (Pilot: `C`, `L`, `S`)                            |
+| `ping ipv6 <adresse>`              | Host-Terminal | Echo über IPv6                                           |
 
 Die Konsole bleibt deutsch/englisch gemischt wie im Bestand; Fehlermeldungen folgen dem
 IOS-Muster (`% Invalid input detected at '^' marker.`).
@@ -1886,13 +1920,20 @@ findet es im Wiki als „echtes Gerät", nicht als Simulation.
 // Router
 running.ospf = {
   prozess: 1,
-  routerId: "1.1.1.1",                 // leer = höchste aktive Loopback-/Interface-Adresse
+  routerId: "1.1.1.1", // leer = höchste aktive Loopback-/Interface-Adresse
   netze: [{ netz: "10.0.0.0", wc: "0.0.0.255", area: 0 }],
   passive: ["Gi0/2"],
-  defaultOriginate: false
-}
+  defaultOriginate: false,
+};
 // Schnittstelle (optional, sonst aus netze abgeleitet)
-ifc.ospf = { area: 0, cost: null, priority: 1, hello: 10, dead: 40, passive: false }
+ifc.ospf = {
+  area: 0,
+  cost: null,
+  priority: 1,
+  hello: 10,
+  dead: 40,
+  passive: false,
+};
 ```
 
 Laufzeit (nicht im Spielstand): `netz.zustand[id].ospf = { neighbors, lsdb, routes, seq }`.
@@ -1949,9 +1990,17 @@ PVST+-Interop mit echtem Cisco, kein UplinkFast/BackboneFast, kein Loop Guard.
 
 ```js
 // Switch
-running.stp = { modus: "pvst"|"rapid-pvst", prioritäten: { "1": 32768 } }
-running.ports[port].stp = { portfast: false, bpduguard: false, rootguard: false, cost: null, priority: 128 }
-running.channels = [{ id: "Po1", ports: ["Gi0/1","Gi0/2"], modus: "active"|"passive"|"on" }]
+running.stp = { modus: "pvst" | "rapid-pvst", prioritäten: { 1: 32768 } };
+running.ports[port].stp = {
+  portfast: false,
+  bpduguard: false,
+  rootguard: false,
+  cost: null,
+  priority: 128,
+};
+running.channels = [
+  { id: "Po1", ports: ["Gi0/1", "Gi0/2"], modus: "active" | "passive" | "on" },
+];
 ```
 
 Laufzeit: `netz.zustand[id].stp = { rootId, bridgeId, ports: {port: {rolle, zustand, cost}}, ... }`.
@@ -2017,13 +2066,13 @@ Jede Aufgabe trägt ihre Punkte und eine nachvollziehbare Bewertung (Teilpunkte,
 
 ### 31.2 Ablauf und Benotung
 
-| Teil | Dauer | Inhalt | Gewicht |
-|---|---:|---|---:|
-| AP1 | 90 min | 3–4 Aufgaben, 100 Punkte | 20 % |
-| AP2 Teil 1 | 90 min | Konzeption/Administration, 100 Punkte | 10 % |
-| AP2 Teil 2 | 90 min | Analyse/Entwicklung Netzwerke, 100 Punkte | 10 % |
-| WiSo | 60 min | 60 Fragen, 100 Punkte | 10 % |
-| Projekt | – | Doku, Präsentation, Fachgespräch | 50 % |
+| Teil       |  Dauer | Inhalt                                    | Gewicht |
+| ---------- | -----: | ----------------------------------------- | ------: |
+| AP1        | 90 min | 3–4 Aufgaben, 100 Punkte                  |    20 % |
+| AP2 Teil 1 | 90 min | Konzeption/Administration, 100 Punkte     |    10 % |
+| AP2 Teil 2 | 90 min | Analyse/Entwicklung Netzwerke, 100 Punkte |    10 % |
+| WiSo       | 60 min | 60 Fragen, 100 Punkte                     |    10 % |
+| Projekt    |      – | Doku, Präsentation, Fachgespräch          |    50 % |
 
 Notenschlüssel (IHK): 100–92 sehr gut · 91–81 gut · 80–67 befriedigend · 66–50 ausreichend ·
 49–30 mangelhaft · 29–0 ungenügend. Der Modus zeigt Punkte je Aufgabe und eine Schwachstellenliste
@@ -2080,3 +2129,121 @@ Labor, keine Änderung an `app.js`.
 
 Keine Noten, keine Lerngruppen, kein Server. Die Lehrkraft kann die Zuordnung später durch eine
 eigene JSON-Datei ersetzen (gleiche Form); der Import ist in 4.0 noch nicht gebaut.
+
+## 33 · Fassung 4.1 — WLAN-Lite (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** CCNA „Network Access" verlangt WLAN; FISI AP1 fragt SSID, VLAN und Sicherheit. Das
+Produkt hatte WLAN nur als Wiki/Quiz. 4.1 baut **WLAN-Lite**: Assoziation, SSID→VLAN, PSK,
+Gastnetz und DHCP über den AP — **keine** Funkphysik (Kanäle, Rauschen, Roaming, CAPWAP).
+
+### 33.1 Modell (additiv)
+
+Neue Gerätetypen:
+
+```js
+ap: (PORTS[("Gi0/0", "wlan0")],
+  IOS - ähnlich,
+  (running.wlan = {
+    uplink: "Gi0/0",
+    ssids: [
+      {
+        name: "Firma",
+        vlan: 10,
+        security: "wpa2-psk" | "wpa3-psk" | "open",
+        psk: "…",
+      },
+    ],
+  }));
+notebook: (PORTS["wlan0"],
+  HOST,
+  (running.if.wlan0 = hostIf()),
+  (running.wlan = { ssid: "Firma", psk: "…" }));
+```
+
+Die Funkstrecke ist im Modell ein **Kabel zwischen `notebook.wlan0` und `ap.wlan0`** (in der
+Oberfläche gestrichelt). `Modell.linkOben` prüft bei `wlan0`: SSID vorhanden, PSK passt
+(open: immer), sonst Link down mit Grund `WLAN_SSID`/`WLAN_AUTH`. Alte Netze bleiben gültig.
+
+### 33.2 Verhalten
+
+- AP brückt `wlan0` (ungetaggt) auf `Gi0/0` (Trunk) und tagt mit der VLAN-ID der SSID.
+- DHCP/DNS/ARP laufen unverändert über den AP; der AP ist kein Router.
+- Mehrere SSIDs je AP (Firma/Gast); jede SSID eine VLAN-ID.
+- Kein 802.1X/RADIUS, kein CAPWAP, keine Kanäle/Roaming. Wiki sagt das ausdrücklich.
+
+### 33.3 Gründe
+
+`WLAN_SSID` (SSID nicht gefunden/anders), `WLAN_AUTH` (PSK falsch), `WLAN_VLAN` (VLAN fehlt
+am Uplink). Jeder Grund: Lehrtext E/AP1/AP2, Wiki, Hilfe, Test.
+
+### 33.4 Oberfläche und Inhalt
+
+Inspektor für AP (SSIDs, VLAN, Sicherheit, PSK, Uplink) und Notebook (SSID/PSK, IP6/IPv4).
+Zwei Handtickets („Laptop verbindet nicht" = PSK; „Gast-WLAN landet im Firmennetz" = VLAN),
+ein Training `lab.wlan`, Wiki-Abschnitt „WLAN im Labor", Hilfe. Keine neue Ansicht.
+
+---
+
+## 34 · Fassung 4.1 — IPv6-Routing und SLAAC (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** Der IPv6-Pilot (4.0) kann nur einen Link. CCNA „IP Connectivity/Services" verlangt
+Routing und SLAAC.
+
+### 34.1 Modell (additiv)
+
+```js
+router.running.routen6 = [
+  { netz: "2001:db8:2::", praefix: 64, nh: "2001:db8:12::2", aus: null, ad: 1 },
+];
+router.running.ra = { an: true, gueltigSek: 1800 }; // RA für globale /64 an der Schnittstelle
+host.if.eth0.gw6 = "fe80::1"; // Standardrouter
+host.if.eth0.ip6auto = true; // SLAAC
+```
+
+`ipv6 unicast-routing` schaltet die Weiterleitung; ein Router mit globaler /64 und `ra.an`
+sendet Router Advertisements. Ein Host mit `ip6auto` bildet die Adresse per EUI-64 aus dem
+Präfix und trägt `fe80::…` als Gateway ein.
+
+### 34.2 Verhalten und Konsole
+
+- `Sim.ipv6` forwarded: Ziel lokal → zustellen; sonst Routen6 (längstes Präfix, AD), Next Hop
+  per NDP, Hop Limit −1; ohne Route `NO_IP6_ROUTE`.
+- `ipv6 route <netz>/<praefix> <next-hop|schnittstelle> [ad]`; `no ipv6 route …`.
+- `ipv6 address autoconfig` (Host) bzw. `ipv6 nd ra` (Router) — im Piloten ehrlich als nicht
+  gebaut abgelehnt? **4.1 baut SLAAC**, also `autoconfig` wird angenommen und lernt aus RA.
+- `show ipv6 route` zeigt `C`, `L`, `S`; `show ipv6 interface brief` zeigt SLAAC-Adresse als
+  Quelle `slaac`.
+- **Nicht in 4.1:** DHCPv6, ACL6, OSPFv3, Prefix-Delegation, Privacy Extensions.
+
+### 34.3 Inhalt und Tests
+
+Zwei Tickets (fehlende IPv6-Route; SLAAC/RA fehlt), ein Training, Wiki-Abschnitt, Hilfe.
+Tests: zwei Router mit statischer Route, Ping über beide; SLAAC aus RA; fehlendes RA →
+`RA_MISSING`; fehlende Route → `NO_IP6_ROUTE`; running-config-Roundtrip.
+
+---
+
+## 35 · Fassung 4.1 — Classroom-Codec v2 (28.11.2026) — verbindlicher Vertrag
+
+**Anlass.** Der 6-Bit-Codec adressiert 58 von 85 Handtickets. 4.1 hebt das Format auf 12 Bit,
+**ohne alte Codes zu brechen**.
+
+### 35.1 Format
+
+- v1 bleibt: `NL-XXXX-XX` (6 Zeichen, 20 Bit Nutzlast) für die eingefrorenen 58 Tickets.
+- v2: `NL2-XXXX-XXXX` — 8 Zeichen nach dem Präfix: 6 Nutzlastzeichen (30-Bit-Rahmen) + 2 Prüfzeichen.
+  Felder im Rahmen: `sitzung 5 · art 1 · index 12 (0..4095) · variante 8 · fassung 1` = 27 Bit,
+  **3 Bit reserviert** (müssen 0 sein).
+- Decoder erkennt am Präfix/der Länge: 6 Zeichen → v1-Tabelle (58), 8 Zeichen → v2-Tabelle
+  (alle Handtickets, aktuell 85, wachsend). Alte Codes liefern dieselben Aufträge.
+- Ergebnis-/Hilfecodes bleiben unverändert (7 Zeichen).
+
+### 35.2 Schnittstelle
+
+`KlassenraumCodec.kodierenV2(...)`, `lesenV2(...)`, `tabellenV2({auftraege, skills})`;
+`klassenraum.js` übergibt die volle Ticketliste. Kein DOM, keine Uhr, keine Zufallswerte.
+
+### 35.3 Tests
+
+Rundlauf über alle Tickets (85), Grenzen 0/4095, Prüfsummenfehler, alte v1-Codes byte-gleich,
+gemischte Sitzung mit v1 und v2, `tauglich:false` bleibt für nicht simulierte Themen.

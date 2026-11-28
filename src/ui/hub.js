@@ -188,21 +188,8 @@ UI.hub = (() => {
           kachel(UI.symbol("raetsel", 22), `Tagesrätsel #${s.raetsel.nr}`, s.raetsel.geloest ? "gelöst" : (Spiel.NIVEAU_NAME[s.raetsel.niveau] || s.raetsel.niveau), raetsel, s.raetsel.geloest),
           kachel(UI.symbol("dex", 22), "Fehlerdex", `${s.dex.verstanden}/${s.dex.gesamt}`, dexOeffnen, s.dex.verstanden >= s.dex.gesamt))));
 
-  /* Letzte Sitzung: Zustand von heute als ruhige Zeilen */
-    const sitzung = h("section", {class: "hb-panel hb-sitzung"},
-      h("div", {class: "hb-panel-titel"}, "Letzte Sitzung"),
-      h("div", {class: "hb-sz"}, h("time", {}, "HEUTE"), h("div", {}, h("b", {}, n.art === "leer" ? "Kein offener Auftrag" : `Auftrag: ${n.titel}`), h("small", {}, n.art === "leer" ? "Postfach leer" : n.kunde)), h("em", {}, n.klingelt ? "ANRUF" : "OFFEN")),
-      h("div", {class: "hb-sz"}, h("time", {}, "SERIE"), h("div", {}, h("b", {}, `${serie} ${serie === 1 ? "Tag" : "Tage"} in Folge`), h("small", {}, "Tagesziel zählt weiter")), h("em", {title: "freie Urlaubstage diese Woche"}, `${s.serie.frei} frei`)),
-      h("div", {class: "hb-sz"}, h("time", {}, "POST"), h("div", {}, h("b", {}, "Postfach"), h("small", {}, `${s.post.ungelesen} ungelesen`)), h("em", {}, String(s.post.ungelesen))));
-
-    /* Klassenraum: Status, zwei Aktionen – der Code hängt in der Kachel (klassenraum.js, B § 4) */
-    const klasse = h("section", {class: "hb-panel hb-klasse"},
-      h("div", {class: "hb-panel-titel"}, "Klassenraum"),
-      h("small", {class: "hb-klasse-hinweis"}, "Kein Server, kein Login – Code mündlich weitergeben."),
-      h("div", {class: "hb-klasse-zeile"},
-        h("button", {type: "button", class: "knopf", onclick: () => UI.app.ansicht("klassenraum")}, "Klassenraum öffnen"),
-        h("button", {type: "button", class: "knopf geist", onclick: () => UI.app.ansicht("mitarbeit")}, "Auftragscode")),
-      h("div", {class: "hb-klasse-code"}));
+  /* 4.2: „Letzte Sitzung“ und „Klassenraum“ sind vom Dashboard entfernt. Die Sitzung steht
+     bereits im Hero; Lehrerfunktionen leben im eigenen Menüpunkt „Lehrkraft“. */
 
     /* Lagebild: echte Mini-Topologie des geladenen Netzes (Knoten + Kanten mit Linkstatus) */
     const lage = lagePanel();
@@ -220,21 +207,9 @@ UI.hub = (() => {
         wocheZeile(s.woche)));
 
     c.replaceChildren(h("div", {class: "hb-seite"},
-      h("div", {class: "hb-raster"}, hero, kennzahlen, ziel, sitzung, klasse, lage, dran)));
-    klassenraumZeile(c);
+      h("div", {class: "hb-raster"}, hero, kennzahlen, ziel, lage, dran)));
   }
-  /* Die Klassenraum-Zeile hängt `klassenraum.js` selbst an `.hb-seite` (startEinhaengen, B § 4);
-     hier zieht sie in die Klassenraum-Kachel um. Idempotent, weil startEinhaengen eine vorhandene
-     Zeile erkennt – auch beim Neuaufbau (Spiel.neu) und auf dem Bus „ansicht". */
-  function klassenraumZeile(el){
-    const ziel = el.querySelector(".hb-klasse-code");
-    if (!ziel || typeof UI.klassenraum?.startEinhaengen !== "function") return false;
-    UI.klassenraum.startEinhaengen();
-    const zeile = el.querySelector(".kl-start");
-    if (!zeile || zeile.parentNode === ziel) return false;
-    ziel.append(zeile);
-    return true;
-  }
+
   /* Wochenziel (§ 20 F7): frei wählbar aus drei Vorschlägen; ohne Wahl nur ein kleiner Knopf */
   function wocheZeile(w){
     if (!w) return h("button", {type: "button", class: "hb-woche-knopf", onclick: wocheWaehlen}, "Wochenziel wählen");

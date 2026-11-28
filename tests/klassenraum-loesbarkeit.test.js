@@ -44,12 +44,12 @@ gruppe("Klassenraum: Lösbarkeit", () => {
 
   const hatInjektor = skill => Object.values(Spiel.INJEKTOREN || {}).some(i => (i.skills || []).includes(skill));
   const SEEDS = [1, 2];
-  /* Namentliche Ausnahmen (Architektur § 17.1): lab.ipv6 und lab.wlan werden INHALTLICH geübt, nicht
+  /* Namentliche Ausnahme (Architektur § 17.1): lab.ipv6 wird INHALTLICH geübt, nicht
      paketweise simuliert – sie haben keinen Injektor und können deshalb keinen generierbaren
      Klassenraum-Auftrag tragen. KEINE Abschwächung: die geprüfte Zahl wird dynamisch aus
      DATEN.skills minus Ausnahmen gezählt, und die Ausnahmen selbst werden auf Ehrlichkeit geprüft
      (kein Injektor, in der Tabelle gesperrt). lab.betrieb ist simulierbar und wird voll geprüft. */
-  const AUSNAHME = ["lab.ipv6", "lab.wlan"];
+  const AUSNAHME = ["lab.ipv6"];
   const SIMULIERBAR = () => DATEN.skills.filter(s => !AUSNAHME.includes(s.id));
 
   pruefe("alle simulierbaren Fertigkeiten: Injektor + Ziel, im Startnetz wirklich gebrochen, gültig und lösbar", kapsel(() => {

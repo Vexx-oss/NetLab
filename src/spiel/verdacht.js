@@ -84,14 +84,29 @@ Spiel.verdacht.bewerten = function(inst){
    Vorgangsdaten – Beweiskarten (Spiel.akte.liste), die Hypothese, die Änderungen im Netz
    (Spiel.geaenderteGeraete) und die Notiz (inst.notiz). Nichts wird geraten. */
 
-/* Schichtentreppe: je Schicht die Zahl der stützenden Beweise. Karten ohne Schicht
-   (z. B. eine Kundenaussage am Telefon) zählen als „ohne“ – die Summe ist immer die Kartenzahl. */
+/* OSI-Übersicht: alle sieben Schichten mit einer Alltagsfrage und dem typischen Werkzeug.
+   Gezählt wird, welche Beweise eine Schicht stützen. „praxis“ markiert die fünf Schichten, für die
+   das Labor echte Werkzeuge hat; 5 und 6 bleiben sichtbar, damit das Modell vollständig ist. */
+Spiel.akte.OSI = [
+  {n: 1, name: "Bitübertragung", frage: "Steckt das Kabel, leuchtet der Port?", werkzeug: "Kabeltest, Link-LED", praxis: true},
+  {n: 2, name: "Sicherung", frage: "Switchport, VLAN, MAC – kommt der Frame an?", werkzeug: "show interfaces status, show vlan, show mac address-table", praxis: true},
+  {n: 3, name: "Vermittlung", frage: "IP, Maske, Gateway, Route – findet das Paket den Weg?", werkzeug: "ipconfig, ping, route print, show ip route", praxis: true},
+  {n: 4, name: "Transport", frage: "Ist der Port offen, antwortet TCP?", werkzeug: "Test-NetConnection -Port, telnet, ss/netstat", praxis: true},
+  {n: 5, name: "Sitzung", frage: "Bleibt die Verbindung stehen?", werkzeug: "im Labor kein eigenes Werkzeug", praxis: false},
+  {n: 6, name: "Darstellung", frage: "Werden Daten richtig dargestellt (TLS, Zeichensatz)?", werkzeug: "im Labor kein eigenes Werkzeug", praxis: false},
+  {n: 7, name: "Anwendung", frage: "Antwortet der Dienst, löst DNS den Namen?", werkzeug: "nslookup, Browser/HTTP, Dienst-Test", praxis: true},
+];
 Spiel.akte.schichten = function(inst){
   const karten = Spiel.akte.liste(inst);
-  const bekannt = new Set(Spiel.VERDACHT.SCHICHTEN.map(s => s[0]));
-  const schichten = Spiel.VERDACHT.SCHICHTEN.map(s => ({n: s[0], name: s[1], text: s[2],
-    zahl: karten.filter(k => k.schicht === s[0]).length}));
-  return {schichten, ohne: karten.filter(k => !bekannt.has(k.schicht)).length, gesamt: karten.length};
+  const bekannt = new Set(Spiel.akte.OSI.map(s => s.n));
+  const schichten = Spiel.akte.OSI.map(s => Object.assign({}, s, {zahl: karten.filter(k => k.schicht === s.n).length}));
+  const praxis = schichten.filter(s => s.praxis);
+  /* Vorschlag für den nächsten Blick: die unterste praktische Schicht ohne Beweis; sind alle belegt,
+     die unterste mit einem fehlgeschlagenen Beweis. Das ist die Lehre „von unten nach oben“. */
+  const ohneBeweis = praxis.find(s => s.zahl === 0);
+  const mitFehler = praxis.find(s => karten.some(k => k.schicht === s.n && k.ok === false));
+  const naechste = (ohneBeweis || mitFehler || {}).n || null;
+  return {schichten, ohne: karten.filter(k => !bekannt.has(k.schicht)).length, gesamt: karten.length, naechste};
 };
 
 /* Fundort einer Beweiskarte für den zentralen Resolver (Strang C, UI.fehlerziel.springen):

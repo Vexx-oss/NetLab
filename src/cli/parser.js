@@ -191,6 +191,10 @@ const CLI = (() => {
       const p = IP6.praefixZahl(m[2]);
       return p === null ? null : {n: 1, wert: {adresse: IP6.normal(m[1]), praefix: p}};
     },
+    ip6adr: (s, T, i) => {
+      if (!IP6.gueltig(T[i].text)) return null;
+      return {n: 1, wert: IP6.normal(T[i].text)};
+    },
     rest: (s, T, i, node, ctx) => ({n: T.length - i, wert: ctx.zeile.slice(T[i].pos).replace(/\s+$/, "")}),
     if: ifParam,
     ifbereich: (s, T, i, node, ctx) => {

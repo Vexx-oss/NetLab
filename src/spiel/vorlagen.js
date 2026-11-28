@@ -215,6 +215,38 @@ Spiel.vorlagen = (() => {
         ]};
     }};
 
+  /* 4b · WLAN-Lite (Architektur § 33): Praxisnetz mit Access Point und Gast-Notebook.
+     Dasselbe VLAN-Modell wie die Handtickets wlan-03/04; der AP ist eine Brücke Funk ↔ Trunk. */
+  V.wlan = {name: "wlan", titel: "Gast-WLAN am Access Point", kunde: "praxis", stufe: 5,
+    skills: ["lab.wlan", "lab.vlan", "lab.trunk"],
+    bauen(z, o = {}){
+      const w = V.praxis.bauen(z, o), n = w.netz, r = w.rollen;
+      const {verwaltung: v1, gaeste: v3} = r.vlans;
+      const net = v => `192.168.${v}.`, srv = net(v1) + "5";
+      Modell.geraet(n, "ap", {id: "ap1", name: "AP-Empfang", x: 700, y: 330});
+      Modell.geraet(n, "notebook", {id: "nb1", name: "Notebook", skin: "laptop", x: 620, y: 520});
+      Modell.verbinden(n, {geraet: "ap1", port: "wlan0"}, {geraet: "nb1", port: "wlan0"});
+      Modell.verbinden(n, {geraet: "ap1", port: "Gi0/0"}, {geraet: "sw1", port: "Fa0/5"});
+      Modell.setzen(n, "sw1", "ports.Fa0/5", {modus: "trunk", accessVlan: 1, trunkErlaubt: "all", nativeVlan: 1,
+        shutdown: false, beschreibung: "Uplink AP Empfang", portSecurity: null});
+      Modell.setzen(n, "ap1", "wlan", {uplink: "Gi0/0", ssids: [
+        {name: "Firma", vlan: v1, security: "wpa2-psk", psk: "empfang-2026"},
+        {name: "Gast", vlan: v3, security: "wpa2-psk", psk: "gast-2026"},
+      ]});
+      Modell.setzen(n, "nb1", "wlan", {ssid: "Gast", psk: "gast-2026"});
+      Modell.setzen(n, "nb1", "if.wlan0", {an: true, dhcp: true, ip: "", maske: "", gw: "", dns: "", ip6: [], ip6auto: false, gw6: ""});
+      Modell.setzen(n, "r1", "dhcp", {an: true, ausgeschlossen: [], pools: [
+        {name: "FIRMA", netz: net(v1) + "0", maske: "255.255.255.0", gw: net(v1) + "1", dns: srv, start: net(v1) + "100", anzahl: 40},
+        {name: "GAST", netz: net(v3) + "0", maske: "255.255.255.0", gw: net(v3) + "1", dns: "198.51.100.53", start: net(v3) + "100", anzahl: 20},
+      ]});
+      speichernAlle(n);
+      const ziele = w.ziele.concat([
+        {typ: "blockiert", von: "nb1", nach: srv, proto: "tcp", port: 445, text: "Der Gast-Laptop kommt NICHT an die Patientenakten"},
+        {typ: "erreichbar", von: "nb1", nach: "198.51.100.10", proto: "http", text: "Der Gast-Laptop kommt ins Internet"},
+      ]);
+      return {netz: n, rollen: Object.assign({}, r, {ap: "ap1", notebook: "nb1"}), ziele};
+    }};
+
   /* 5 · Mittelstand: Firewall mit Zonen innen, DMZ, außen; Webshop per Port-Weiterleitung */
   V.dmz = {name: "dmz", titel: "Firewall mit DMZ", kunde: "mittelstand", stufe: 5,
     skills: ["lab.fw", "lab.dmz", "lab.portfwd", "lab.nat", "lab.ports", "lab.route", "lab.gateway"],

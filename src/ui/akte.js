@@ -32,6 +32,7 @@ UI.akte = (() => {
     c.replaceChildren(h("div", {class: "ak"},
       aktenkopf(i, niveau),
       leiter(i),
+      methode(niveau),
       schichtentreppe(i, niveau, register),
       beweise(i, niveau, karten),
       hypothese(i, niveau),
@@ -82,7 +83,7 @@ UI.akte = (() => {
       h("header", {class: "ak-v-kopf"},
         h("div", {}, h("span", {class: "bn-kicker"}, "Hypothese"), h("h3", {}, UI.symbol("suche", 18), " Dein Verdacht")),
         h("small", {}, pflicht)),
-      h("p", {class: "ak-schritt"}, "1 · Welche Schicht?"),
+      h("p", {class: "ak-schritt"}, "1 · Welche Schicht? (von unten prüfen)"),
       h("div", {class: "ak-chips"}, o.schichten.map(s => chip(S.schicht === s.n, s.n + " " + s.name, () => { S.schicht = s.n; zeichnen(); }, s.text))),
       h("p", {class: "ak-schritt"}, "2 · Welche Ursache?"),
       h("div", {class: "ak-chips ak-ursachen"}, o.ursachen.map(u => chip(S.ursache === u.id, u.titel, () => { S.ursache = u.id; zeichnen(); }))),
@@ -112,23 +113,52 @@ UI.akte = (() => {
     zeichnen();
   }
 
-  /* ---------- Schichtentreppe: Register mit Beweiszahl, Klick filtert nur die Sichtbarkeit ---------- */
+  /* ---------- Profi-Workflow: die Methode hinter dem Leitfaden, in fünf Zeilen ---------- */
+  function methode(niveau){
+    const d = h("details", {class: KACHEL("ak-methode")});
+    try { d.open = imEinstieg(niveau); } catch (e) { /* ohne DOM bleibt es zu */ }
+    d.append(
+      h("summary", {class: "ak-methode-kopf"},
+        UI.symbol("info", 16), h("span", {}, "Profi-Workflow: von unten nach oben"),
+        h("span", {class: "ak-methode-pfeil", "aria-hidden": "true"}, "▾")),
+      h("ol", {class: "ak-methode-liste"},
+        h("li", {}, h("b", {}, "Symptom aufnehmen: "), "Was ist beobachtbar kaputt – und was soll danach gehen?"),
+        h("li", {}, h("b", {}, "Von unten prüfen: "), "1 Kabel/Port → 2 Switch/VLAN → 3 IP/Route → 4 Port/TCP → 7 DNS/Dienst. Nicht oben raten, wenn unten etwas fehlt."),
+        h("li", {}, h("b", {}, "Beweis statt Meinung: "), "Jede Messung landet in der Akte; die Schicht steht am Beweis."),
+        h("li", {}, h("b", {}, "Hypothese, dann handeln: "), "Schicht → Ursache → Gerät festhalten, eine Sache ändern, sofort erneut messen."),
+        h("li", {}, h("b", {}, "Dokumentieren: "), "Symptom, Ursache, Maßnahme, Prüfung – in vier Sätzen.")));
+    return d;
+  }
+
+  /* ---------- OSI-Diagnose: sieben Schichten mit Frage, Werkzeug und Beweiszahl ---------- */
   function schichtentreppe(i, niveau, register){
-    const e = imEinstieg(niveau);
     const an = sch => S.filter === sch.n;
-    return h("section", {class: KACHEL("ak-register")},
+    const reihen = register.schichten.slice().sort((a, b) => b.n - a.n);   /* 7 oben, 1 unten */
+    const tipp = register.schichten.find(s => s.n === register.naechste) || null;
+    const sec = h("section", {class: KACHEL("ak-register")},
       h("div", {class: "ak-register-kopf"},
-        h("span", {class: "bn-kicker"}, "Schichtentreppe"),
-        h("small", {class: "bn-meta"}, e ? "Klick filtert die Beweise" : "Im AP-Niveau ohne Schichtbezug")),
-      h("div", {class: "ak-treppe"}, register.schichten.map(sch => h("button", {
-        type: "button", class: "ak-schicht" + (an(sch) ? " an" : ""), "aria-pressed": String(an(sch)),
-        disabled: !e || sch.zahl === 0,
-        title: "Schicht " + sch.n + " " + sch.name + (e ? ": " + sch.zahl + " stützende Beweise – filtert die Liste" : " (im AP-Niveau ohne Beweiszahl)"),
-        onclick: () => { S.filter = an(sch) ? null : sch.n; zeichnen(); }},
-        h("b", {class: "ak-schicht-nr"}, String(sch.n)),
-        h("span", {class: "ak-schicht-zahl"}, e ? String(sch.zahl) : "–")))),
-      e && S.filter != null ? h("button", {type: "button", class: "knopf klein geist", onclick: () => { S.filter = null; zeichnen(); }}, "Filter aufheben") : null,
-      e && register.ohne ? h("p", {class: "bn-meta"}, register.ohne + (register.ohne === 1 ? " Beweis" : " Beweise") + " ohne Schichtbezug (z. B. Kundenaussage)") : null);
+        h("span", {class: "bn-kicker"}, "OSI-Diagnose"),
+        h("small", {class: "bn-meta"}, "Klick filtert die Beweise")),
+      h("p", {class: "ak-osi-rule"}, "Von unten nach oben: Kabel → Switch → IP → Port → Dienst."),
+      h("div", {class: "ak-osi-liste", role: "group", "aria-label": "OSI-Schichten"},
+        reihen.map(sch => h("button", {
+          type: "button", "data-schicht": String(sch.n),
+          class: "ak-osi-zeile" + (an(sch) ? " an" : "") + (register.naechste === sch.n ? " naechste" : "") + (sch.praxis ? "" : " ohne-werkzeug"),
+          "aria-pressed": String(an(sch)),
+          title: "Schicht " + sch.n + " " + sch.name + ": " + sch.frage + " Werkzeug: " + sch.werkzeug,
+          onclick: () => { S.filter = an(sch) ? null : sch.n; zeichnen(); }},
+          h("span", {class: "ak-osi-nr"}, String(sch.n)),
+          h("span", {class: "ak-osi-text"},
+            h("b", {}, sch.name), h("small", {}, sch.frage)),
+          h("span", {class: "ak-osi-rechts"},
+            h("span", {class: "ak-osi-zahl"}, sch.zahl + (sch.zahl === 1 ? " Beweis" : " Beweise")),
+            register.naechste === sch.n ? h("span", {class: "ak-osi-jetzt"}, "als Nächstes") : null)))),
+      h("p", {class: "ak-osi-hinweis"}, "Schicht 5 und 6 ordnen Sitzung und Darstellung; dafür hat das Labor keine eigenen Werkzeuge."),
+      S.filter != null ? h("button", {type: "button", class: "knopf klein geist", onclick: () => { S.filter = null; zeichnen(); }}, "Filter aufheben") : null,
+      register.ohne ? h("p", {class: "bn-meta"}, register.ohne + (register.ohne === 1 ? " Beweis" : " Beweise") + " ohne Schichtbezug (z. B. Kundenaussage)") : null);
+    if (tipp) sec.append(h("p", {class: "ak-osi-tipp"},
+      h("b", {}, "Nächster Blick: "), "Schicht " + tipp.n + " " + tipp.name + " – " + tipp.frage + " Werkzeug: " + tipp.werkzeug + "."));
+    return sec;
   }
 
   /* ---------- Beweistimeline: Zeit · Quelle · Befund · Schicht-Rail; Karte führt zum Fundort ---------- */
@@ -152,7 +182,7 @@ UI.akte = (() => {
         h("b", {}, k.titel || k.art, k.anzahl > 1 ? h("small", {}, " " + k.anzahl + "×") : null),
         h("span", {class: "ak-befund"}, (k.ok == null ? "„" : k.ok ? "✓ " : "✗ ") + k.befund + (k.ok == null ? "“" : "")),
         e && k.grund ? h("small", {class: "ak-grund"}, Spiel.grundTitel(k.grund) + (k.schicht ? " · Schicht " + k.schicht : "")) : null),
-      e && k.schicht ? h("span", {class: "ak-rail", title: "Schicht " + k.schicht}, String(k.schicht)) : null,
+      k.schicht ? h("span", {class: "ak-rail", title: "Schicht " + k.schicht}, String(k.schicht)) : null,
     ];
     const klassen = "ak-karte" + (k.ok == null ? " aussage" : k.ok ? " ok" : " nicht") + (k.wichtig ? " wichtig" : "");
     return h("li", {class: klassen},

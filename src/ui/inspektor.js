@@ -14,11 +14,15 @@
 UI.inspektor = (() => {
   /* 3.1.0 (B3/2): Analyse-Leitfaden (nur Text, keine Knöpfe) oben im Inspektor bei laufendem Auftrag.
      Kein Toggle, keine R12-Zunahme: das Panel bringt ausschließlich Text/ol/li mit. */
+  /* Der Analyse-Leitfaden steht nicht mehr ÜBER der Gerätekonfiguration. Er ist jetzt ein
+     eingeklappter Hilfe-Block unter den Reitern; die Konfiguration hat Vorrang (4.2). */
   function mitLeitfaden(...kinder){
     let panel = null;
     try { panel = (UI.leitfaden && typeof UI.leitfaden.panel === "function") ? UI.leitfaden.panel() : null; }
     catch (e) { console.error("Leitfaden: Panel", e); }
-    return panel ? [panel, ...kinder] : kinder;
+    if (!panel) return kinder;
+    return [...kinder, h("details", {class: "in-leitfaden"},
+      h("summary", {class: "in-leitfaden-kopf"}, UI.symbol("suche", 16), " Analyse-Leitfaden (Hilfe)"), panel)];
   }
   const ST = new WeakMap();          /* container → Zustand */
   const OFFEN = new Set();           /* sichtbare Container */
@@ -48,11 +52,12 @@ UI.inspektor = (() => {
   function reiterListe(g){
     if (!g) return [];
     if (g.typ === "internet") return [["uebersicht", "Übersicht"]];
+    if (g.typ === "ap") return [["uebersicht", "Übersicht"], ["wlan", "WLAN"]];
     if (g.typ === "switch") return [["uebersicht", "Übersicht"], ["ports", "Ports"], ["vlan", "VLAN"]];
     if (g.typ === "router") return [["uebersicht", "Übersicht"], ["schnitt", "Schnittstellen"], ["routing", "Routing"], ["acl", "ACL"], ["dienste", "NAT/DHCP"]];
     if (g.typ === "firewall") return [["uebersicht", "Übersicht"], ["schnitt", "Schnittstellen"], ["regeln", "Regeln"], ["routing", "Routing"], ["fwnat", "NAT"]];
     const r = [["uebersicht", "Übersicht"], ["adresse", "Adresse"]];
-    if (g.typ !== "pc" || g.skin === "drucker" || Object.values(g.running.dienste || {}).some(d => d && d.an)) r.push(["dienste", "Dienste"]);
+    if ((g.typ !== "pc" && g.typ !== "notebook") || g.skin === "drucker" || Object.values(g.running.dienste || {}).some(d => d && d.an)) r.push(["dienste", "Dienste"]);
     return r;
   }
   const terminalName = () => "Terminal";
@@ -62,14 +67,20 @@ UI.inspektor = (() => {
     if (!container) return;
     let K = ST.get(container);
     const neu = !K || K.art !== "geraet" || K.netz !== netz || K.id !== id;
-    if (!K) { K = {container, offen: new Set(), filterAlle: false}; ST.set(container, K); }
+    if (!K) { K = {container, offen: new Set(), zu: new Set(), filterAlle: false}; ST.set(container, K); }
     K.art = "geraet";
     K.netz = netz; K.id = id; K.verlauf = verlauf || UI.labor?.verlauf || null;
     const g = netz?.geraete[id];
     if (neu) {
-      K.letzte = null; K.offen = new Set(); K.eingabe = null;
+      K.letzte = null; K.offen = new Set(); K.zu = new Set(); K.eingabe = null;
       const liste = reiterListe(g).map(r => r[0]);
-      K.reiter = liste.includes(LETZTER_REITER[g?.typ]) ? LETZTER_REITER[g.typ] : liste[0];   /* liste[0] = Übersicht */
+      /* Konfiguration zuerst (wie bei PC/Notebook der Reiter „Adresse“): Router starten bei
+         den Schnittstellen, Switches bei den Ports – dort stehen die Formulare, nicht in der
+         Übersicht. */
+      const start = HOST(g) && liste.includes("adresse") ? "adresse"
+        : g?.typ === "router" && liste.includes("schnitt") ? "schnitt"
+        : g?.typ === "switch" && liste.includes("ports") ? "ports" : liste[0];
+      K.reiter = liste.includes(LETZTER_REITER[g?.typ]) ? LETZTER_REITER[g.typ] : start;
       K.wahlPort = null;
     }
     K.wahlPort = (optionen && typeof optionen === "object" && optionen.port) ? optionen.port : null;
@@ -126,7 +137,11 @@ UI.inspektor = (() => {
     const ports = Modell.ports(g), belegt = ports.filter(p => Modell.kabelAn(n, g.id, p)).length;
     const a = UI.ebenen && UI.ebenen.adresse ? UI.ebenen.adresse(n, g) : null;
     const teile = [];
-    if (Modell.HOST[g.typ]) {
+    if (g.typ === "ap") {
+      const w = g.running.wlan || {};
+      teile.push("SSIDs " + ((w.ssids || []).length || "keine"));
+      teile.push("Uplink " + (w.uplink || "Gi0/0") + (Modell.kabelAn(n, g.id, w.uplink || "Gi0/0") ? " verbunden" : " ohne Kabel"));
+    } else if (Modell.HOST[g.typ]) {
       teile.push("Adresse " + (a && a.text ? a.text : "—"));
       teile.push("Link " + (ports.some(p => Modell.kabelAn(n, g.id, p)) ? "verbunden" : "kein Kabel"));
     } else {
@@ -165,14 +180,15 @@ UI.inspektor = (() => {
     if (!k) return leeren(c);
     c.classList.add("in", "in-kabel");
     c.classList.remove("in-geraet", "in-zone");
+    const funk = k.a.port === "wlan0" && k.b.port === "wlan0";
     const l = Modell.linkOben(K.netz, k), g = id => K.netz.geraete[id];
     const grund = l.grund && typeof Sim !== "undefined" && Sim.GRUENDE && Sim.GRUENDE[l.grund] ? Sim.GRUENDE[l.grund].titel : l.grund || null;
     K.kopfEl = h("div", {class: "in-kopf in-kabel-kopf"},
       h("div", {class: "in-kopf-zeile"},
         h("div", {class: "in-kopf-text"},
-          h("span", {class: "bn-kicker"}, "INSPEKTOR · KABEL"),
-          h("h3", {}, "Kabel " + k.id),
-          h("span", {class: "in-kopf-rolle"}, "Schicht 1 · Verbindung")),
+          h("span", {class: "bn-kicker"}, "INSPEKTOR · " + (funk ? "FUNKSTRECKE" : "KABEL")),
+          h("h3", {}, (funk ? "Funkstrecke " : "Kabel ") + k.id),
+          h("span", {class: "in-kopf-rolle"}, funk ? "Schicht 2 · WLAN (Assoziation)" : "Schicht 1 · Verbindung")),
         h("div", {class: "in-chips"}, h("span", {class: "in-chip " + (l.oben ? "ok" : "bad")}, l.oben ? "● Link oben" : "○ kein Link"))));
     const inhalt = h("div", {class: "in-inhalt"});
     c.replaceChildren(...mitLeitfaden(K.kopfEl, inhalt));
@@ -186,8 +202,8 @@ UI.inspektor = (() => {
           h("div", {class: "in-zeile"}, knopf("Gerät öffnen", () => { try { UI.labor?.auswaehlen?.(e.geraet, e.port || undefined); } catch (x) { /* Anzeige */ } }, "klein")));
       }))));
     inhalt.append(abschnitt("Linkzustand",
-      hinweis(l.oben ? "Beide Ports sind eingeschaltet und das Kabel steckt: Der Link steht."
-        : "Der Link steht nicht." + (grund ? " Grund: <b>" + esc(grund) + "</b>." : ""), l.oben ? "klein" : "klein bad")));
+      hinweis(l.oben ? (funk ? "Beide Funkseiten sind eingeschaltet und die Anmeldung passt: Die Funkstrecke steht. Der AP taggt die Frames mit dem VLAN der SSID." : "Beide Ports sind eingeschaltet und das Kabel steckt: Der Link steht.")
+        : "Der Link steht nicht." + (grund ? " Grund: <b>" + esc(grund) + "</b>." : "") + (funk ? " Prüfe SSID und PSK auf beiden Seiten." : ""), l.oben ? "klein" : "klein bad")));
     void erhalten;
   }
   /* ---------- Zonen-Steckbrief (Strang D): CIDR, Mitglieder, Gateway/Anker ---------- */
@@ -259,7 +275,7 @@ UI.inspektor = (() => {
     c.classList.remove("in-kabel", "in-zone");
     c.classList.add("in-geraet");
     K.kopfEl = h("div", {class: "in-kopf"});
-    if (K.reiter === "konsole" && g.typ === "internet") K.reiter = "uebersicht";
+    if (K.reiter === "konsole" && (g.typ === "internet" || g.typ === "ap" || g.typ === "notebook")) K.reiter = "uebersicht";
     const reiterEl = h("div", {class: "in-reiter", role: "tablist"}, reiterListe(g).map(([name, titel]) =>
       h("button", {type: "button", role: "tab", class: "in-tab" + (K.reiter === name ? " an" : ""), "aria-selected": String(K.reiter === name),
         onclick: () => { K.reiter = name; K.eingabe = null; zeichnen(K); }}, titel)));
@@ -279,7 +295,7 @@ UI.inspektor = (() => {
     }
     const wahl = wahlKarte(K, g);
     if (wahl) inhalt.append(wahl);
-    const baue = {uebersicht, adresse, dienste, ports, vlan, schnitt, routing, acl, dienste_router: dienste, regeln, fwnat}[K.reiter === "dienste" && g.typ === "router" ? "dienste_router" : K.reiter] || uebersicht;
+    const baue = {uebersicht, adresse, dienste, ports, vlan, schnitt, routing, acl, dienste_router: dienste, regeln, fwnat, wlan}[K.reiter === "dienste" && g.typ === "router" ? "dienste_router" : K.reiter] || uebersicht;
     try { baue(K, g, inhalt); }
     catch (e) { console.error("Inspektor", e); inhalt.append(h("p", {class: "in-fehler"}, "Dieser Bereich konnte nicht angezeigt werden: " + e.message)); }
     const ent = entsprichtBox(K, g);
@@ -304,7 +320,7 @@ UI.inspektor = (() => {
     const warn = warnAn() ? Modell.pruefen(K.netz).filter(w => w.geraet === g.id) : [];
     if (warn.length) chips.push(h("span", {class: "in-chip warn", title: warn.map(w => w.text).join("\n")}, `▲ ${warn.length} Hinweis${warn.length > 1 ? "e" : ""}`));
     const ungespeichert = IOS(g) && Modell.ungespeichert(g);
-    const term = g.typ === "internet" ? null : h("button", {type: "button", class: "in-knopf klein in-terminal" + (K.reiter === "konsole" ? " an" : ""),
+    const term = (g.typ === "internet" || g.typ === "ap" || g.typ === "notebook") ? null : h("button", {type: "button", class: "in-knopf klein in-terminal" + (K.reiter === "konsole" ? " an" : ""),
       "aria-pressed": String(K.reiter === "konsole"), title: `${terminalName(g)} von ${g.name} (Taste C)`,
       onclick: () => { if (UI.terminal) { UI.terminal.oeffnen(K.id); return; } if (K.reiter === "konsole") K.reiter = K.vorKonsole || "uebersicht"; else { K.vorKonsole = K.reiter; K.reiter = "konsole"; } K.eingabe = null; zeichnen(K); }},
       UI.symbol("konsole", 15), terminalName(g));
@@ -515,11 +531,32 @@ UI.inspektor = (() => {
   }
 
   /* ---------- Hosts: Adresse ---------- */
+  function wlanStand(netz, g){
+    const k = Modell.kabelAn(netz, g.id, "wlan0");
+    if (!k) return {art: "warn", text: "Keine Funkstrecke: Zieh von wlan0 zu einem Access Point."};
+    const m = Modell.wlanAnmeldung(netz, k.a, k.b);
+    const ap = netz.geraete[k.gegen.geraet];
+    if (m) return {art: "bad", text: m.grund === "WLAN_AUTH"
+      ? `Anmeldung an ${ap ? ap.name : "dem AP"} scheitert: SSID gefunden, PSK falsch.`
+      : `Kein WLAN mit der SSID „${(g.running.wlan || {}).ssid || "?"}“ – ${ap ? ap.name : "der AP"} bietet sie nicht an.`};
+    const w = g.running.wlan || {};
+    const ssid = ((ap && ap.running.wlan && ap.running.wlan.ssids) || []).find(s => s && s.name === w.ssid);
+    return {art: "ok", text: `Angemeldet an ${ap ? ap.name : "dem AP"} über „${w.ssid}“ (VLAN ${ssid ? (+ssid.vlan || 1) : "?"}).`};
+  }
   function adresse(K, g, el){
+    if (g.typ === "notebook") {
+      const w = g.running.wlan || {};
+      const st = wlanStand(K.netz, g);
+      el.append(abschnitt("WLAN",
+        h("div", {class: "in-raster"},
+          feld(K, {key: "wlan.ssid", titel: "SSID (Netzname)", wert: w.ssid, pfad: "wlan.ssid", platz: "z. B. Firma"}),
+          feld(K, {key: "wlan.psk", titel: "PSK (Passwort)", wert: w.psk, pfad: "wlan.psk", platz: "Passwort des WLANs"})),
+        hinweis(esc(st.text), st.art)));
+    }
     for (const p of Object.keys(g.running.if)) {
       const i = g.running.if[p], pf = `if.${p}`;
       const teile = [
-        h("div", {class: "in-zeile zwischen"}, h("span", {class: "mono in-port"}, p === "eth0" ? "Ethernet (eth0)" : p), statusChip(Modell.portStatus(K.netz, g.id, p))),
+        h("div", {class: "in-zeile zwischen"}, h("span", {class: "mono in-port"}, p === "eth0" ? "Ethernet (eth0)" : p === "wlan0" ? "WLAN (wlan0)" : p), statusChip(Modell.portStatus(K.netz, g.id, p))),
         schalter(K, {key: pf + ".dhcp", titel: "Adresse automatisch beziehen (DHCP)", an: i.dhcp,
           aendern: an => setzen(K, pf + ".dhcp", an, `DHCP ${an ? "an" : "aus"}`)})];
       if (i.dhcp) {
@@ -555,6 +592,35 @@ UI.inspektor = (() => {
     if (r.trace) UI.labor?.zeigeTrace?.(r.trace);
   }
 
+  /* ---------- Access Point: WLAN (SSID → VLAN, Sicherheit, PSK) ---------- */
+  function wlan(K, g, el){
+    const w = g.running.wlan || {uplink: "Gi0/0", ssids: []};
+    const liste = Array.isArray(w.ssids) ? w.ssids : [];
+    const aendernListe = (nr, feldName, wert, text) =>
+      setzen(K, "wlan.ssids", liste.map((s, i) => i === nr ? Object.assign({}, s, {[feldName]: wert}) : s), text);
+    el.append(abschnitt("Uplink zum Kabel",
+      wahl(K, {key: "wlan.uplink", titel: "Uplink (Trunk zum Switch)", wert: w.uplink || "Gi0/0",
+        optionen: [["Gi0/0", "Gi0/0"]], aendern: v => setzen(K, "wlan.uplink", v, `Uplink ${v}`)}),
+      hinweis("Der AP tagt die Frames jeder SSID mit ihrem VLAN und schickt sie über diesen Trunk. Fehlt das VLAN dort, kommt die SSID nicht ins Netz (<b class=\"mono\">WLAN_VLAN</b>).", "klein")));
+    const karten = liste.map((s, i) => h("div", {class: "in-karte"},
+      h("div", {class: "in-zeile zwischen"}, h("b", {}, `SSID „${s.name || "?"}“`),
+        knopf("Löschen", () => setzen(K, "wlan.ssids", liste.filter((_, j) => j !== i), `SSID „${s.name || "?"}“ gelöscht`), "klein geist")),
+      h("div", {class: "in-raster"},
+        feld(K, {key: `wlan.ssid.${i}.name`, titel: "SSID", wert: s.name, pflicht: true,
+          uebernehmen: (wert, text) => aendernListe(i, "name", wert, `SSID ${text}`)}),
+        feld(K, {key: `wlan.ssid.${i}.vlan`, titel: "VLAN", wert: s.vlan, art: "zahl", min: 1, max: 4094,
+          uebernehmen: wert => aendernListe(i, "vlan", +wert, `SSID „${s.name}“: VLAN ${wert}`)}),
+        wahl(K, {key: `wlan.ssid.${i}.security`, titel: "Sicherheit", wert: s.security || "wpa2-psk",
+          optionen: [["wpa2-psk", "WPA2-PSK"], ["wpa3-psk", "WPA3-PSK"], ["open", "offen"]],
+          aendern: wert => aendernListe(i, "security", wert, `SSID „${s.name}“: ${wert}`)}),
+        feld(K, {key: `wlan.ssid.${i}.psk`, titel: "PSK", wert: s.psk,
+          uebernehmen: wert => aendernListe(i, "psk", wert, `SSID „${s.name}“: PSK geändert`)}))));
+    el.append(abschnitt(`SSIDs (${liste.length})`,
+      ...(liste.length ? karten : [hinweis("Noch keine SSID. Ohne SSID findet kein Notebook den AP.")]),
+      knopf("+ SSID anlegen", () => setzen(K, "wlan.ssids",
+        [...liste, {name: "Neu" + (liste.length + 1), vlan: 10, security: "wpa2-psk", psk: "wechseln"}], "SSID angelegt"), "klein")));
+  }
+
   /* ---------- Hosts: Dienste ---------- */
   function dienste(K, g, el){
     if (g.typ === "router") return dienstRouter(K, g, el);
@@ -588,10 +654,10 @@ UI.inspektor = (() => {
       h("div", {class: "in-zeile zwischen"}, h("b", {}, "Pool " + p.name),
         knopf("Löschen", () => setzen(K, pfad, pools.filter((_, j) => j !== i), `Pool ${p.name} gelöscht`), "klein geist")),
       h("div", {class: "in-raster"},
-        f("name", "Name", "text"), f("netz", "Netz", "ip", "192.168.10.0"), f("maske", "Maske", "maske", "255.255.255.0"),
-        f("gw", server ? "Gateway" : "default-router", "ip", "Router-Adresse"), f("dns", "DNS-Server", "ip", "optional"),
-        f("start", "Erste Adresse", "ip", "z. B. .100"),
-        feld(K, {key: `${pfad}.${i}.anzahl`, titel: "Anzahl", wert: p.anzahl, art: "zahl", min: 1, max: 1000, uebernehmen: w => neu("anzahl", +w)}),
+        f("name", "Name", "text"), f("netz", "Netzadresse", "ip", "192.168.10.0"), f("maske", "Maske", "maske", "255.255.255.0"),
+        f("gw", server ? "Gateway (default-router)" : "default-router", "ip", "Router-Adresse"), f("dns", "DNS-Server", "ip", "optional"),
+        f("start", "Erste Adresse", "ip", "192.168.10.100"),
+        feld(K, {key: `${pfad}.${i}.anzahl`, titel: "Anzahl Adressen", wert: p.anzahl, art: "zahl", min: 1, max: 1000, uebernehmen: w => neu("anzahl", +w)}),
         /* Lease-Zeit in Sekunden (Architektur § 10.1): leer = Standard (1 Tag) */
         feld(K, {key: `${pfad}.${i}.leaseS`, titel: "Lease-Zeit (Sekunden)", wert: p.leaseS, art: "zahl", min: 60, max: 31536000,
           uebernehmen: w => neu("leaseS", w === "" ? "" : +w), platz: "leer = 1 Tag"}),
@@ -629,9 +695,9 @@ UI.inspektor = (() => {
       return h("label", {class: "in-feld klein"}, h("span", {class: "in-feld-titel"}, titel), inp);
     }), knopf(knopfText, () => los(), "klein"), meldung);
     function los(){
-      for (const [name, titel, , art] of felder) {
+      for (const [name, titel, , art, opt] of felder) {
         const w = inputs[name].value.trim();
-        const f = pruefeWert(art || "text", w, {pflicht: art !== "optional"});
+        const f = pruefeWert(art || "text", w, {pflicht: art !== "optional" && !opt?.optional});
         if (f && f.art === "bad") { meldung.hidden = false; meldung.textContent = `${titel}: ${f.text}`; inputs[name].focus(); return; }
         werte[name] = art === "maske" ? (cidrZuMaske(w) || w) : art === "ip" && w ? IP.zuText(IP.zuZahl(w)) : w;
       }
@@ -642,17 +708,22 @@ UI.inspektor = (() => {
 
   /* ---------- Switch: Ports ----------
      Vertrag Runde 5 § 2 B: je Port ein 2-zeiliger Block statt der gequetschten Vierspalten-Tabelle.
-     Zeile 1: Portname (Mono) + Link-Chip + Modus-Chip. Zeile 2: zwei gleich breite Felder
-     "Modus" (Auswahl) und "VLAN" (Eingabe) mit Beschriftung über dem Feld. Die Verwaltung (SVI)
-     steht im Reiter VLAN – dort gehört die Verwaltungsadresse hin, und hier bleibt Platz, damit
-     die Liste erst ab vier Ports scrollt. */
+     Zeile 1: Portname (Mono) + Link-Chip + Modus-Chip (+ Access-VLAN bzw. erlaubte VLANs).
+     Zeile 2: "Modus" (Auswahl) und "Access-VLAN" (Auswahl aus der VLAN-Datenbank); im Trunk
+     zusätzlich "Native VLAN" und "Erlaubte VLANs". Ohne belegte Ports zeigt die Liste alle
+     Ports – sonst wäre der Weg zu Modus/VLAN auf einer frischen Anlage unsichtbar. Die
+     Verwaltung (SVI) steht im Reiter VLAN. */
   function ports(K, g, el){
     const k = g.running, vlans = g.flash?.vlans || {};
     const alle = Modell.ports(g), belegt = alle.filter(p => Modell.kabelAn(K.netz, g.id, p) || k.ports[p].modus === "trunk" || k.ports[p].accessVlan !== 1 || k.ports[p].shutdown);
-    const liste = K.filterAlle ? alle : belegt;
-    const sek = abschnitt(`Ports (${K.filterAlle ? "alle " + alle.length : belegt.length + " belegt oder eingestellt"})`,
+    /* Ohne Kabel und ohne Einstellung ist die Liste leer – dann zeigen wir alle Ports,
+       sonst fände man den Weg zu Modus/VLAN nicht (das war der „kein GUI“-Befund). */
+    const zeigtAlle = K.filterAlle || !belegt.length;
+    const liste = zeigtAlle ? alle : belegt;
+    const sek = abschnitt(`Ports (${zeigtAlle ? "alle " + alle.length : belegt.length + " belegt oder eingestellt"})`,
+      hinweis("Modus und VLAN stehen direkt in jeder Zeile. <b>▸</b> öffnet Status, Beschreibung und Port-Security.", "klein"),
       liste.length ? h("div", {class: "in-portliste"}, liste.map(p => portZeile(K, g, p, vlans))) : hinweis("Noch keine Ports belegt."),
-      knopf(K.filterAlle ? "Nur belegte zeigen" : `Alle ${alle.length} Ports zeigen`, () => { K.filterAlle = !K.filterAlle; zeichnen(K); }, "klein geist"));
+      belegt.length ? knopf(zeigtAlle ? "Nur belegte zeigen" : `Alle ${alle.length} Ports zeigen`, () => { K.filterAlle = !K.filterAlle; zeichnen(K); }, "klein geist") : null);
     sek.classList.add("in-portsektion");
     el.append(sek);
     /* Nach dem Einhängen die Höhe der Liste auf ganze Portzeilen runden: am unteren Rand
@@ -708,23 +779,40 @@ UI.inspektor = (() => {
   function portZeile(K, g, p, vlans){
     const cfg = g.running.ports[p], pf = `ports.${p}`, auf = K.offen.has(p);
     const st = Modell.portStatus(K.netz, g.id, p);
+    /* Access-VLAN als Auswahl: nur vorhandene VLANs (plus der aktuelle Wert, falls er fehlt).
+       Das verhindert Tippfehler und macht die VLAN-Datenbank im Port-Reiter sichtbar. */
+    const vlanWahl = Object.keys(vlans).sort((a, b) => +a - +b).map(v => {
+      const n = vlans[v]?.name;
+      return [v, n && n !== "VLAN" + String(v).padStart(4, "0") ? `${v} · ${n}` : String(v)];
+    });
+    if (!vlanWahl.some(([v]) => String(v) === String(cfg.accessVlan))) vlanWahl.push([String(cfg.accessVlan), `${cfg.accessVlan} (nicht angelegt)`]);
     /* Zeile 1: Portname (Mono) + Link-Chip + Modus-Chip – der Zustand auf einen Blick.
-       Zeile 2: zwei gleich breite Felder, Beschriftung über dem Feld, keine Trennstriche. */
+       Zeile 2: Modus und VLAN direkt bedienbar; bei Trunk zusätzlich Native- und erlaubte VLANs.
+       Beschriftung über dem Feld, keine Trennstriche. */
     const kopf = h("div", {class: "in-port-kopf" + (auf ? " auf" : "") + (K.wahlPort === p ? " gewaehlt" : "")},
       h("div", {class: "in-port-zeile"},
         K.wahlPort === p ? h("span", {class: "in-wahl-marke"}, "gewählt") : null,
         h("button", {type: "button", class: "in-port-name mono", "aria-expanded": String(auf), onclick: () => { auf ? K.offen.delete(p) : K.offen.add(p); zeichnen(K); }}, (auf ? "▾ " : "▸ ") + p),
         statusChip(st),
         h("span", {class: "in-chip info"}, cfg.modus),
+        cfg.modus === "access" ? h("span", {class: "in-chip frei"}, "VLAN " + cfg.accessVlan) : null,
         cfg.modus === "trunk" ? h("span", {class: "in-chip frei"}, "802.1Q · " + vlanText(cfg.trunkErlaubt)) : null),
       h("div", {class: "in-port-felder"},
-        wahl(K, {key: pf + ".modus", titel: "Modus", wert: cfg.modus, klasse: "in-port-feld", optionen: [["access", "access"], ["trunk", "trunk"]],
+        wahl(K, {key: pf + ".modus", titel: "Modus", wert: cfg.modus, klasse: "in-port-feld",
+          optionen: [["access", "access – ein VLAN"], ["trunk", "trunk – viele VLANs"]],
           aendern: v => setzen(K, pf + ".modus", v, `${p}: switchport mode ${v}`)}),
         cfg.modus === "access"
-          ? feld(K, {key: pf + ".accessVlan", titel: "VLAN", wert: cfg.accessVlan, art: "zahl", min: 1, max: 4094, pfad: pf + ".accessVlan", klasse: "in-port-feld",
-              zusatz: w => vlans[w] ? null : {art: "warn", text: `VLAN ${w} gibt es in der VLAN-Datenbank noch nicht – der Port wäre inaktiv. Leg es im Reiter VLAN an.`}})
-          : feld(K, {key: pf + ".trunkErlaubt", titel: "VLAN (erlaubt)", wert: vlanText(cfg.trunkErlaubt), art: "vlanliste", platz: "all oder 1,10,20", klasse: "in-port-feld",
-              uebernehmen: (w, t) => setzen(K, pf + ".trunkErlaubt", /^(all|alle)$/i.test(t) ? "all" : vlanListe(t), `${p}: switchport trunk allowed vlan ${t}`)})));
+          ? wahl(K, {key: pf + ".accessVlan", titel: "Access-VLAN", wert: cfg.accessVlan, klasse: "in-port-feld", optionen: vlanWahl,
+              aendern: v => setzen(K, pf + ".accessVlan", +v, `${p}: switchport access vlan ${v}`)})
+          : null,
+        cfg.modus === "trunk"
+          ? feld(K, {key: pf + ".nativeVlan", titel: "Native VLAN", wert: cfg.nativeVlan, art: "zahl", min: 1, max: 4094, pfad: pf + ".nativeVlan", klasse: "in-port-feld",
+              zusatz: () => ({art: "warn", text: "Beide Enden eines Trunks brauchen dasselbe Native VLAN – sonst landen ungetaggte Frames im falschen VLAN."})})
+          : null,
+        cfg.modus === "trunk"
+          ? feld(K, {key: pf + ".trunkErlaubt", titel: "Erlaubte VLANs", wert: vlanText(cfg.trunkErlaubt), art: "vlanliste", platz: "all oder 1,10,20", klasse: "in-port-feld breit",
+              uebernehmen: (w, t) => setzen(K, pf + ".trunkErlaubt", /^(all|alle)$/i.test(t) ? "all" : vlanListe(t), `${p}: switchport trunk allowed vlan ${t}`)})
+          : null));
     const teile = [kopf];
     if (auf) {
       const gegen = gegenstelle(K, p);
@@ -733,9 +821,6 @@ UI.inspektor = (() => {
         gegen ? hinweis(`Kabel zu <b>${esc(gegen)}</b>`, "klein") : hinweis("Kein Kabel angeschlossen.", "klein"),
         schalter(K, {key: pf + ".an", titel: "Port eingeschaltet (no shutdown)", an: !cfg.shutdown, klein: true, aendern: an => setzen(K, pf + ".shutdown", !an, `${p}: ${an ? "no shutdown" : "shutdown"}`)}),
         feld(K, {key: pf + ".beschreibung", titel: "Beschreibung", wert: cfg.beschreibung, mono: false, pfad: pf + ".beschreibung", breit: true}),
-        cfg.modus === "trunk" ? h("div", {class: "in-raster"},
-          feld(K, {key: pf + ".nativeVlan", titel: "Native VLAN", wert: cfg.nativeVlan, art: "zahl", min: 1, max: 4094, pfad: pf + ".nativeVlan", breit: true,
-            zusatz: () => ({art: "warn", text: "Beide Enden eines Trunks brauchen dasselbe Native VLAN – sonst landen ungetaggte Frames im falschen VLAN."})})) : null,
         schalter(K, {key: pf + ".ps", titel: "Port-Security", an: !!cfg.portSecurity, klein: true, hilfe: "Nur bekannte MAC-Adressen dürfen senden",
           aendern: an => setzen(K, pf + ".portSecurity", an ? {max: 1, verstoss: "shutdown", macs: []} : null, `${p}: port-security ${an ? "an" : "aus"}`)}),
         cfg.portSecurity ? h("div", {class: "in-raster"},
@@ -782,13 +867,16 @@ UI.inspektor = (() => {
     const mitglieder = v => Modell.ports(g).filter(p => k.ports[p].modus === "access" && String(k.ports[p].accessVlan) === String(v));
     const trunks = Modell.ports(g).filter(p => k.ports[p].modus === "trunk");
     el.append(abschnitt("VLAN-Datenbank",
-      hinweis("Liegt in <code>flash:vlan.dat</code>, nicht in der running-config. Sie überlebt „write erase“ und Neustart; weg ist sie erst mit <code>delete flash:vlan.dat</code>.", "klein"),
+      hinweis("Liegt in <code>flash:vlan.dat</code>, nicht in der running-config. Sie überlebt „write erase“ und Neustart; weg ist sie erst mit <code>delete flash:vlan.dat</code>. Ports ordnest du im Reiter <b>Ports</b> zu (Modus access/trunk, Access-VLAN, Native-VLAN, erlaubte VLANs).", "klein"),
       h("div", {class: "in-vlanliste"}, Object.keys(vlans).sort((a, b) => a - b).map(v => {
         const m = mitglieder(v);
         return h("div", {class: "in-karte", style: {"--v": `var(--vlan-${((+v - 1) % 8 + 8) % 8 + 1})`}},
           h("div", {class: "in-zeile zwischen"}, h("b", {class: "in-vlan-nr"}, "VLAN " + v),
             v === "1" ? h("small", {class: "in-leise"}, "Standard, nicht löschbar") :
-              knopf("Löschen", () => aendern(K, `VLAN ${v} gelöscht`, n => Modell.vlan(n, g.id, v, null), {text: `no vlan ${v}`}), "klein geist")),
+              knopf("Löschen", () => {
+                aendern(K, `VLAN ${v} gelöscht`, n => Modell.vlan(n, g.id, v, null), {text: `no vlan ${v}`});
+                UI.toast?.(`VLAN ${v} gelöscht. Ports mit diesem Access-VLAN sind jetzt inaktiv – im Reiter Ports neu zuordnen.`, "info");
+              }, "klein geist")),
           feld(K, {key: `vlan.${v}.name`, titel: "Name", wert: vlans[v].name, mono: false, breit: true,
             uebernehmen: w => aendern(K, `VLAN ${v} heißt ${w}`, n => Modell.vlan(n, g.id, v, w), {text: `vlan ${v}\n name ${w}`})}),
           hinweis(m.length ? `Access-Ports: <span class="mono">${m.join(", ")}</span>` : "Noch kein Access-Port in diesem VLAN.", "klein"));
@@ -804,7 +892,7 @@ UI.inspektor = (() => {
   function schnitt(K, g, el){
     const k = g.running, fw = g.typ === "firewall";
     const physisch = Modell.ports(g);
-    if (!fw) el.append(hinweis("Router-Schnittstellen sind ab Werk <b>abgeschaltet</b> (shutdown). Einschalten nicht vergessen.", "klein"));
+    if (!fw) el.append(hinweis("Router-Schnittstellen sind ab Werk <b>abgeschaltet</b> (shutdown). Adresse und Maske eintragen, dann bei „Eingeschaltet (no shutdown)“ einschalten.", "klein"));
     for (const p of physisch) {
       el.append(ifKarte(K, g, p, false));
       if (!fw) for (const sub of Object.keys(k.if).filter(n => n.startsWith(p + ".")).sort((a, b) => +a.split(".")[1] - +b.split(".")[1])) el.append(ifKarte(K, g, sub, true));
@@ -812,15 +900,20 @@ UI.inspektor = (() => {
   }
   function ifKarte(K, g, name, sub){
     const k = g.running, i = k.if[name] || {}, pf = `if.${name}`, fw = g.typ === "firewall";
-    const auf = K.offen.has(name) || !!(i.ip) || sub;
+    /* Die Karte ist offen, bis man sie zuklappt: Adresse, Maske und shutdown stehen sofort da.
+       Vorher blieben abgeschaltete Schnittstellen (Router-Werkszustand) ohne jedes Feld –
+       die Konfiguration war nur über die Konsole erreichbar. */
+    const zu = K.zu ||= new Set();
+    const auf = !zu.has(name);
     const st = sub ? {status: i.shutdown ? "aus" : Modell.portStatus(K.netz, g.id, name.split(".")[0]).status} : Modell.portStatus(K.netz, g.id, name);
     const aclOpt = [["", "keine"], ...Object.keys(k.acls || {}).map(a => [a, a])];
     const kopf = h("div", {class: "in-zeile zwischen"},
-      h("button", {type: "button", class: "in-if-name mono", onclick: () => { K.offen.has(name) ? K.offen.delete(name) : K.offen.add(name); zeichnen(K); }},
-        (sub ? "↳ " : "") + name, i.ip ? h("small", {}, `  ${i.ip}${kurzMaske(i.maske)}`) : null),
+      h("button", {type: "button", class: "in-if-name mono", "aria-expanded": String(auf),
+        onclick: () => { auf ? zu.add(name) : zu.delete(name); zeichnen(K); }},
+        (auf ? "▾ " : "▸ ") + (sub ? "↳ " : "") + name, i.ip ? h("small", {}, `  ${i.ip}${kurzMaske(i.maske)}`) : null),
       h("span", {class: "in-zeile"}, statusChip(st), sub ? null : h("small", {class: "in-leise"}, gegenstelle(K, name) || "")));
     const teile = [kopf];
-    if (auf || K.offen.has(name)) {
+    if (auf) {
       teile.push(schalter(K, {key: pf + ".an", titel: sub ? "Subinterface an" : "Eingeschaltet (no shutdown)", an: !i.shutdown, klein: true,
         aendern: an => setzen(K, pf + ".shutdown", !an, `${name}: ${an ? "no shutdown" : "shutdown"}`)}));
       if (sub) teile.push(h("div", {class: "in-raster"},
@@ -829,6 +922,7 @@ UI.inspektor = (() => {
       teile.push(h("div", {class: "in-raster"},
         feld(K, {key: pf + ".ip", titel: "IP-Adresse", wert: i.ip, art: "ip", pfad: pf + ".ip", modellPfad: pf + ".ip"}),
         feld(K, {key: pf + ".maske", titel: "Maske", wert: i.maske, art: "maske", pfad: pf + ".maske"})));
+      if (IP.gueltig(i.ip) && IP.maskeGueltig(i.maske)) teile.push(hinweis(`Netz: <b class="mono">${IP.cidr(i.ip, i.maske)}</b> · Broadcast <span class="mono">${IP.broadcast(i.ip, i.maske)}</span>`, "klein"));
       teile.push(ip6Karte(g, name));
       if (fw) teile.push(wahl(K, {key: pf + ".zone", titel: "Zone", wert: i.zone || "", optionen: [["", "keine"], ["innen", "innen"], ["aussen", "außen"], ["dmz", "DMZ"]],
         aendern: v => setzen(K, pf + ".zone", v || null, `${name}: Zone ${v || "keine"}`)}));
@@ -846,7 +940,6 @@ UI.inspektor = (() => {
         else teile.push(neuZeile(K, "sub." + name, [["vlan", "Subinterface für VLAN", "10", "zahl"]], w => {
           const v = +w.vlan;
           if (k.if[`${name}.${v}`]) { UI.toast?.(`${name}.${v} gibt es schon.`, "warn"); return; }
-          K.offen.add(`${name}.${v}`);
           aendern(K, `${name}.${v} angelegt`, n => Modell.setzen(n, g.id, `if.${name}.${v}`, Modell.subIf(v)), {text: `interface ${name.replace(/^Gi/, "GigabitEthernet")}.${v}\n encapsulation dot1Q ${v}`});
         }, "Subinterface anlegen"));
       }
@@ -881,15 +974,18 @@ UI.inspektor = (() => {
     const routen = g.running.routen || [];
     const ifs = Object.keys(g.running.if);
     el.append(abschnitt("Statische Routen",
+      hinweis("Eine Route sagt: „Dieses Zielnetz liegt hinter jenem Next Hop.“ Die <b>AD</b> (Administrative Distanz) entscheidet bei gleichem Ziel, welche Quelle gilt – statisch 1, OSPF 110; kleiner gewinnt.", "klein"),
       routen.length ? h("table", {class: "in-tabelle"}, h("tbody", {}, routen.map((r, i) => h("tr", {},
         h("td", {class: "mono"}, r.netz === "0.0.0.0" && r.maske === "0.0.0.0" ? "0.0.0.0/0 (Default)" : `${r.netz}${kurzMaske(r.maske)}`),
         h("td", {class: "mono"}, r.nh ? "via " + r.nh : r.aus ? "über " + r.aus : "—"),
+        h("td", {class: "in-gegen", title: "Administrative Distanz"}, (r.ad || 1) !== 1 ? "AD " + r.ad : ""),
         h("td", {class: "rechts"}, knopf("✕", () => aendern(K, `Route ${r.netz}${kurzMaske(r.maske)} gelöscht`, n => Modell.setzen(n, g.id, "routen", routen.filter((_, j) => j !== i)),
-          {text: `no ip route ${r.netz} ${r.maske} ${r.nh || r.aus}`}), "klein geist", "Löschen")))))) : hinweis("Keine statischen Routen. Direkt angeschlossene Netze kennt der Router von selbst."),
-      neuZeile(K, "route", [["netz", "Zielnetz", "10.0.2.0", "ip"], ["maske", "Maske", "/24", "maske"], ["nh", "Next Hop", "10.0.1.2", "ip"]], w => {
+          {text: `no ip route ${r.netz} ${r.maske} ${r.nh || r.aus}${(r.ad || 1) !== 1 ? " " + r.ad : ""}`}), "klein geist", "Löschen")))))) : hinweis("Keine statischen Routen. Direkt angeschlossene Netze kennt der Router von selbst."),
+      neuZeile(K, "route", [["netz", "Zielnetz", "10.0.2.0", "ip"], ["maske", "Maske", "/24", "maske"], ["nh", "Next Hop", "10.0.1.2", "ip"], ["ad", "AD (optional)", "1", "zahl", {optional: true}]], w => {
         if (IP.netz(w.netz, w.maske) !== w.netz) { UI.toast?.(`${w.netz} ist keine Netzadresse für ${w.maske} (Netz wäre ${IP.netz(w.netz, w.maske)}). IOS meldet: % Inconsistent address and mask`, "warn"); return; }
-        aendern(K, `Route ${w.netz}${kurzMaske(w.maske)} via ${w.nh}`, n => Modell.setzen(n, g.id, "routen", [...routen, {netz: w.netz, maske: w.maske, nh: w.nh, aus: null, ad: 1}]),
-          {text: `ip route ${w.netz} ${w.maske} ${w.nh}`});
+        const ad = w.ad ? +w.ad : 1;
+        aendern(K, `Route ${w.netz}${kurzMaske(w.maske)} via ${w.nh}`, n => Modell.setzen(n, g.id, "routen", [...routen, {netz: w.netz, maske: w.maske, nh: w.nh, aus: null, ad}]),
+          {text: `ip route ${w.netz} ${w.maske} ${w.nh}${ad !== 1 ? " " + ad : ""}`});
       }, "Route anlegen"),
       h("div", {class: "in-zeile"}, knopf("Default-Route vorbereiten", () => {
         const f = el.querySelector('[data-key="neu.route.netz"]'), m = el.querySelector('[data-key="neu.route.maske"]');
@@ -1020,8 +1116,9 @@ UI.inspektor = (() => {
       neuZeile(K, "dhcpaus", [["von", "Von", "192.168.10.1", "ip"], ["bis", "Bis", "192.168.10.9", "ip"]],
         w => aendern(K, "Adressen ausgeschlossen", n => Modell.setzen(n, g.id, "dhcp.ausgeschlossen", [...(dh.ausgeschlossen || []), {von: w.von, bis: w.bis}]), {text: `ip dhcp excluded-address ${w.von} ${w.bis}`}), "Ausschließen"),
       h("h5", {}, "Pools"),
+      hinweis("Ein Pool vergibt Adressen aus <b>Netzadresse</b> und <b>Maske</b>. Gateway und DNS gehen an die Clients mit; <b>Erste Adresse</b> und <b>Anzahl Adressen</b> begrenzen den Bereich.", "klein"),
       ...(dh.pools || []).map((p, i) => poolKarte(K, "dhcp.pools", dh.pools, i, false)),
-      knopf("+ Pool anlegen", () => aendern(K, "DHCP-Pool angelegt", n => Modell.setzen(n, g.id, "dhcp.pools", [...(dh.pools || []), {name: "LAN" + ((dh.pools || []).length + 1), netz: "", maske: "255.255.255.0", gw: "", dns: ""}]),
+      knopf("+ Pool anlegen", () => aendern(K, "DHCP-Pool angelegt", n => Modell.setzen(n, g.id, "dhcp.pools", [...(dh.pools || []), {name: "LAN" + ((dh.pools || []).length + 1), netz: "", maske: "255.255.255.0", gw: "", dns: "", start: "", anzahl: 50}]),
         {text: `ip dhcp pool LAN${(dh.pools || []).length + 1}`}), "klein"),
       h("h5", {}, "Vergebene Adressen (Leases)"),
       ...leaseTabelle(g),

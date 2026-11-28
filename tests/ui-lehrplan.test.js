@@ -134,13 +134,18 @@ function ulMitAp(ap){
   })).length;
 }
 function ulMitJahr(jahr){
-  return DATEN.lehrplan.lernfelder.filter(f => f.jahr === jahr).length;
+  return DATEN.lehrplan.lernfelder.filter(f => f.jahr === jahr && f.skills.length).length;
 }
+function ulLeerJahr(jahr){
+  return DATEN.lehrplan.lernfelder.filter(f => f.jahr === jahr && !f.skills.length).map(f => f.id);
+}
+function ulGefuellt(){ return DATEN.lehrplan.lernfelder.filter(f => f.skills.length).length; }
+function ulLeer(){ return DATEN.lehrplan.lernfelder.filter(f => !f.skills.length).map(f => f.id); }
 
 const UL_FAELLE = ["1 · Spiel.lehrplan: 12 Lernfelder, Jahre 1–3, AP1/AP2 aus DATEN.skills",
                    "2 · Auswertung: Stand zählt geübte/sichere Fertigkeiten je Lernfeld",
                    "3 · Registrierung: „lehrplan“ steht im Dock (kein Platzhalter)",
-                   "4 · UI.app.ansicht(„lehrplan“) rendert ohne Fehler (12 Karten)",
+                   "4 · UI.app.ansicht(„lehrplan“) rendert ohne Fehler (Karten + eine Lücke)",
                    "5 · Filter „Jahr“: die Ansicht zeigt genau die Lernfelder dieses Jahres",
                    "6 · Filter „AP“: die Ansicht zeigt nur Lernfelder mit Fertigkeiten dieser Prüfung"];
 
@@ -196,8 +201,11 @@ gruppe("UI: Lehrplan-Ansicht (4.0 § 32)" + UL_ZUSATZ, () => {
     erwarte.gleich(w.UI.app.aktuell, "lehrplan", "die Ansicht ist aktiv");
     const c = ulAnsicht(w);
     erwarte.wahr(!!c, "die Lehrplan-Ansicht ist nicht im DOM");
-    erwarte.gleich(ulKarten(c), 12, "alle zwölf Lernfelder sind Karten");
+    erwarte.gleich(ulKarten(c), ulGefuellt(), "jedes Lernfeld mit Laborfertigkeit ist eine Karte");
     erwarte.gleich(ulFinde(c, ".lp-raster").length, 1, "ein Raster");
+    const luecke = ulFinde(c, ".lp-luecke");
+    erwarte.gleich(luecke.length, 1, "die Lernfelder ohne Laborfertigkeit stehen als eine Lücke");
+    for (const id of ulLeer()) erwarte.enthaelt(ulText(luecke[0]), id, "Leerfeld " + id + " ist in der Lücke benannt");
     erwarte.gleich(ulFinde(c, ".lp-filter").length, 1, "ein Filter");
     erwarte.enthaelt(ulText(c), "Lernfelder LF1–12", "die Überschrift steht");
     erwarte.gleich(w.fehler, [], "das Rendern wirft keinen Fehler");
@@ -212,13 +220,15 @@ gruppe("UI: Lehrplan-Ansicht (4.0 § 32)" + UL_ZUSATZ, () => {
       ulKnopf(c, "Jahr " + j).click();
       c = ulAnsicht(w);
       erwarte.gleich(ulKarten(c), ulMitJahr(j), "Jahr " + j + ": falsche Kartenzahl");
+      const lueckeJ = ulFinde(c, ".lp-luecke");
+      erwarte.gleich(ulLeerJahr(j).filter(id => !ulText(lueckeJ[0] || {}).includes(id)), [], "Jahr " + j + ": Leerfelder fehlen in der Lücke");
       /* Die gewählte Jahreszahl ist als gedrückt markiert (aria-pressed). */
       const an = ulKnopf(c, "Jahr " + j);
       erwarte.gleich(an.attrs["aria-pressed"], "true", "Jahr " + j + " ist nicht als aktiv markiert");
     }
     ulKnopf(c, "Alle Jahre").click();
     c = ulAnsicht(w);
-    erwarte.gleich(ulKarten(c), 12, "„Alle Jahre“ stellt alle Karten wieder her");
+    erwarte.gleich(ulKarten(c), ulGefuellt(), "„Alle Jahre“ stellt alle Karten wieder her");
     erwarte.gleich(w.fehler, [], "der Jahresfilter wirft keinen Fehler");
   });
 
@@ -241,7 +251,7 @@ gruppe("UI: Lehrplan-Ansicht (4.0 § 32)" + UL_ZUSATZ, () => {
     }
     ulKnopf(c, "Alle AP").click();
     c = ulAnsicht(w);
-    erwarte.gleich(ulKarten(c), 12, "„Alle AP“ stellt alle Karten wieder her");
+    erwarte.gleich(ulKarten(c), ulGefuellt(), "„Alle AP“ stellt alle Karten wieder her");
     erwarte.gleich(w.fehler, [], "der AP-Filter wirft keinen Fehler");
   });
 });

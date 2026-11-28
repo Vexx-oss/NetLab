@@ -200,11 +200,11 @@ CLI.baeumeBauen = function(){
       S("protocols", "Routing protocol status", "laufende Routing-Protokolle, Distanzen, Netzliste", s => Z().ipProtocols(s), {nur: istRouter}),
       S("route", "IP routing table", "Routingtabelle", s => Z().ipRoute(s)),
     ]}),
-    W("ipv6", "IPv6 information", "IPv6 (Pilot: ein Link)", {nur: s => istRouter(s) || istSwitch(s), k: [
+    W("ipv6", "IPv6 information", "IPv6: Schnittstellen, Nachbarn, Routen", {nur: s => istRouter(s) || istSwitch(s), k: [
       W("interface", "IPv6 interface status and configuration", "IPv6-Schnittstellen", {k: [
         S("brief", "Brief summary of IPv6 status and configuration", "Kurzübersicht: Status und IPv6-Adressen", s => Z().ipv6IntBrief(s))]}),
       S("neighbors", "IPv6 neighbors", "NDP-Cache (füllt sich erst mit einer Simulation)", s => Z().ipv6Neighbors(s)),
-      S("route", "IPv6 routing table", "IPv6-Routen (Pilot: nur C und L)", s => Z().ipv6Route(s))]}),
+      S("route", "IPv6 routing table", "IPv6-Routen: C/L verbunden, S statisch", s => Z().ipv6Route(s))]}),
     W("mac", "MAC configuration", "MAC-Adressen", {nur: istSwitch, k: [
       S("address-table", "MAC forwarding table", "MAC-Tabelle: welche MAC an welchem Port", s => Z().macTabelle(s), {cr: true, k: [
         S("dynamic", "dynamic entry type", "nur gelernte Einträge", s => Z().macTabelle(s, true)),
@@ -728,8 +728,16 @@ CLI.baeumeBauen = function(){
                     P("IF", "if", "aus", "", "", {arten: ["phys", "sub"], cr: true, k: [IPN("nh", "Forwarding router's address", "Next Hop", {cr: true, k: [AD]}), AD]})];
           }})]})]}),
     ]}),
-    W("ipv6", "IPv6 configuration subcommands", "IPv6 (Pilot: ein Link, kein Routing)", {nur: istRouter, k: [
-      W("unicast-routing", "Enable unicast routing", "IPv6 weiterleiten (Pilot: nur Flag und show)", {f: ipv6Routing})]}),
+    W("ipv6", "IPv6 configuration subcommands", "IPv6: Weiterleitung, statische Routen, Router Advertisements", {nur: istRouter, k: [
+      W("unicast-routing", "Enable unicast routing", "IPv6 weiterleiten (Voraussetzung für Routing und RA)", {f: ipv6Routing}),
+      W("route", "Establish static IPv6 routes", "statische IPv6-Route eintragen bzw. entfernen", {noCr: true, f: ipv6Route, k: [
+        P("X:X::X:X/P", "ip6", "netz6", "IPv6 destination prefix (e.g. 2001:db8:2::/64)", "Zielnetz mit Präfix", {cr: true, k: () => {
+          const AD = P("<1-255>", "zahl", "ad", "Distance metric for this route", "administrative Distanz (Standard 1)", {min: 1, max: 255});
+          return [P("X:X::X:X", "ip6adr", "nh", "Forwarding router's address", "Next Hop (IPv6-Adresse)", {cr: true, k: [AD]}),
+                  P("IF", "if", "aus", "", "", {arten: ["phys", "sub"], cr: true, k: [P("X:X::X:X", "ip6adr", "nh", "Next Hop", "Next Hop (IPv6-Adresse)", {cr: true, k: [AD]}), AD]})];
+        }})]}),
+      W("nd", "IPv6 neighbor discovery", "Router Advertisements (SLAAC für die Hosts)", {k: [
+        W("ra", "Router Advertisement", "Router Advertisements an dieser Schnittstelle senden (SLAAC)", {f: ipv6Ra})]})]}),
     /* OSPFv2 (Architektur § 29.5): „router ospf <1-65535>“ öffnet den Modus config-router. */
     W("router", "Enable a routing process", "Routing-Protokoll konfigurieren (hier: OSPFv2)", {nur: istRouter, k: [
       W("ospf", "Open Shortest Path First (OSPF)", "OSPFv2-Prozess starten und bearbeiten", {k: [
@@ -803,10 +811,32 @@ CLI.baeumeBauen = function(){
       h.setzen(s, pf + ".ip", a.ip); h.setzen(s, pf + ".maske", a.maske); return "";
     });
   }
-  /* ---------- IPv6 (Architektur § 28.5) ----------
-     Der Pilot kennt eine statische Adresse je Schnittstelle und das Flag für Router. SLAAC/RA,
-     IPv6-Routing, ACL6 und DHCPv6 sind NICHT gebaut und werden ehrlich abgelehnt statt vorgetäuscht. */
+  /* ---------- IPv6 (Architektur § 28.5, § 34.2) ----------
+     Statische Adresse je Schnittstelle, Weiterleitungs-Flag, statische Routen und Router
+     Advertisements. DHCPv6, ACL6 und OSPFv3 sind NICHT gebaut und werden ehrlich abgelehnt. */
   function ipv6Routing(s, a){ h.setzen(s, "ipv6.unicastRouting", !a.no); return ""; }
+  function ipv6Route(s, a){
+    const n = a.netz6;
+    if (!n) return fehler("% Incomplete command.");
+    const netz = IP6.normal(n.adresse), praefix = n.praefix;
+    const g = s.netz.geraete[s.id];
+    const liste = Array.isArray(g && g.running.routen6) ? g.running.routen6.slice() : [];
+    const passt = r => r && IP6.gleich(r.netz, netz) && IP6.praefixZahl(r.praefix) === praefix;
+    if (a.no) {
+      const rest = liste.filter(r => !passt(r));
+      if (rest.length === liste.length) return fehler(`% IPv6 route ${netz}/${praefix} ist nicht konfiguriert.`);
+      h.setzen(s, "routen6", rest); return "";
+    }
+    if (!a.nh && !a.aus)
+      return fehler("% Incomplete command.", "Nach dem Zielnetz fehlt der Next Hop (Adresse) oder die Ausgangsschnittstelle.");
+    if (a.nh && IP6.linkLocal(a.nh))
+      return fehler(`% Next hop ${a.nh} ist eine Link-Local-Adresse.`,
+        "Statische Routen brauchen eine globale Next-Hop-Adresse oder die Ausgangsschnittstelle.");
+    const eintrag = {netz, praefix, nh: a.nh || null, aus: a.aus || null, ad: a.ad == null ? 1 : +a.ad};
+    const rest = liste.filter(r => !passt(r));
+    h.setzen(s, "routen6", [...rest, eintrag]); return "";
+  }
+  function ipv6Ra(s, a){ h.setzen(s, "ra.an", !a.no); return ""; }
   function ipv6Adresse(s, a){
     return jedeIf(s, (n, pf, k) => {
       const liste = Array.isArray(k.ip6) ? k.ip6.slice() : [];
@@ -834,9 +864,10 @@ CLI.baeumeBauen = function(){
       return "";
     });
   }
-  /* RA/SLAAC gehören nicht in den Piloten – der Befehl darf nicht als Erfolg durchgehen. */
-  const ipv6Auto = () => fehler("% „ipv6 address autoconfig“ ist im IPv6-Piloten nicht gebaut (RA/SLAAC folgt).",
-    "Statisch geht es schon: „ipv6 address 2001:db8:1::10/64“.");
+  /* SLAAC (§ 34.2): „ipv6 address autoconfig“ schaltet die Adressbildung aus Router Advertisements ein. */
+  function ipv6Auto(s, a){
+    return jedeIf(s, (n, pf) => { h.setzen(s, pf + ".ip6auto", !a.no); return ""; });
+  }
   function accessGroup(s, a){
     const feld = a.in ? "aclIn" : a.out ? "aclOut" : null;
     if (!feld) return fehler("% Incomplete command.");
@@ -967,7 +998,7 @@ CLI.baeumeBauen = function(){
     W("ipv6", "IPv6 interface subcommands", "IPv6-Adressen dieser Schnittstelle", {nur: nurL3, k: [
       W("address", "Configure IPv6 address on interface", "statische IPv6-Adresse mit Präfix setzen bzw. entfernen", {noCr: true, f: ipv6Adresse, k: [
         P("X:X::X:X/P", "ip6", "ip6", "IPv6 address (e.g. 2001:db8::1/64)", "Adresse mit Präfix, z. B. 2001:db8:1::10/64"),
-        W("autoconfig", "Obtain address using autoconfiguration", "SLAAC einschalten (im Piloten nicht gebaut)", {f: ipv6Auto})]})]}),
+        W("autoconfig", "Obtain address using autoconfiguration", "SLAAC einschalten: Adresse und Gateway aus Router Advertisements", {f: ipv6Auto})]})]}),
     noN(() => ifb.k),
     W("shutdown", "Shutdown the selected interface", "Schnittstelle abschalten (no shutdown = einschalten)", {f: shut}),
     /* Spanning Tree am Port (Architektur § 30.5) und EtherChannel. */

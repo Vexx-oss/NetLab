@@ -25,10 +25,11 @@ gruppe("Tickets", () => {
   /* Welle 2 · S4 (Architektur § 17.3): Die Stufen 5 und 6 waren mit 4/3 Tickets zu dünn;
      Ziel ist ≥10/≥8 mit echten Themen (Firewall/Log, DMZ, Port-Security, NAS/Sicherung, STP). */
   /* Welle 3 · S7 (Architektur § 17.5): Zielzahl des 2.1-Plans ist 76 Handtickets.
-     4.0: OSPF-Welle ergänzt zwei Handtickets (ospf-01/ospf-02) → 78. */
-  pruefe("genau 81 handgeschriebene Tickets (2.1-Plan §4 + OSPF/STP-Wellen) – S7-Ausbau in tickets-3-5.js", () => {
-    erwarte.gleich(DATEN.tickets.length, 81, "Handticket-Bestand");
-    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 81, "IDs bleiben eindeutig");
+     4.0: OSPF-Welle ergänzt zwei Handtickets (ospf-01/ospf-02) → 78. 4.1: WLAN-Lite ergänzt
+     wlan-03/wlan-04 → 83; 4.1: IPv6-Routing/SLAAC ergänzt ipv6-02/ipv6-03 → 85. */
+  pruefe("genau 85 handgeschriebene Tickets (2.1-Plan §4 + OSPF/STP/WLAN/IPv6-Wellen) – S7-Ausbau in tickets-3-5.js", () => {
+    erwarte.gleich(DATEN.tickets.length, 85, "Handticket-Bestand");
+    erwarte.gleich(new Set(DATEN.tickets.map(t => t.id)).size, 85, "IDs bleiben eindeutig");
   });
   pruefe("die drei S7-Tickets sind da, spielbar und tragen Lernziel, Quelle und Test", () => {
     const ids = ["storage-09", "storage-10", "storage-11"];
@@ -64,8 +65,9 @@ gruppe("Tickets", () => {
     erwarte.gleich(DATEN.skills.filter(s => s.stufe <= 5 && !da.has(s.id)).map(s => s.id), []);
   });
   pruefe("die vier Tickets der neuen Fertigkeiten (S6) sind da und tragen Arbeitsziele", () => {
-    /* Architektur § 17.1: IPv6/Betrieb/WLAN werden ohne Simulation geübt – über Handtickets mit
-       Arbeitsziel (notiz/tabelle/befehl/antwort), kein Injektor. tickets-3-0.js. */
+    /* Architektur § 17.1: IPv6/Betrieb und die WLAN-Grundlagen werden über Handtickets mit
+       Arbeitsziel (notiz/tabelle/befehl/antwort) geübt, ohne Injektor. tickets-3-0.js; WLAN-Lite
+       (SSID/VLAN/PSK) kam mit eigenen Tickets wlan-03/wlan-04 hinzu. */
     const ids = ["ipv6-01", "betrieb-01", "wlan-01", "wlan-02"];
     for (const id of ids) {
       const def = DATEN.tickets.find(t => t.id === id);
@@ -75,6 +77,18 @@ gruppe("Tickets", () => {
     }
     const r = Spiel.testlauf({ids});
     erwarte.gleich(r.filter(x => !x.bestanden).map(x => x.id), [], "S6-Tickets nicht durchspielbar");
+  });
+
+  /* Notebook ist ein Endgerät wie PC/Server/NAS (Architektur § 33): Spiel.HOSTTYPEN führt es,
+     damit Regressionsziele und generierte Tickets es als Host behandeln. */
+  pruefe("Notebook zählt als Host: HOSTTYPEN und Regression führen nb1 aus wlan-03", () => {
+    erwarte.gleich(Spiel.HOSTTYPEN.notebook, true, "Spiel.HOSTTYPEN.notebook");
+    const def = DATEN.tickets.find(t => t.id === "wlan-03");
+    erwarte.wahr(!!def, "wlan-03 fehlt");
+    if (!def) return;
+    const netz = def.netz(Zufall(1));
+    const paare = Spiel.regressionsPaare(def, netz);
+    erwarte.wahr(paare.some(p => p.von === "nb1" || p.nach === "nb1"), "nb1 kommt in den Regressionspaaren vor");
   });
 
   /* „Wirkung vor Grün": Ein Lehrtext zählt erst, wenn ein Auftrag seinen Grundcode wirklich auslöst.
@@ -89,11 +103,15 @@ gruppe("Tickets", () => {
          erreichbar (Injektoren schleife, route-fehlt, dienst-aus, fremder-dhcp).
        Kommt ein Code hinzu, wird dieser Test rot – dann fehlt entweder ein Auftrag oder ein Eintrag hier. */
     const simulationOhneAusgabe = ["STORM", "TTL_EXPIRED", "HOST_UNREACHABLE", "PORT_CLOSED", "DHCP_ROGUE_OFFER",
-      /* IPv6-Pilot (§ 28.4): eigener Test tests/ipv6-pilot.test.js; Handtickets folgen mit der IPv6-Welle. */
-      "IPV6_DISABLED", "NO_IP6", "NDP_NO_REPLY", "RA_MISSING", "NO_IP6_ROUTE",
+      /* IPv6-Pilot (§ 28.4): IPV6_DISABLED/NO_IP6/NDP_NO_REPLY haben noch kein Handticket;
+         RA_MISSING und NO_IP6_ROUTE löst die IPv6-Welle (ipv6-02/ipv6-03) und stehen deshalb nicht mehr hier. */
+      "IPV6_DISABLED", "NO_IP6", "NDP_NO_REPLY",
       /* OSPF/STP (§ 29/§ 30): eigene Tests der Welle; Handtickets folgen im selben Squad. */
       "OSPF_NEIGHBOR_DOWN", "OSPF_AREA_MISMATCH", "OSPF_MTU_MISMATCH", "OSPF_PASSIVE",
-      "STP_BLOCKED", "STP_ROOT_MISMATCH", "BPDU_GUARD", "ETHERCHANNEL_DOWN"];
+      "STP_BLOCKED", "STP_ROOT_MISMATCH", "BPDU_GUARD", "ETHERCHANNEL_DOWN",
+      /* WLAN-Lite (§ 33): wlan-03 löst WLAN_AUTH aus (PSK falsch); SSID und VLAN bleiben
+         den generierten Fällen vorbehalten. */
+      "WLAN_SSID", "WLAN_VLAN"];
     const erreicht = {};
     for (const def of DATEN.tickets) {
       let netz; try { netz = def.netz(Zufall(1)); } catch (e) { continue; }

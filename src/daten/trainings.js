@@ -556,4 +556,17 @@ DATEN.trainings = [
      "Den Port mit `shutdown` und `no shutdown` zurücksetzen und den Status erneut prüfen.",
      "Mit einem Ping über den Uplink messen, ob der Weg wieder steht, und die Konfiguration speichern."],
    quelle: "Fragen – Netzwerke planen · IEEE 802.1D · Cisco Catalyst Software Configuration Guide: Configuring Spanning Tree Protocol (root primary, PortFast, BPDU Guard, Root Guard)"},
+  /* WLAN-Lite (Architektur § 33): Die Gast-SSID steht im Firmen-VLAN. Die Instanz kommt aus dem
+     Injektor „wlan-gast-acl-fehlt“ (lab.wlan, Vorlage wlan); geübt wird die Kette SSID → VLAN →
+     Gäste-Regel am Router. Funkphysik, 802.1X und Roaming bleiben bewusst außen vor (§ 33.1). */
+  {id: "tr-wlan-gast-vlan", titel: "Gast-WLAN kommt an die Firmendaten", skill: "lab.wlan", injektor: "wlan-gast-acl-fehlt", geraet: "alle",
+   art: "stoerung", minuten: 9, geruest: true, niveau: "AP1",
+   beschreibung: "Das Gäste-WLAN funktioniert, aber ein Gast kam an eine Freigabe im Firmennetz. Du prüfst die Kette vom Notebook über die SSID und ihr VLAN bis zum Router: Fehlt am Gäste-Gateway die ACL, ist das Gastnetz nur ein anderes VLAN – ohne Trennung. Die konkreten Werte stehen im Auftrag.",
+   tipp: "Die Trennung der Gäste macht nicht das WLAN, sondern die Regel am Router. Prüf am Gäste-Subinterface, ob die ACL eingehend noch hängt.",
+   schritte: ["Am Notebook die SSID und die PSK ablesen (Inspektor, Reiter WLAN).",
+     "Am Access Point die SSID-Liste öffnen: In welchem VLAN steht die Gast-SSID?",
+     "Am Router prüfen, welches Subinterface das Gäste-VLAN trägt und ob dort eine ACL eingehend hängt.",
+     "Die Gäste-ACL wieder auf das Gäste-Subinterface anwenden (ip access-group GAST in).",
+     "Vom Gast-Laptop den Server (muss scheitern) und das Internet (muss gehen) prüfen; Konfiguration speichern."],
+   quelle: "IEEE 802.1Q (VLAN-Tagging) · IEEE 802.11 (WLAN, CSMA/CA) · BSI IT-Grundschutz-Kompendium, NET.2.1 WLAN-Betrieb"},
 ];

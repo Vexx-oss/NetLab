@@ -42,7 +42,7 @@ METHODE (jede Zahl hat eine Messung, keine ist getippt)
   * Klassenraum-Codec: Anzahl der eingefrorenen Auftrags-IDs aus dem Literal TABELLE_AUFTRAEGE
     in src/spiel/klassenraum.js (Architektur § 17.9); Trainings-Fertigkeiten aus DATEN.trainings.
   * Bekannte, begruendete Ausnahmen: statische, im Vertrag begruendete Liste (Architektur § 17.1:
-    kein Training fuer lab.ipv6/lab.wlan; § 17.9: 58 von 76 Handtickets per Code; WLAN-Quellen).
+    kein Training fuer lab.ipv6; § 17.9: 58 eingefrorene v1-Codes, v2 adressiert alle; WLAN-Quellen).
     Der Pruefmodus prueft, dass ihre Bedingungen noch gelten, und macht sie sonst rot.
   * Tote relative Verweise: dieselbe Pruefung wie tools/repo-verweise-flicken.py (alle ](...)-Ziele
     ausser http(s)/mailto/#/C:/dsh:, URL-dekodiert gegen den Dateibaum), ueber alle versionierten und
@@ -131,19 +131,18 @@ KODEX_TABELLE = re.compile(r"const TABELLE_AUFTRAEGE\s*=\s*\[(.*?)\]", re.S)
 AUSNAHMEN = [
     (
         "Trainings",
-        "lab.ipv6, lab.wlan",
-        "Kein Training fuer diese beiden Fertigkeiten: IPv6 wird im 4.0-Piloten nur auf EINEM Link "
-        "ausgefuehrt (Adresse, NDP, Ping6); Routing, SLAAC/RA und DHCPv6 fehlen. WLAN wird gar nicht "
-        "paketweise simuliert (Architektur § 17.1 und § 28; der 2.1-Plan D4 erlaubt namentliche "
-        "Ausnahmen). Geuebt wird inhaltlich ueber Handticket mit Arbeitsziel, Minis, Wiki, Lehrtext "
-        "und Hilfe — nicht ueber ein Training.",
+        "lab.ipv6",
+        "Kein Training fuer IPv6: Seit 4.1 sind Routing und SLAAC gebaut, aber es gibt noch keinen "
+        "IPv6-Injektor, der eine Trainingsinstanz bauen koennte (Architektur § 34.3). Geuebt wird "
+        "inhaltlich ueber Handtickets mit Arbeitsziel, Minis, Wiki, Lehrtext und Hilfe — nicht ueber "
+        "ein Training. WLAN-Lite hat seit 4.1 ein Training und steht deshalb nicht mehr hier.",
     ),
     (
         "Klassenraum-Codec",
-        "58 von 76 Handtickets",
-        "Der Auftrags-Codec hat 6 Bit (0..63). TABELLE_AUFTRAEGE bleibt deshalb bei 58 eingefrorenen "
-        "IDs; die neuen 2.1-Handtickets sind nicht klassenraum-adressierbar (Architektur § 17.9). "
-        "Alte Codes bleiben gueltig, weil die Tabelle ein Literal ist; der Formatwechsel kommt erst 3.1.",
+        "58 eingefrorene v1-Codes",
+        "Der v1-Auftragscode hat 6 Bit (0..63); TABELLE_AUFTRAEGE bleibt deshalb bei 58 eingefrorenen "
+        "IDs (Architektur § 17.9). Seit 4.1 adressiert der v2-Code (NL2-XXXX-XXXX, § 35) mit 12 Bit "
+        "alle Handtickets. Alte v1-Codes bleiben byte-gleich gueltig, weil die Tabelle ein Literal ist.",
     ),
     (
         "Quellen",
@@ -730,16 +729,15 @@ def stand_text(z: dict) -> str:
     teile.append("")
     skills = z["inhalte"].get("trainingsSkills") or []
     ohne_training = ", ".join(
-        f"{code(s)}: {skills.count(s)}" for s in ("lab.ipv6", "lab.wlan")
+        f"{code(s)}: {skills.count(s)}" for s in ("lab.ipv6",)
     )
     codec_n = z.get("codec", {}).get("auftraege")
     tickets = z["inhalte"].get("tickets")
     teile.append("**Gegenprobe (gemessen in diesem Lauf):**")
     teile.append("")
     teile.append(
-        f"- Trainings fuer {code('lab.ipv6')} und {code('lab.wlan')}: **{ohne_training}** — die"
+        f"- Trainings fuer {code('lab.ipv6')}: **{ohne_training}** — die Ausnahme gilt also."
     )
-    teile.append("  Ausnahme gilt also.")
     if isinstance(codec_n, int) and isinstance(tickets, int):
         teile.append(
             f"- Klassenraum-Codec: **{codec_n}** eingefrorene Auftrags-IDs (Literal, § 17.9),"
@@ -936,7 +934,7 @@ def pruefe_ausnahmen(z: dict) -> list[str]:
     print()
     print("Bekannte, begruendete Ausnahmen:")
     skills = z["inhalte"].get("trainingsSkills") or []
-    for skill in ("lab.ipv6", "lab.wlan"):
+    for skill in ("lab.ipv6",):
         n = skills.count(skill)
         if n:
             fehler.append(

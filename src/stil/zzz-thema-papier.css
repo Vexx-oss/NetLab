@@ -295,14 +295,6 @@ html[data-theme="papier"] .hb-zeile.fertig i{background:var(--ink); box-shadow:n
 html[data-theme="papier"] .hb-zeile.fertig{color:var(--ink)}
 html[data-theme="papier"] .hb-zeile b{font:700 var(--fs-3)/1.3 var(--body)}
 html[data-theme="papier"] .hb-zeile small{font:600 var(--fs-1)/1 var(--mono); letter-spacing:.06em; color:var(--faint)}
-html[data-theme="papier"] .hb-sz{border-top:1px solid var(--line); padding:9px 0}
-html[data-theme="papier"] .hb-sz time{font:600 var(--fs-1)/1 var(--mono); letter-spacing:.06em; color:var(--faint)}
-html[data-theme="papier"] .hb-sz b{font:700 var(--fs-3)/1.3 var(--body)}
-html[data-theme="papier"] .hb-sz small{font-size:var(--fs-2)}
-html[data-theme="papier"] .hb-sz em{font:600 var(--fs-1)/1 var(--mono); letter-spacing:.06em; color:var(--accent)}
-html[data-theme="papier"] .hb-klasse{gap:12px}
-html[data-theme="papier"] .hb-klasse-zeile .knopf{height:42px}
-html[data-theme="papier"] .hb-klasse-zeile small{color:var(--faint); font-size:var(--fs-2)}
 
 /* Lagebild */
 html[data-theme="papier"] .hb-lage{background:var(--panel)}
@@ -648,7 +640,7 @@ html[data-theme="papier"] .ansicht .hb-panel-titel{
   text-transform:none;
 }
 
-html[data-theme="papier"] .ansicht :is(.hb-kicker,.hb-serie,.hb-sz time,.hb-sz em){
+html[data-theme="papier"] .ansicht :is(.hb-kicker,.hb-serie){
   text-transform:none;
   letter-spacing:.04em;
   font-family:var(--body);
@@ -701,13 +693,13 @@ html[data-theme="papier"] .ansicht .hb-seite :is(.hb-hero h1, .hb-karte h3, .hb-
 html[data-theme="papier"] .ansicht .hb-seite :is(.hb-hero-lead, .hb-hero-kunde, .hb-hero-meta, .hb-hero-meta span){
   color:var(--muted);
 }
-html[data-theme="papier"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
+html[data-theme="papier"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.primaer, .knopf-haupt, .knopf.primaer .knopf){
   background:var(--accent);
   background-image:none;
   color:var(--accent-ink);
   border-color:color-mix(in srgb, var(--accent) 78%, var(--line));
 }
-html[data-theme="papier"] .ansicht .hb-seite :is(.hb-aktionen, .hb-klasse-zeile) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
+html[data-theme="papier"] .ansicht .hb-seite :is(.hb-aktionen) :is(.knopf.geist, .knopf:not(.primaer):not(.knopf-haupt)){
   color:var(--ink);
   border-color:var(--line-2);
 }
