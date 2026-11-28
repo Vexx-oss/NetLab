@@ -54,6 +54,9 @@ def finde_browser() -> str | None:
 
 
 def finde_seite() -> Path | None:
+    if len(sys.argv) > 1:
+        ziel = Path(sys.argv[1]).resolve()
+        return ziel if ziel.is_file() else None
     for name in ("docs/index.html", "web/index.html"):
         pfad = HIER / name
         if pfad.is_file():

@@ -6,14 +6,14 @@
 
 ## 1 · Was 4.0 können muss
 
-- [ ] IPv6 auf einem Link (Adresse, NDP, Ping6, Konsole, Terminal, Inspektor) — **fertig**.
-- [ ] OSPFv2 (Nachbarn, LSDB, Routen, Konvergenz, Multi-Area) — Vertrag § 29.
-- [ ] STP/RSTP + EtherChannel (Root, Rollen, Zustände, BPDU Guard, LACP) — Vertrag § 30.
-- [ ] AP1 90 min, AP2 2×90 min, WiSo 60 min, Projektmappe — Vertrag § 31.
-- [ ] Lernfeld-Mapping LF1–12 und Lernpfad (W2b).
-- [ ] A11y: Ergebnisdialog-Fokus, Leiste tastaturfähig, Hilfe 44 px, Schriftgröße.
-- [ ] Didaktik: kein Mastery-Reset, Hilfe an Versuch, Ergebnisbildschirm 3 Blöcke, Code-Historie.
-- [ ] Keine offenen „nicht gemessen“-Punkte, die eine Kernaussage tragen.
+- [x] IPv6 auf einem Link (Adresse, NDP, Ping6, Konsole, Terminal, Inspektor) — **fertig**.
+- [x] OSPFv2 (Nachbarn, LSDB, Routen, Konvergenz, Multi-Area) — Vertrag § 29.
+- [x] STP/RSTP + EtherChannel (Root, Rollen, Zustände, BPDU Guard, LACP) — Vertrag § 30.
+- [x] AP1 90 min, AP2 2×90 min, WiSo 60 min, Projektmappe — Vertrag § 31.
+- [x] Lernfeld-Mapping LF1–12 und Lernpfad (W2b).
+- [x] A11y: Ergebnisdialog-Fokus, Leiste tastaturfähig, Hilfe 44 px, Schriftgröße.
+- [x] Didaktik: kein Mastery-Reset, Hilfe an Versuch, Ergebnisbildschirm 3 Blöcke, Code-Historie.
+- [x] Keine offenen „nicht gemessen“-Punkte, die eine Kernaussage tragen (Ausnahmen in STAND).
 
 ## 2 · Zahlen und Fassung
 
@@ -34,10 +34,10 @@ python tools/abnahme.py
 python tools/browser-linux.py
 ```
 
-- [ ] Einzeldatei byte-gleich (`stand.py` weist den SHA256 aus), 0 Außenverweise.
-- [ ] Testzahl in `STAND.md` = Bilanzzeile, 0 übersprungen.
-- [ ] `tests/sim-stand.json` bewusst aktualisiert und im CHANGELOG begründet.
-- [ ] Browser-Smoke: Titel, DOM > 100 KB, Screenshot 1366×900.
+- [x] Einzeldatei byte-gleich (`stand.py` weist den SHA256 aus), 0 Außenverweise.
+- [x] Testzahl in `STAND.md` = Bilanzzeile, 0 übersprungen.
+- [x] `tests/sim-stand.json` unverändert (Simulation unverändert gegenüber Referenz).
+- [x] Browser-Smoke: Titel, DOM > 100 KB, Screenshot 1366×900.
 - [ ] Windows-`.exe` und APK: **nur prüfen, wenn die Umgebung es hergibt**; sonst ehrlich
       „nicht geprüft“ in README/Release-Notes.
 

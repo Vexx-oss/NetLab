@@ -9,7 +9,7 @@ Zweig: `ausbau-1.2` (Standardzweig). Tags: `endversion-1.0`, `v1.1`, `v1.2.0`–
 
 ---
 
-## 4.0.0 — W0 Fundament und IPv6-Pilot (in Arbeit, 2026-11-28)
+## 4.0.0 — Prüfungsreif: IPv6, OSPF, STP, AP1/AP2, Lehrplan (2026-11-28)
 
 **Was diese Fassung wird.** NetLab wird vom IPv4-Störungssimulator zum prüfungsreifen Lernlabor:
 CCNA-Kern (IPv6, OSPF, STP/EtherChannel), FISI-Prüfungsformate (AP1/AP2, WiSo, Projektmappe) und
@@ -53,9 +53,17 @@ und höchstens um einen Kasten zurück; die Sprossen 4–6 öffnen erst nach ein
 (zentral in `Spiel.hilfe`, nicht nur in der Oberfläche). Der Ergebnisbildschirm hat drei Blöcke,
 „Meine Ergebnisse“ hält den Code fest.
 
-**Ehrliche Grenzen.** Die Einzeldatei und die Doku-Seiten werden erst am Ende der Welle neu gebaut;
-bis dahin beschreibt `STAND.md` den Quellstand, nicht die veröffentlichte Seite. Der Windows-Build
-und die `.exe` wurden in dieser Sitzung nicht geprüft. OSPF ist auf Single-Area genau, Multi-Area
+**STP/RSTP und EtherChannel (Vertrag § 30).** Switches tauschen BPDUs, wählen eine Root Bridge,
+bilden Root-/Designated-/Blocked-Ports und halten eine Schleife an, statt sie im Sturm enden zu
+lassen. `spanning-tree mode pvst|rapid-pvst`, Priorität, PortFast, BPDU Guard und Root Guard sind
+in der Konsole; `channel-group … mode active|passive|on` bündelt Links (LACP vereinfacht), ein
+Ausfall eines Mitglieds lässt das Bündel stehen. STP ist im Labor **standardmäßig aus**, damit der
+Sturm als Lernfall sichtbar bleibt; einschalten ist Teil des Tickets.
+
+**Ehrliche Grenzen.** Einzeldatei und Doku-Seiten sind gebaut und geprüft; die veröffentlichte
+Seite auf GitHub Pages ist in dieser Sitzung **nicht** aktualisiert (kein Push). Der Windows-Build
+und die `.exe` wurden nicht geprüft; die Android-APK ebenfalls nicht. WLAN wird weiterhin nur
+inhaltlich geübt, IPv6 nur auf einem Link; der Klassenraum-Codec adressiert 58 von 81 Handtickets. OSPF ist auf Single-Area genau, Multi-Area
 vereinfacht (keine Summary-LSAs); DR/BDR und periodische Hellos sind vereinfacht.
 
 ---

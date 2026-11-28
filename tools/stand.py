@@ -289,6 +289,15 @@ def messe_testlauf(node: str) -> dict:
             "FEHLER: die Zeile davon N uebersprungen fehlt im Testlauf. Sie kommt aus "
             "tests/harness.js; ohne sie ist die Zahl der uebersprungenen Tests nicht gemessen."
         )
+    if int(m.group(3) or 0) > 0:
+        # Bei einem roten Lauf die Testnamen sichtbar machen; sonst steht nur „1 rot“ im Stand
+        # und niemand weiß, welcher Test flackerte.
+        zeilen = aus.splitlines()
+        for i, z in enumerate(zeilen):
+            if "✗" in z:
+                print("ROT: " + z, file=sys.stderr)
+                for folge in zeilen[i + 1 : i + 4]:
+                    print("     " + folge, file=sys.stderr)
     return {
         "gruen": int(m.group(1)),
         "gesamt": int(m.group(2)),

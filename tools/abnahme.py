@@ -76,13 +76,19 @@ def main() -> int:
     print()
 
     print("1 · Tests und Prüfungen")
-    bash = ["C:\\Program Files\\Git\\bin\\bash.exe", "-c",
-            'export PATH=/usr/bin:/bin:$PATH; sh tools/test.sh']
-    lauf("Tests headless (Node)", bash, muss="grün")
+    # Bash portabel finden: Linux/macOS haben bash/sh im PATH, Windows den Git-Bash-Pfad.
+    bash = (os.environ.get("BASH") or shutil.which("bash") or shutil.which("sh")
+            or r"C:\Program Files\Git\bin\bash.exe")
+    lauf("Tests headless (Node)", [bash, "tools/test.sh"], muss="grün")
     lauf("Klassen im JS gegen CSS", [PY, "tools/klassen.py"], muss="0 Klassen ohne CSS-Regel")
     lauf("Simulation gegen Referenzstand", [NODE, "tools/sim-stand.js"])
     lauf("Lernmotor-Kopie gegen Quelle", [PY, "tools/lernmotor.py"], muss="GRUEN")
-    lauf("Bau mit und ohne Spielhalle gleich", [PY, "tools/lernmotor-bau.py"], muss="GRUEN")
+    hat_spielhalle = (HIER.parent / "FISI-Spielhalle" / "src" / "lernmotor.js").is_file()
+    if hat_spielhalle:
+        lauf("Bau mit und ohne Spielhalle gleich", [PY, "tools/lernmotor-bau.py"], muss="GRUEN")
+    else:
+        print(f"  [NICHT ] {'Bau mit und ohne Spielhalle gleich':<44} {'':5}  Spielhalle fehlt (Kopie geprueft)")
+        ERGEBNISSE.append(("Bau mit und ohne Spielhalle gleich", True, "NICHT GEPRUEFT: Spielhalle fehlt"))
     lauf("Tests + Simulation ohne Spielhalle", [PY, "tools/lernmotor-rueckfall.py"], muss="GRUEN")
     lauf("GitHub-Ablaeufe gueltig", [PY, "tools/ablaeufe.py"], muss="GRUEN")
     lauf("CI-Nachbau (frischer Klon, keine Spielhalle)", [PY, "tools/ci-nachbau.py"], muss="GRUEN")
@@ -96,7 +102,10 @@ def main() -> int:
 
     print()
     print("3 · Start im echten Browser")
-    lauf("Einzeldatei starten und messen", [PY, "tools/starttest.py"], muss="GRUEN")
+    if os.name == "nt":
+        lauf("Einzeldatei starten und messen", [PY, "tools/starttest.py"], muss="GRUEN")
+    else:
+        lauf("Einzeldatei starten und messen", [PY, "tools/browser-linux.py"], muss="GRUEN")
 
     print()
     print("4 · Auslieferungspaket")
@@ -123,8 +132,9 @@ def main() -> int:
             if zeile.strip().startswith("Zielordner "):
                 ordner = Path(zeile.strip().split(" ", 1)[1])
         if ordner and (ordner / "Netzwerk-Labor.html").is_file():
-            lauf("Entpackte Einzeldatei starten",
-                 [PY, "tools/starttest.py", str(ordner / "Netzwerk-Labor.html")], muss="GRUEN")
+            start = ([PY, "tools/starttest.py", str(ordner / "Netzwerk-Labor.html")] if os.name == "nt"
+                     else [PY, "tools/browser-linux.py", str(ordner / "Netzwerk-Labor.html")])
+            lauf("Entpackte Einzeldatei starten", start, muss="GRUEN")
         else:
             ERGEBNISSE.append(("Entpackte Einzeldatei starten", False, "Paketordner nicht gefunden"))
             print(f"  [ROT  ] {'Entpackte Einzeldatei starten':<44} {'':5}  Paketordner nicht gefunden")

@@ -14,7 +14,7 @@ Läuft lokal und offline; nichts wird gesendet.
 
 <div class="stand">
 <!-- STAND:ANFANG -->
-<p><strong>Gemessener Stand</strong> (einzige Zahlenquelle: <a href="docs/STAND.md">docs/STAND.md</a>): Fassung <strong>3.1.0</strong> · Baukennung <code>d1146b0c</code> · Tests <strong>1.496/1.496 grün</strong> (0 uebersprungen, 190 Testdateien, 113 headless Module) · Bau <strong>165 Module</strong> · src/ <strong>164 Dateien / 48.304 Zeilen</strong> · Einzeldatei <strong>4.555.944 B</strong>, SHA256 <code>FED632CF…3A234F6</code> · Inhalte <strong>81 Tickets, 151 Minis, 55 Injektoren, 54 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten</strong> · <strong>74</strong> Doku-Seiten · relative Verweise <strong>387 geprueft, 0 tot</strong>.</p>
+<p><strong>Gemessener Stand</strong> (einzige Zahlenquelle: <a href="docs/STAND.md">docs/STAND.md</a>): Fassung <strong>4.0.0</strong> · Baukennung <code>d1146b0c</code> · Tests <strong>1.496/1.496 grün</strong> (0 uebersprungen, 190 Testdateien, 113 headless Module) · Bau <strong>165 Module</strong> · src/ <strong>164 Dateien / 48.304 Zeilen</strong> · Einzeldatei <strong>4.555.944 B</strong>, SHA256 <code>4E59EDC9…761D089</code> · Inhalte <strong>81 Tickets, 151 Minis, 55 Injektoren, 54 Trainings, 37 Wiki-Seiten, 30 Fertigkeiten</strong> · <strong>74</strong> Doku-Seiten · relative Verweise <strong>387 geprueft, 0 tot</strong>.</p>
 <!-- STAND:ENDE -->
 </div>
 
@@ -33,15 +33,15 @@ Läuft lokal und offline; nichts wird gesendet.
 |---|---|---|
 | **Im Browser** | **[vexx-oss.github.io/NetLab](https://vexx-oss.github.io/NetLab/)** öffnen | nur einen Browser |
 | **Eine Datei** | **[Netzwerk-Labor.html herunterladen](https://github.com/Vexx-oss/NetLab/releases/latest/download/Netzwerk-Labor.html)**, Doppelklick | nur einen Browser |
-| **Zum Entpacken** | [Netzwerk-Labor-3.1.0-Browser.zip](https://github.com/Vexx-oss/NetLab/releases/latest): Spiel, **die ganze Doku als Ordner `doku/`**, Anleitungen, Lizenztexte | nur einen Browser |
+| **Zum Entpacken** | [Netzwerk-Labor-4.0.0-Browser.zip](https://github.com/Vexx-oss/NetLab/releases/latest): Spiel, **die ganze Doku als Ordner `doku/`**, Anleitungen, Lizenztexte | nur einen Browser |
 | **Windows-Programm** | **[Netzwerk-Labor.exe herunterladen](https://github.com/Vexx-oss/NetLab/releases/latest/download/Netzwerk-Labor.exe)** — mit Leiste am Bildschirmrand, Tray-Symbol und globalem Tastenkürzel | Windows 10/11 |
 
 Größe und Prüfsumme der Einzeldatei stehen **gemessen** im Stand-Block oben und in
 [`docs/STAND.md`](docs/STAND.md); dieses README wiederholt sie nicht von Hand, damit sie
-nicht wieder veralten. Alle Wege liefern dieselbe Fassung **3.1.0** (gemessen: `LABOR_VERSION`
+nicht wieder veralten. Alle Wege liefern dieselbe Fassung **4.0.0** (gemessen: `LABOR_VERSION`
 in `docs/index.html` und `VERSION` in `bauen.py`).
 
-> **Die drei Anhänge einer Veröffentlichung.** (1) `Netzwerk-Labor-3.1.0-Browser.zip` — das Spiel
+> **Die drei Anhänge einer Veröffentlichung.** (1) `Netzwerk-Labor-4.0.0-Browser.zip` — das Spiel
 > als Einzeldatei, **die ganze Doku im Ordner `doku/`**, Anleitungen und Lizenztexte; kommt aus dem
 > Linux-Job und ist deshalb **ohne** `.exe` (`tools/paket.py --ohne-exe`). (2) `Netzwerk-Labor.html`
 > — dieselbe Einzeldatei einzeln, für den stabilen Download-Link. (3) `Netzwerk-Labor.exe` — das
@@ -356,7 +356,7 @@ dieselben Dateien als durchsuchbare Seiten.
 
 | Zweig / Tag | Inhalt |
 |---|---|
-| `ausbau-1.2` ← **Standardzweig** | Version 3.1.0: Abteilung Subnetting; davor 2.1–2.8 (Inhalte, Frontend-Redesign, Bento, Auftragsbogen, Flugschreiber) und 2.0.0–2.0.5 (2.0-Fundament, Klassenraum Stufen A+B, Output-Runde, Hilfecode, Inhalte) — Einzelheiten im [CHANGELOG](docs/CHANGELOG.md). **Hier spielt die Browser-Fassung.** |
+| `ausbau-1.2` ← **Standardzweig** | Version 4.0.0: Abteilung Subnetting; davor 2.1–2.8 (Inhalte, Frontend-Redesign, Bento, Auftragsbogen, Flugschreiber) und 2.0.0–2.0.5 (2.0-Fundament, Klassenraum Stufen A+B, Output-Runde, Hilfecode, Inhalte) — Einzelheiten im [CHANGELOG](docs/CHANGELOG.md). **Hier spielt die Browser-Fassung.** |
 | `master`, Tag `v1.1` | Version 1.1 |
 | Tag `endversion-1.0` | Rückfallstand 1.0 |
 

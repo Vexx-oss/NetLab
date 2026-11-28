@@ -24,6 +24,8 @@ HIER = Path(__file__).resolve().parent.parent
 # es Git-Bash und ein portables Node. Beide werden hier aufgeloest und den Schritten
 # vorangestellt, damit der Nachbau dieselben Befehle fahren kann wie die Pruefung.
 GIT_BASH = Path(r"C:\Program Files\Git\bin\bash.exe")
+# Linux/macOS: bash/sh aus dem PATH; Windows: Git-Bash als Rückfall.
+BASH = (os.environ.get("BASH") or shutil.which("bash") or shutil.which("sh") or str(GIT_BASH))
 NODE_KANDIDATEN = [
     os.environ.get("NODE"),
     str(Path(os.environ.get("LOCALAPPDATA", "")) / "node-portable" / "node-v24.21.0-win-x64" / "node.exe"),
@@ -46,9 +48,9 @@ def befehl(teile: list[str]) -> list[str]:
     if teile[0] == "node":
         return [NODE] + teile[1:]
     if teile[0] == "sh":
-        if not GIT_BASH.is_file():
-            raise SystemExit(f"FEHLER: Git-Bash nicht gefunden: {GIT_BASH}")
-        return [str(GIT_BASH), "-c", "export PATH=/usr/bin:/bin:$PATH; " + " ".join(teile)]
+        if not Path(BASH).is_file():
+            raise SystemExit(f"FEHLER: keine Bash gefunden: {BASH}")
+        return [BASH, "-c", "export PATH=/usr/bin:/bin:$PATH; " + " ".join(teile)]
     if teile[0] == "python":
         return [sys.executable] + teile[1:]
     return teile
