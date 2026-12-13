@@ -1,19 +1,21 @@
 """Bilder fuer die Dokumentation aus Nachweise/ auswaehlen, verkleinern, benennen.
 
-Warum ein eigenes Werkzeug statt "Bild rueberkopieren": Die Bilder in `Nachweise/` sind
-Beweismittel der Abnahmen (141 Stueck, 22 MB) und liegen bewusst nicht im Git. Fuer die
-README braucht es wenige, kleine, dauerhaft stabile Bilder. Dieses Werkzeug legt sie nach
-`docs/bilder/` und schreibt `docs/bilder/HERKUNFT.md` — welches Bild aus welcher
-Nachweis-Datei stammt, mit Pruefsumme. Damit ist jedes Bild in der Doku nachpruefbar und
-keine Angabe steht ohne Beleg da.
+Warum ein eigenes Werkzeug statt "Bild rueberkopieren": Die Aufnahmen unter `Nachweise/` sind
+Beweismittel und liegen bewusst nicht im Git. Fuer die README braucht es wenige, kleine, dauerhaft
+stabile Bilder. Dieses Werkzeug legt sie nach `docs/bilder/` und schreibt `docs/bilder/HERKUNFT.md`
+— welches Bild aus welcher Nachweis-Datei stammt, mit Pruefsumme. Damit ist jedes Bild in der Doku
+nachpruefbar und keine Angabe steht ohne Beleg da.
 
-Bilder werden NICHT beschnitten oder retuschiert, nur auf Breite skaliert und als JPEG
-gespeichert (deutlich kleiner als PNG bei Fotos von Oberflaechen). Die Bilder zeigen
-Version 3.1.0 — das steht auch so in der HERKUNFT.md.
+Bilder werden NICHT beschnitten oder retuschiert, nur auf Breite skaliert und als JPEG gespeichert
+(deutlich kleiner als PNG bei Fotos von Oberflaechen). Die Quellen der 4.1.1-Runde entstehen mit
+`tools/bilder-neu.py` (Chromium headless, 1440 × 950, Theme hell, fester Beispielspielstand);
+sie sind bereits 1440 px breit und werden daher nur umgewandelt. Die Bilder zeigen Version 4.1.1 —
+das steht auch so in der HERKUNFT.md.
 
 Aufruf: python tools/bilder.py            (baut docs/bilder/ neu)
         python tools/bilder.py --pruefen  (nur pruefen, ob alles da und unveraendert ist)
 """
+
 import argparse
 import hashlib
 import re
@@ -28,45 +30,54 @@ ZIEL = HIER / "docs" / "bilder"
 
 # (Zieldatei, Quelle in Nachweise/, Breite, Bildunterschrift)
 AUSWAHL = [
-    ("topologie-3.1.0.jpg", "3.1/sicht/doku/topologie.png", 1440,
-     "Lagebild im offiziellen 3.1.0-Bau (Theme hell): Geraete, gerade Kabel und VLAN-Zonen mit Adressschildern"),
-    ("einstieg-3.1.0.jpg", "3.1/sicht/doku/einstieg.png", 1440,
-     "Der Einstieg: die Heute-Karte mit dem ersten Auftrag „Kasse ohne Netz“"),
-    ("konsole-3.1.0.jpg", "3.1/sicht/doku/konsole.png", 1440,
-     "IOS-Konsole im Labor: Schnittstellen und VLANs pruefen"),
-    ("simulation-3.1.0.jpg", "3.1/sicht/doku/simulation.png", 1440,
-     "Der Flugschreiber: Ereignisse mit Grund, Filter und Schritt fuer Schritt"),
-    ("kompetenzkarte-3.1.0.jpg", "3.1/sicht/doku/kompetenzkarte.png", 1440,
-     "Lernstand: Kompetenzkarte, Fehlerheft und Stufen"),
-    ("ergebnis-3.1.0.jpg", "3.1/sicht/doku/ergebnis.png", 1440,
-     "Abnahme bestanden: Sterne, Lohn, Abzeichen und Merke-Kasten"),
-    ("postfach-3.1.0.jpg", "3.1/sicht/doku/postfach.png", 1440,
+    ("topologie-4.1.1.jpg", "4.1.1/sicht/doku/topologie.png", 1440,
+     "Lagebild im offiziellen 4.1.1-Bau (Theme hell): Geraete, Kabel, VLAN-Zone um den Switch und Adressschilder"),
+    ("einstieg-4.1.1.jpg", "4.1.1/sicht/doku/einstieg.png", 1440,
+     "Der Einstieg: die Heute-Karte mit dem ersten Auftrag „Kasse ohne Netz“ und dem Knopf „Annehmen“"),
+    ("konsole-4.1.1.jpg", "4.1.1/sicht/doku/konsole.png", 1440,
+     "Geraetekonsole (IOS-aehnlich) am Router R-Salon: Vorlagen, Prompt und Hilfezeile"),
+    ("simulation-4.1.1.jpg", "4.1.1/sicht/doku/simulation.png", 1440,
+     "Der Flugschreiber: erster Fehler mit Grund, Ereignisliste und Schritt fuer Schritt"),
+    ("kompetenzkarte-4.1.1.jpg", "4.1.1/sicht/doku/kompetenzkarte.png", 1440,
+     "Lernstand: Pruefungsreife, naechster Schritt und Kompetenzkarte (Stufe 1)"),
+    ("ergebnis-4.1.1.jpg", "4.1.1/sicht/doku/ergebnis.png", 1440,
+     "Abnahme bestanden: fuenf Sterne, Lohn, Ruf, Merke-Kasten und der Weg (Abzeichen unter „Mehr“)"),
+    ("postfach-4.1.1.jpg", "4.1.1/sicht/doku/postfach.png", 1440,
      "Postfach als Datentafel: Auftraege, Kunde, Form/Dauer/Lohn und Brief"),
-    ("hilfe-3.1.0.jpg", "3.1/sicht/doku/hilfe.png", 1440,
-     "Die Hilfeleiter: naechste Diagnose vorschlagen, Fehler kostet nichts"),
-    ("klassenraum-3.1.0.jpg", "3.1/sicht/doku/klassenraum.png", 1440,
-     "Klassenraum-Lehrersicht: Code ansagen, Ampel, anonyme Diagnose und Abgabe"),
-    ("subnetting-3.1.0.jpg", "3.1/sicht/doku/subnetting.png", 1440,
-     "Abteilung Subnetting: Lehrpfad, Werkzeuge und Uebungsrunde"),
-    ("auftragsbogen-3.1.0.jpg", "3.1/sicht/doku/auftragsbogen.png", 1440,
-     "Der Auftragsbogen begleitet den Auftrag (Runde 5)"),
+    ("hilfe-4.1.1.jpg", "4.1.1/sicht/doku/hilfe.png", 1440,
+     "Die Hilfeleiter auf Sprosse 2: naechste Diagnose vorschlagen, Senior fragen kostet nichts"),
+    ("klassenraum-4.1.1.jpg", "4.1.1/sicht/doku/klassenraum.png", 1440,
+     "Klassenraum-Lehrersicht: Auftrag waehlen, Code anzeigen, Ampel, anonyme Diagnose und Abgabe"),
+    ("subnetting-4.1.1.jpg", "4.1.1/sicht/doku/subnetting.png", 1440,
+     "Abteilung Subnetting: Lehrpfad, Werkzeuge und Uebungen"),
+    ("auftragsbogen-4.1.1.jpg", "4.1.1/sicht/doku/auftragsbogen.png", 1440,
+     "Der Auftragsbogen begleitet den Auftrag: Brief, Ziele und Plan"),
 ]
 
-# Der Kopf sagt „Fassung 1.1.0". Kommt eine neue Nachweis-Runde mit anderer Fassung,
+
+# Der Kopf sagt „Fassung X.Y.Z". Kommt eine neue Nachweis-Runde mit anderer Fassung,
 # hier eintragen — sonst behauptet die Doku eine Herkunft, die nicht mehr stimmt.
-FASSUNG_DER_BILDER = "3.1.0"
+FASSUNG_DER_BILDER = "4.1.1"
+# Tag der Aufnahme (tools/bilder-neu.py) — steht so in der HERKUNFT.md.
+AUFNAHME_TAG = "13.12.2026"
 
 QUELLTEXT_KOPF = """# Herkunft der Bilder
 
 Diese Bilder sind **Aufnahmen aus dem gebauten Programm** — gebaut aus dem offiziellen Stand {spiel}
-(`docs/index.html`, Baukennung und SHA256 stehen in `docs/STAND.md`), aufgenommen am 01.11.2026 mit
-`Nachweise/3.1/sicht/doku/` in Edge headless (1440 × 950, Theme hell), danach **nur auf Breite
-skaliert und als JPEG gespeichert**. Nicht beschnitten, nicht retuschiert. Quelldatei, Pruefsumme und
-Groesse stehen unten; die Originale liegen unter `Nachweise/` (nicht im Git).
+(`docs/index.html`, Baukennung und SHA256 stehen in `docs/STAND.md`), aufgenommen am {tag} mit
+`tools/bilder-neu.py` in Chromium headless (1440 × 950, Theme hell, fester Beispielspielstand),
+danach **nur als JPEG gespeichert** (die Quellen sind bereits 1440 px breit). Nicht beschnitten,
+nicht retuschiert. Quelldatei, Pruefsumme und Groesse stehen unten; die Originale liegen unter
+`Nachweise/` (nicht im Git), der Lauf steht in `Nachweise/4.1.1/sicht/doku/aufnahme.json`.
+
+Der Spielstand ist fester Teil der Aufnahme: Theme hell, Bewegung aus, die ersten beiden Auftraege
+mit den Seeds 11 und 12, die Ergebnisdauer auf 5:00 gesetzt. Zwei Laeufe am selben Tag ergaben
+byte-gleiche PNGs (SHA256 in `aufnahme.json`). Tagesinhalte des Spiels — die Nummer des Tagesraetsels
+und das Datum „Kunde seit“ — folgen weiter dem Kalender des Rechners.
 
 **Die Bilder zeigen die Fassung {fassung}.**
 
-Neu bauen: `python tools/bilder.py` (braucht die Aufnahmen unter `Nachweise/3.1/sicht/doku/`)
+Neu aufnehmen: `python tools/bilder-neu.py` · Neu bauen: `python tools/bilder.py`
 · Pruefen: `python tools/bilder.py --pruefen`
 """
 
@@ -82,7 +93,9 @@ def pruefen() -> int:
     if not ZIEL.is_dir() or not any(ZIEL.glob("*.jpg")):
         print(f"ROT: {ZIEL} fehlt oder enthaelt keine Bilder.")
         return 1
-    print(f"Bilder in {ZIEL.relative_to(HIER)}/  ({NACHWEISE.is_dir() and 'Nachweise vorhanden' or 'Nachweise liegen nicht vor'})")
+    print(
+        f"Bilder in {ZIEL.relative_to(HIER)}/  ({NACHWEISE.is_dir() and 'Nachweise vorhanden' or 'Nachweise liegen nicht vor'})"
+    )
     for name, rel, _, _ in AUSWAHL:
         ziel = ZIEL / name
         if not ziel.is_file():
@@ -91,19 +104,27 @@ def pruefen() -> int:
             continue
         sha = hashlib.sha256(ziel.read_bytes()).hexdigest()[:16]
         quelle_da = (NACHWEISE / rel).is_file()
-        print(f"  ok    {name:<24} {ziel.stat().st_size:>8,} B  {sha}…  Quelle: {'da' if quelle_da else 'nicht vor Ort'}")
+        print(
+            f"  ok    {name:<24} {ziel.stat().st_size:>8,} B  {sha}…  Quelle: {'da' if quelle_da else 'nicht vor Ort'}"
+        )
     if fehler:
         print("ROT: " + ", ".join(fehler))
         return 1
     print(f"GRUEN: alle {len(AUSWAHL)} Bilder vorhanden und zugeordnet.")
     if not NACHWEISE.is_dir():
-        print("      Neu bauen ginge nur mit den Nachweisen (tools/bilder.py ohne --pruefen).")
+        print(
+            "      Neu bauen ginge nur mit den Nachweisen (tools/bilder.py ohne --pruefen)."
+        )
     return 0
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Bilder fuer die Doku aus Nachweise/ bauen")
-    ap.add_argument("--pruefen", action="store_true", help="nur pruefen, nichts schreiben")
+    ap = argparse.ArgumentParser(
+        description="Bilder fuer die Doku aus Nachweise/ bauen"
+    )
+    ap.add_argument(
+        "--pruefen", action="store_true", help="nur pruefen, nichts schreiben"
+    )
     a = ap.parse_args()
 
     # Zuerst pruefen — das braucht weder Nachweise noch Pillow.
@@ -123,16 +144,26 @@ def main() -> int:
     try:
         from PIL import Image
     except ImportError:
-        raise SystemExit("FEHLER: Pillow fehlt. Ohne Pillow kann nicht skaliert werden.\n"
-                         "  Nur pruefen (ohne Pillow): python tools/bilder.py --pruefen")
+        raise SystemExit(
+            "FEHLER: Pillow fehlt. Ohne Pillow kann nicht skaliert werden.\n"
+            "  Nur pruefen (ohne Pillow): python tools/bilder.py --pruefen"
+        )
 
     ZIEL.mkdir(parents=True, exist_ok=True)
     # Fassung des Spiels aus bauen.py lesen - eine Quelle, kein zweiter Ort zum Pflegen.
-    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', (HIER / "bauen.py").read_text(encoding="utf-8"), re.M)
+    m = re.search(
+        r'^VERSION\s*=\s*"([^"]+)"',
+        (HIER / "bauen.py").read_text(encoding="utf-8"),
+        re.M,
+    )
     spiel = m.group(1) if m else "?"
-    kopf = QUELLTEXT_KOPF.format(fassung=FASSUNG_DER_BILDER, spiel=spiel)
-    zeilen = [kopf, "", "| Bild | aus Nachweise/ | Groesse | SHA256 (Bild) |",
-              "|---|---|---|---|"]
+    kopf = QUELLTEXT_KOPF.format(fassung=FASSUNG_DER_BILDER, spiel=spiel, tag=AUFNAHME_TAG)
+    zeilen = [
+        kopf,
+        "",
+        "| Bild | aus Nachweise/ | Groesse | SHA256 (Bild) |",
+        "|---|---|---|---|",
+    ]
     fehler, gesamt = [], 0
 
     for name, rel, breite, text in AUSWAHL:
@@ -152,7 +183,7 @@ def main() -> int:
         sha = hashlib.sha256(ziel.read_bytes()).hexdigest()
         roh = ziel.stat().st_size
         gesamt += roh
-        print(f"  {name:<24} {im.width}x{im.height}  {roh/1024:>7.1f} KB  <- {rel}")
+        print(f"  {name:<24} {im.width}x{im.height}  {roh / 1024:>7.1f} KB  <- {rel}")
         zeilen.append(f"| `{name}` | `{rel}` | {roh:,} B | {sha[:16]} |")
 
     zeilen += ["", "## Was auf welchem Bild zu sehen ist", ""]
@@ -160,10 +191,12 @@ def main() -> int:
         zeilen.append(f"- **`{name}`** — {text}")
 
     # newline="\n": im Repositorium gilt LF (.gitattributes), auch auf Windows.
-    (ZIEL / "HERKUNFT.md").write_text("\n".join(zeilen) + "\n", encoding="utf-8", newline="\n")
+    (ZIEL / "HERKUNFT.md").write_text(
+        "\n".join(zeilen) + "\n", encoding="utf-8", newline="\n"
+    )
     print()
     print(f"{len(AUSWAHL)} Bilder -> {ZIEL}")
-    print(f"  Summe {gesamt/1024:.0f} KB")
+    print(f"  Summe {gesamt / 1024:.0f} KB")
     print(f"  Herkunft -> {ZIEL / 'HERKUNFT.md'}")
 
     if fehler:

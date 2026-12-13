@@ -18,5 +18,14 @@
 *.apkg  binary
 *.pdf   binary
 *.base  binary
+# Auslieferungs- und Signaturdateien der Fassungen (sind per .gitignore draußen;
+# hier nur, damit kein Textfilter je eine davon anfasst)
+*.apk     binary
+*.idsig   binary
+*.jks     binary
+*.keystore binary
+*.AppImage binary
+*.deb     binary
+*.msi     binary
 # Schriften und Grafiken des Excalidraw-Werkzeugs (werden als Text geführt, aber nicht umgebrochen)
 *.excalidraw text eol=lf

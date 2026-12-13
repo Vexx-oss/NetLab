@@ -1,7 +1,7 @@
 ---
 tags: [FISI, Lernspiel, Architektur]
 erstellt: 2026-09-30
-status: verbindlicher Vertrag zwischen den Bausteinen (Stand Bau 30.09./01.10.2026)
+status: verbindlicher Vertrag zwischen den Bausteinen (Stand Bau 4.1.0, Baukennung df0013d9; nachgeführt 13.12.2026)
 ---
 
 # 🧱 Architektur – Netzwerk-Labor
@@ -12,7 +12,7 @@ Diese Notiz ist der **Vertrag** zwischen den Bausteinen. Wer ein Modul baut, hä
 
 ## 1 · Grundsätze
 
-- **Eigenes Desktop-Programm** (Tauri 2). Die Spielhalle bleibt unberührt; nur `lernmotor.js` wird zur Bauzeit aus `../FISI-Spielhalle/src/` eingebunden (Konzept § 8.3).
+- **Eigenes Desktop-Programm** (Tauri 2). Die Spielhalle bleibt unberührt; nur `lernmotor.js` wird zur Bauzeit eingebunden — seit 05.10.2026 als Kopie [`fremd/lernmotor.js`](../fremd/lernmotor.js) im Repo, damit das Projekt allein baubar ist; liegt `../FISI-Spielhalle/src/` daneben, hat sie Vorrang (Konzept § 8.3).
 - **Schlichtes JavaScript**, keine ES-Module, kein npm, kein Bundler. Jede Datei ist ein klassisches Skript. `bauen.py` hängt sie in fester Reihenfolge zusammen.
 - **Namensräume statt Globals-Wildwuchs.** Jede Schicht hat genau ein globales Objekt, das ihre _erste_ Datei anlegt, alle weiteren erweitern es:
 
@@ -41,13 +41,13 @@ Netzwerk-Labor/
   src/**/*.js          Reihenfolge in bauen.py (MODULE)
   shell/src-tauri/     Tauri-Projekt (frontendDist = ../../web)
   tests/               harness.js, run.js (Node), tests.html (Browser), *.test.js
-  tools/               messen.ps1, linux-bauen.sh, cdp.py (Test im echten Programm), klassen.py (Klassen ↔ CSS), rauch.py (Rauchtest der Oberfläche), kiosk.py (Vorführ-Fassung)
+  tools/               gate.sh (Merge-Queue), statik.py (statische Gates), seite.py (Doku-Seite), stand.py (Zahlenquelle), abnahme.py (DoD-Abnahme), einfach.py (Einzeldatei), browser-linux.py (Browser-Smoke), linux-bauen.sh (Linux-Pakete), cdp.py (Test im echten Programm), klassen.py (Klassen ↔ CSS), rauch.py (Rauchtest der Oberfläche), kiosk.py (Vorführ-Fassung); die alten PowerShell-Werkzeuge (messen.ps1) gelten nur für Windows
   web/                 Build-Ausgabe
 ```
 
 **Neue Datei?** In `bauen.py` in `MODULE` (bzw. `STILE`) an der richtigen Stelle eintragen, und – falls headless-fähig – in `tests/run.js` in `HEADLESS`. Eine Datei, die nicht in `MODULE` steht, existiert für das Programm nicht.
 
-Tests: `sh tools/test.sh [filter]` (Node 24 portabel; früher WSL). Testdateien nutzen `pruefe(name, fn)` und `erwarte`-Hilfen aus `tests/harness.js`. Die Tests laden `ui/` nicht – dafür gibt es `sh tools/test.sh --rauch`: Node-Tests, `tools/klassen.py` (muss 0 melden) und `tools/rauch.py` (jede Ansicht in 1366/960/720 px in Edge headless: Hauptaktion sichtbar und anklickbar, kein waagerechter Überlauf, keine JS-Fehler; `--exe` prüft das echte Programm).
+Tests: `sh tools/test.sh [filter]` (Node aus dem `PATH`; auf dem Entwicklungsrechner 26.13.1 — früher portables Node unter Windows, davor WSL). Testdateien nutzen `pruefe(name, fn)` und `erwarte`-Hilfen aus `tests/harness.js`. Die Tests laden `ui/` nicht – dafür gibt es `sh tools/test.sh --rauch`: Node-Tests, `tools/klassen.py` (muss 0 melden) und `tools/rauch.py` (jede Ansicht in 1366/960/720 px in einem headless-Chromium — Microsoft Edge, Google Chrome oder Chromium: Hauptaktion sichtbar und anklickbar, kein waagerechter Überlauf, keine JS-Fehler; `--exe` prüft das echte Programm).
 
 ## 3 · Kern (`kern/basis.js`, `kern/netz.js`)
 
@@ -1051,23 +1051,26 @@ steht fest und ist belegt: C1 in der Desktop-`.exe` (Rust), C2 als eigenständig
 Der Einbau von C1 ist **nicht** 3.0-Bestandteil: er braucht eine gemessene 2-Rechner-Umgebung
 (KLR-06 → 3.1). Ohne Server bleibt die Klasse arbeitsfähig (Codes eintippen).
 
-### 12.7 QR-Code (Stufe D) — **3.1**, im Produkt nicht gebaut
+### 12.7 QR-Code (Stufe D) — geplant für 3.1, bis 4.1 **nicht** gebaut
 
 Inhalt wäre **genau** der Auftragscode — kein Link, keine Adresse, kein Konto, damit jeder handelsübliche
 Scanner funktioniert; die Desktop-Fassung würde das Bild in Rust erzeugen und als Data-URI an die
 Oberfläche reichen. In der Browser-Fassung bleibt Abtippen der Normalfall. Der Wiki-Text darf keinen
-gebauten QR behaupten (VIS-04); die UI folgt erst nach dem JS-Port (KLR-07 → 3.1).
+gebauten QR behaupten (VIS-04); die UI war für 3.1 vorgesehen (KLR-07). **Stand 13.12.2026:** 3.1 und
+4.1 haben den QR-Code nicht gebracht — `src/ui/klassenraum.js` meldet in der Klassenraum-Ansicht
+ausdrücklich „Es gibt keinen Serverbetrieb … und keinen QR-Code“. Ein neuer Termin steht nicht fest;
+wer ihn baut, hält sich an den hier festgelegten Inhalt.
 
 ### 12.8 Grenzen (bewusst) und 3.0/3.1-Schnitt
 
-| Grenze                                                                                                                   | Festlegung                                                                                                                                                                  | Wo belegt                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Adressierbare Aufträge                                                                                                   | **58** von 76 Handtickets — der Auftragscode hat 6 Bit (0..63); die 2.1-Tickets sind nicht klassenraum-adressierbar, der Formatwechsel kommt erst **3.1** mit Migrationsweg | `src/spiel/klassenraum.js` TABELLE_AUFTRAEGE, `docs/STAND.md` Ausnahme „Klassenraum-Codec" |
-| Fertigkeiten                                                                                                             | 30 in `DATEN.skills`, davon 28 mit Injektor; `lab.ipv6`/`lab.wlan` stehen ehrlich auf `tauglich:false` (inhaltlich geübt, nicht paketweise simuliert)                       | TABELLE_SKILLS, § 17.1                                                                     |
-| Sitzungen (3.0.0)                                                                                                        | mehrere Sitzungen je Gerät, **eine aktiv**; keine still ersetzte Sitzung mit Ergebnissen (KLR-01a/b); Sitzungskennung 1..31, Plätze 0..31                                   | dieser Abschnitt, § 12.1/§ 12.2                                                            |
-| Kein Schutz gegen Abschreiben                                                                                            | wer den Code hat, hat den Auftrag — gewollt                                                                                                                                 | —                                                                                          |
-| Keine Identität, keine Zeit-/Sperrlogik, keine Serverpflicht, kein QR im Browser, keine Auswertung über die Ampel hinaus | 2.x/3.0                                                                                                                                                                     | D § 8                                                                                      |
-| 3.1                                                                                                                      | C1-Server, QR-UI, Codec-Formatwechsel mit Migration, Diagnose bleibt anonym (§ KLR-05 in `docs/entwicklung/Konzept – 3.0.md`)                                               | Konzept 3.0 §5                                                                             |
+| Grenze                                                                                                                   | Festlegung                                                                                                                                                                                               | Wo belegt                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Adressierbare Aufträge                                                                                                   | **58 eingefrorene v1-IDs** (`NL-XXXX-XX`, 6 Bit, 0..63) — seit **4.1** adressiert der v2-Codec (`NL2-XXXX-XXXX`, 12 Bit) **alle** Handtickets (derzeit 85); v1 bleibt byte-gleich gültig, § 35           | `src/spiel/klassenraum.js` TABELLE_AUFTRAEGE, `docs/STAND.md` Ausnahme „Klassenraum-Codec", § 35 |
+| Fertigkeiten                                                                                                             | 30 in `DATEN.skills`, davon 28 mit Injektor; `lab.ipv6`/`lab.wlan` stehen ehrlich auf `tauglich:false` (inhaltlich geübt, nicht paketweise simuliert)                                                    | TABELLE_SKILLS, § 17.1                                                                           |
+| Sitzungen (3.0.0)                                                                                                        | mehrere Sitzungen je Gerät, **eine aktiv**; keine still ersetzte Sitzung mit Ergebnissen (KLR-01a/b); Sitzungskennung 1..31, Plätze 0..31                                                                | dieser Abschnitt, § 12.1/§ 12.2                                                                  |
+| Kein Schutz gegen Abschreiben                                                                                            | wer den Code hat, hat den Auftrag — gewollt                                                                                                                                                              | —                                                                                                |
+| Keine Identität, keine Zeit-/Sperrlogik, keine Serverpflicht, kein QR im Browser, keine Auswertung über die Ampel hinaus | 2.x/3.0/4.1                                                                                                                                                                                              | D § 8                                                                                            |
+| 3.1 — Stand 13.12.2026                                                                                                   | **Codec-Formatwechsel mit Migration ist in 4.1 erfolgt** (§ 35, v1 bleibt gültig). **Nicht gebaut:** C1-Server, QR-UI (§ 12.7); Diagnose bleibt anonym (§ KLR-05 in `docs/entwicklung/Konzept – 3.0.md`) | Konzept 3.0 §5, § 35                                                                             |
 
 **Abgrenzung zu älteren Dokumenten.** `docs/entwicklung/Klassenraum/` A–D bleiben Protokolle; wo sie sich
 widersprechen, gilt dieser Abschnitt (Leitungsentscheidungen L1–L7 und O1 vom 09.10.2026). Insbesondere:
@@ -1171,7 +1174,7 @@ hier zuerst die Datenform.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Erzeuger      | `tools/stand.py` erzeugt `docs/STAND.md` und einen markierten Block in `README.md`; Quelle sind **Messungen** (Testlauf, Modulliste des Baus, Dateisystem ort), keine getippten Zahlen                                                                                                                                                                                   |
 | Blockmarker   | `<!-- STAND:ANFANG -->` … `<!-- STAND:ENDE -->`; Handarbeit in diesem Bereich wird überschrieben                                                                                                                                                                                                                                                                         |
-| Prüfmodus     | `python tools/stand.py --pruefen` vergleicht erzeugten Text mit den Dateien; Abweichung → Exit 1 mit betroffener Zeile                                                                                                                                                                                                                                                   |
+| Prüfmodus     | `python tools/stand.py --pruefen` vergleicht erzeugten Text mit den Dateien; Abweichung → Exit 1 mit betroffener Zeile. `--testlog <datei>` nimmt den Testlauf aus einem vorhandenen Protokoll (die CI läuft die Suite so nur einmal); rote oder unvollständige Protokolle werden abgelehnt.                                                                                                                                                                                                                                                   |
 | Pflichtfelder | Fassung, Baukennung, Tests (grün/gesamt/übersprungen), Testdateien, headless Module, Bau-Module, `src/`-Dateien und -Zeilen (Methode benannt), Einzeldatei Bytes + SHA256, Inhalte (Tickets, Minis, Injektoren, Trainings, Wiki-Seiten, Fertigkeiten), `docs/doku`-Seiten                                                                                                |
 | Geltung       | README, Liesmich, AGENTS, Bauen, SITZUNGSABSCHLUSS und CHANGELOG nennen diese Zahlen nur noch über `STAND.md`; historische Abschnitte bleiben unangetastet                                                                                                                                                                                                               |
 | R12-Messung   | Rohmessung `Nachweise/rauch/r12.json` (`rauch.py --r12`, je Breite × Ansicht, `gemessen:false` + Grund statt 0); verbindliche Datei `Nachweise/3.0/r12.json` (`ethos.py --dom --r12`); eine Zahlenquelle ist die Zeile „R12 Bedienelemente“ in `docs/STAND.md`; Norm = **gemessene Ratsche**: Anzahl Verstöße über der Grenze aus `tests/stil-stand.json`, Zuwachs = ROT |
@@ -1356,8 +1359,9 @@ Codes bleiben dadurch gültig, auch wenn neue Tickets an anderer Stelle der lebe
    (b) die Tabelle ist 58 lang und duplikatfrei, (c) alte Codes bleiben stabil (Beispielcodes für Index 55/56/57
    → `storage-01/02/03`), (d) Fertigkeitentabelle = 30, (e) die lebende `ticketReihe()` darf wachsen und wird
    nicht mit der Codec-Tabelle gleichgesetzt.
-5. Ehrliche Grenze: 3.1 muss vor dem Klassenraum-Feldtest das Format anheben — sonst sind nur 58 von 76 Aufträgen
-   per Code aufrufbar.
+5. Ehrliche Grenze: 3.1 sollte vor dem Klassenraum-Feldtest das Format anheben — sonst wären nur 58 von 76
+   Aufträgen per Code aufrufbar. **Nachgeführt 13.12.2026:** Der Wechsel kam mit **4.1** (§ 35); der v2-Codec
+   adressiert alle 85 Handtickets, die 58 v1-IDs bleiben unverändert gültig.
 
 ## 18 · Frontend-Redesign — Gestaltungsvertrag (29.10.2026) — verbindlicher Vertrag
 

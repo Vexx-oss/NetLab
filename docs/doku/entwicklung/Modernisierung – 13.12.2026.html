@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modernisierung – 13.12.2026 · Netzwerk-Labor</title>
+<meta name="description" content="Bericht der Sitzung, die das Repositorium auf den Stand 4.1.1 gebracht hat: veröffentlichen,.">
+<style>
+:root{--bg:#ffffff;--panel:#f5f7fa;--linie:#d7dde5;--text:#16202c;--leise:#5b6b7d;--akzent:#0b6ea8;--code:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#111823;--panel:#18212e;--linie:#2b3949;--text:#e6ecf5;--leise:#9fb0c4;--akzent:#63b8e8;--code:#1d2735}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--akzent)}
+.dk-kopf,.dk-fuss{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--linie)}
+.dk-fuss{border-bottom:0;border-top:1px solid var(--linie);color:var(--leise);font-size:14px;margin-top:32px}
+.dk-marke{font-weight:700;text-decoration:none;color:var(--text)}
+.dk-kopf a,.dk-fuss a{text-decoration:none}
+.dk-kopf a:hover,.dk-fuss a:hover{text-decoration:underline}
+.dk-innen{max-width:60rem;margin:0 auto;padding:24px 20px 0}
+.dk-toc{background:var(--panel);border:1px solid var(--linie);border-radius:10px;padding:12px 16px;margin:0 0 24px}
+.dk-toc p{margin:0 0 8px;font-weight:700;font-size:14px;color:var(--leise)}
+.dk-toc ul{margin:0;padding-left:20px}
+.dk-toc li{margin:2px 0}
+.dk-toc a{text-decoration:none}
+.dk-toc a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:24px 0 8px}
+h1{margin-top:0;font-size:30px}
+h2{font-size:24px;border-bottom:1px solid var(--linie);padding-bottom:6px}
+h3{font-size:19px}
+h4,h5,h6{font-size:16px}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:24px}
+li{margin:4px 0}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--linie);border-radius:10px;padding:12px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:14px}
+blockquote{margin:0 0 12px;padding:4px 16px;border-left:4px solid var(--akzent);background:var(--panel);border-radius:0 10px 10px 0}
+blockquote p:last-child{margin-bottom:0}
+hr{border:0;border-top:1px solid var(--linie);margin:24px 0}
+.dk-tabelle{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--linie);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+img{max-width:100%;height:auto}
+.dk-tot{border-bottom:1px dotted var(--leise);color:var(--leise);cursor:help}
+.dk-liste{display:grid;gap:12px;margin:16px 0 24px;padding:0;list-style:none}
+.dk-liste li{margin:0}
+.dk-karte{display:block;border:1px solid var(--linie);border-radius:10px;padding:12px 16px;background:var(--panel);text-decoration:none;color:var(--text)}
+.dk-karte:hover{border-color:var(--akzent)}
+.dk-karte b{display:block;margin-bottom:4px}
+.dk-karte span{color:var(--leise);font-size:14px}
+.dk-hinweis{color:var(--leise);font-size:14px}
+</style>
+</head>
+<body>
+<header class="dk-kopf">
+<a class="dk-marke" href="../index.html">Netzwerk-Labor · Doku</a>
+<span class="dk-hinweis">Modernisierung – 13.12.2026</span>
+<a href="../../index.html">Zum Spiel</a>
+<a href="https://vexx-oss.github.io/NetLab/">Online</a>
+</header>
+<main class="dk-innen">
+<nav class="dk-toc" aria-label="Inhalt">
+<p>Inhalt</p>
+<ul>
+<li><a href="#auftrag-und-umfang">Auftrag und Umfang</a></li>
+<li><a href="#was-geschehen-ist">Was geschehen ist</a></li>
+<li style="margin-left:16px"><a href="#1-veroffentlichung-4-0-und-4-1-waren-nie-online">1. Veröffentlichung (4.0 und 4.1 waren nie online)</a></li>
+<li style="margin-left:16px"><a href="#2-ci-github-actions">2. CI (GitHub Actions)</a></li>
+<li style="margin-left:16px"><a href="#3-tauri-hulle">3. Tauri-Hülle</a></li>
+<li style="margin-left:16px"><a href="#4-android-hulle">4. Android-Hülle</a></li>
+<li style="margin-left:16px"><a href="#5-doku">5. Doku</a></li>
+<li style="margin-left:16px"><a href="#6-repo-standard">6. Repo-Standard</a></li>
+<li><a href="#messungen-dieser-sitzung">Messungen dieser Sitzung</a></li>
+<li><a href="#ehrliche-grenzen">Ehrliche Grenzen</a></li>
+<li><a href="#offene-punkte">Offene Punkte</a></li>
+</ul>
+</nav><h1 id="modernisierung-13-12-2026">Modernisierung – 13.12.2026</h1>
+<p>Bericht der Sitzung, die das Repositorium auf den Stand 4.1.1 gebracht hat: veröffentlichen, aufräumen, Hüllen und CI aktualisieren. Zahlen (Tests, Module, Einzeldatei, Doku-Seiten) stehen ausschließlich in <a href="../STAND.html"><code>../STAND.md</code></a>; dieser Bericht nennt nur, was er belegen kann.</p>
+<h2 id="auftrag-und-umfang">Auftrag und Umfang</h2>
+<p>Der Nutzer hat eine <strong>komplette Modernisierung und Aktualisierung</strong> des Repositoriums freigegeben, ausdrücklich ohne Umbau der Spiellogik. Umfang (vom Nutzer so entschieden):</p>
+<ol><li><strong>Veröffentlichen</strong> — <code>ausbau-1.2</code>, Tags, GitHub-Release, Pages.</li><li><strong>Hygiene</strong> — CI, Doku, Repo-Standarddateien, GitHub-Profil.</li><li><strong>Stack</strong> — Tauri-Hülle und Android-Hülle aktualisieren.</li></ol>
+<p>Nicht im Umfang: die sechs offenen Punkte aus <a href="../entwicklung/ToDo%20%E2%80%93%204.2%20UX.html"><code>ToDo – 4.2 UX.md</code></a> und ein History-Rewrite des Repositoriums.</p>
+<p>Der Nutzer hat für diese Sitzung parallele Schreib-Agenten mit <strong>disjunkten Zonen</strong> freigegeben (neue Ausnahme <strong>A7</strong> in <a href="../AGENTS.html"><code>../../AGENTS.md</code></a>); Commits, Bau, Stand und Push hat der Integrator gemacht.</p>
+<h2 id="was-geschehen-ist">Was geschehen ist</h2>
+<h3 id="1-veroffentlichung-4-0-und-4-1-waren-nie-online">1. Veröffentlichung (4.0 und 4.1 waren nie online)</h3>
+<ul><li><code>ausbau-1.2</code> von <code>0d513fb</code> auf <code>ed7d6f6</code> gepusht (6 Commits, fast-forward), Tags <code>v4.0.0</code> und <code>v4.1.0</code> gesetzt und gepusht. Bis dahin zeigten Release und Pages <strong>3.1.0</strong>.</li><li>Pages-Lauf: grün; die Live-Seite lieferte danach den 4.1.0-Bau.</li><li>Der <strong>erste Release-Lauf brach ab</strong>: <code>android/LIESMICH.md</code> und der Manifest-Kommentar nannten noch <code>versionCode 30101</code> statt <code>40101</code>; der Fassungs-Konsistenztest ist dabei rot, und weil er vor dem Bau läuft, entstand <strong>kein</strong> Release. Genau diese Drift behebt 4.1.1.</li><li>Konsequenz: Die Fassung wurde auf <strong>4.1.1</strong> gezogen (Patch, keine neuen Spielfeatures), damit der Release-Lauf mit einem sauberen Tag wiederholt werden kann.</li></ul>
+<h3 id="2-ci-github-actions">2. CI (GitHub Actions)</h3>
+<ul><li>Aktionen auf die aktuellen Hauptversionen: <code>checkout@v7</code>, <code>setup-node@v7</code>, <code>setup-python@v7</code>, <code>upload-artifact@v7</code>, <code>cache@v6</code>, <code>upload-pages-artifact@v5</code>, <code>deploy-pages@v5</code>.</li><li><code>pruefen.yml</code>: <code>permissions: contents: read</code>, <code>timeout-minutes</code>; Testsuite läuft <strong>einmal</strong>, <code>tools/stand.py --testlog</code> liest das Protokoll statt die Suite ein zweites Mal zu starten.</li><li>Frische-Gate für <strong>beide</strong> großen Erzeugnisse (<code>docs/doku</code>, <code>docs/index.html</code>, <code>Netzwerk-Labor.html</code>) — vorher wurde nur <code>docs/doku</code> verglichen.</li><li><code>release.yml</code>: Workflow-Eingaben über <code>env:</code> statt direkter <code>${{ … }}</code>-Interpolation in <code>run:</code>-Blöcken; Timeouts je Job.</li><li><code>browser.yml</code>: nächtlicher Lauf, Forks übersprungen.</li><li>Dependabot für Actions, Cargo und pip.</li><li>Flaky-Wanduhr-Schwellen in drei Testdateien entschärft: der Nachtlauf war mit **gleichem Commit** abwechselnd rot und grün (13.12. rot, 12.12. grün, 11.12. rot).</li></ul>
+<h3 id="3-tauri-hulle">3. Tauri-Hülle</h3>
+<ul><li>Tauri 2.12.0 → <strong>2.13.1</strong> samt Plugins. Der Sprung war nur mit gtk/glib 0.18 → 0.19 möglich (wry 0.58 verlangt gtk 0.19); <code>cargo check --all-targets</code> und ein Laufzeittest mit <code>LABOR_SELBSTTEST=1</code> sind grün.</li><li><code>security.csp</code> ist nicht mehr <code>null</code>: Skripte laufen nur mit Hash, Stile bleiben inline-fähig.</li><li>Bundle-Ziele um <code>nsis</code> ergänzt; <code>shell/entwickeln.sh</code> als Linux-Pendant zur PowerShell-Runde.</li><li>Die Hülle bettet jetzt <code>web/huelle/</code> ein (Spiel + Schriften) statt des ganzen <code>web/</code>; die 4,97-MB-Selbsttestseite steckt nicht mehr im Binary.</li></ul>
+<h3 id="4-android-hulle">4. Android-Hülle</h3>
+<ul><li><code>targetSdk</code>/<code>compileSdk</code> fest auf <strong>36</strong> (vorher „höchste installierte Plattform", also auf zwei Rechnern unterschiedlich), Java-Release 17.</li><li>Edge-to-Edge über Plattform-APIs statt der seit API 30 veralteten Inset-Aufrufe; Predictive Back (<code>enableOnBackInvokedCallback</code> plus <code>OnBackInvokedDispatcher</code>, <code>onKeyDown</code> als Rückfall); Sicherungsregeln für den Spielstand statt pauschalem <code>allowBackup</code>.</li></ul>
+<h3 id="5-doku">5. Doku</h3>
+<ul><li><code>AGENTS.md</code>, <code>docs/Bauen.md</code>, <code>Programm/PLATTFORM.md</code> beschreiben jetzt <strong>Arch Linux</strong> (Node, Python, Rust, Tauri 2) statt des Windows-Arbeitsplatzes; Windows bleibt als datierter Anhang.</li><li><code>FAQ</code>, <code>Liesmich</code>, <code>INHALT</code>, <code>README</code>: 4.0/4.1-Inhalte korrekt (IPv6-Routing, OSPFv2, WLAN-Lite, Codec v2), keine <code>Programm/linux/</code>-Zusage ohne Datei, keine PowerShell-Reste in der öffentlichen Anleitung.</li><li><code>Architektur.md</code> § 12.8 widerspricht nicht mehr § 35 (Codec: 58 v1-IDs, v2 adressiert alle 85).</li><li><code>CHANGELOG</code>: Tag-Liste ergänzt, UX-Umbau des 4.1-Release-Commits dokumentiert, neuer Abschnitt 4.1.1.</li><li>Bilder: neue Aufnahmen aus dem 4.1.1-Bau, Beleg in <code>docs/bilder/HERKUNFT.md</code>.</li></ul>
+<h3 id="6-repo-standard">6. Repo-Standard</h3>
+<ul><li><code>NOTICE</code> (PolyForm-Kopf + fremde Bestandteile), <code>CODEOWNERS</code>, <code>.mailmap</code>, Issue-Config, <code>.nvmrc</code>, <code>.python-version</code>, <code>pyproject.toml</code>.</li><li>Eine Quelle für Zeilenenden: <code>.gitattributes</code> und <code>.editorconfig</code> sagen beide LF.</li><li><code>.gitignore</code> um lokale Werkzeugausgaben ergänzt.</li></ul>
+<h2 id="messungen-dieser-sitzung">Messungen dieser Sitzung</h2>
+<div class="dk-tabelle"><table><thead><tr><th>Was</th><th>Ergebnis</th></tr></thead><tbody><tr><td>Voller Testlauf</td><td>siehe Bilanz in <a href="../STAND.html"><code>../STAND.md</code></a></td></tr><tr><td><code>tools/statik.py</code>, <code>tools/syntax.js</code>, <code>tools/klassen.py</code>, <code>tools/ablaeufe.py</code></td><td>grün</td></tr><tr><td><code>tools/fassung-ziehen.py --pruefen</code></td><td>grün (alle Fassungsstellen konsistent mit 4.1.1)</td></tr><tr><td><code>cargo check --all-targets</code> (Tauri 2.13.1)</td><td>grün, 0 Warnungen</td></tr><tr><td>Laufzeittest Hülle (<code>LABOR_SELBSTTEST=1</code>)</td><td>Seite lädt, 0 JS-Fehler, CSP-Hash greift</td></tr><tr><td><code>python3 -m py_compile android/bauen.py</code>, Manifest/XML wohlgeformt</td><td>grün</td></tr></tbody></table></div>
+<h2 id="ehrliche-grenzen">Ehrliche Grenzen</h2>
+<ul><li><strong>Keine <code>.exe</code>, keine APK, keine Installer</strong> wurden in dieser Sitzung gebaut: Windows-Toolchain und Android-SDK (<code>ANDROID_SDK_ROOT</code>, <code>javac</code>) fehlen hier; die Tauri-CLI ist nicht installiert. Die Hüllen sind geprüft, soweit es ohne Gerät und CLI geht.</li><li><strong>Kein Gerätetest</strong> für Edge-to-Edge, Predictive Back und die Sicherungsregeln.</li><li><strong>Kein History-Rewrite</strong>: jede alte Fassung der Einzeldatei liegt weiter im Pack (rund 172 MB plus ein 11,2-MB-ZIP). Ein Aufräumen wäre ein eigener Vorgang mit Force-Push.</li><li>Die <strong>Browser-Rauchgates</strong> (<code>tools/rauch.py</code>, <code>tools/starttest.py</code>-Vorgänger) sind weiterhin Windows-lastig; lokal läuft der schlanke Smoke (<code>tools/browser-linux.py</code>), die vollen Gates laufen in CI auf Windows.</li></ul>
+<h2 id="offene-punkte">Offene Punkte</h2>
+<ol><li>Release-Lauf für <code>v4.1.1</code> beobachten und die drei Anhänge prüfen (Browser-ZIP, <code>.exe</code>, APK). Schlägt der APK-Job an fehlenden Secrets fehl, ist das ein Repository-Secret, kein Code.</li><li>Der Tag <code>v4.1.0</code> existiert ohne Release (Lauf abgebrochen). Entweder löschen oder als historisch stehen lassen — beides ist eine Nutzerentscheidung.</li><li><code>fleet/4.0</code> ist identisch mit <code>ausbau-1.2</code> (toter Zweig).</li><li>Restliche Wanduhr-Schwellen in <code>tests/spiel-postfach-lebenszyklus.test.js</code> und <code>tests/namen-gate.test.js</code> prüfen, falls der Nachtlauf erneut wackelt.</li><li><code>master</code> liegt 241 Commits zurück; als eingefroren markieren oder per Fast-Forward nachziehen.</li></ol>
+</main>
+<footer class="dk-fuss">
+<span>Netzwerk-Labor · Doku aus dem Repositorium erzeugt (<code>tools/seite.py</code>)</span>
+<a href="../index.html">Übersicht</a>
+<a href="../../index.html">Zum Spiel</a>
+</footer>
+</body>
+</html>

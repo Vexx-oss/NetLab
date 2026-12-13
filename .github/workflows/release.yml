@@ -30,8 +30,8 @@ name: Release anlegen
 # 07.10.2026: 3 m 45 s, 8.217.088 B, Start mit tools/q-echt.py geprueft).
 #
 # Aufruf: Tag setzen und pushen.
-#   git tag -a v4.1.0 -m "Netzwerk-Labor 4.1.0"
-#   git push origin v4.1.0
+#   git tag -a v4.1.1 -m "Netzwerk-Labor 4.1.1"
+#   git push origin v4.1.1
 on:
   push:
     tags:
@@ -54,22 +54,28 @@ jobs:
   fassung:
     name: Fassung und Dokumente pruefen
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Bei workflow_dispatch baut ein erneuter Lauf den ANGEGEBENEN Tag, nicht
           # den Zweig, auf dem der Knopf gedrueckt wurde (Luecke bis 2.9.0).
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
+      # Der Tag kommt aus einer Nutzereingabe. Er wird NICHT in den Skripttext
+      # interpoliert (sonst könnte eine Eingabe wie `v1"; rm -rf …` Befehle
+      # einschleusen), sondern über die Umgebung gelesen.
       - name: Tag gegen VERSION in bauen.py pruefen
+        env:
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
           set -e
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="$TAG_EINGABE"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           SOLL="${TAG#v}"
           IST=$(python -c "import pathlib,re; t=pathlib.Path('bauen.py').read_text(encoding='utf-8'); print(re.search(r'^VERSION\s*=\s*\"([^\"]+)\"', t, re.M).group(1))")
@@ -96,21 +102,22 @@ jobs:
     name: Release bauen und anlegen
     needs: fassung
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
 
       # Erst pruefen: ein Release soll keinen kaputten Stand veroeffentlichen.
       - name: Tests (headless, Node)
@@ -134,17 +141,20 @@ jobs:
 
       - name: Tag bestimmen
         id: tag
+        env:
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          if [ -n "$TAG_EINGABE" ]; then
+            echo "name=$TAG_EINGABE" >> "$GITHUB_OUTPUT"
           else
             echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Release-Text aus dem CHANGELOG ziehen
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           SOLL="${TAG#v}"
           mkdir -p dist
           python - "$SOLL" > dist/release-notes.md <<'PY'
@@ -164,9 +174,9 @@ jobs:
       - name: Release anlegen und Pakete anhaengen
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           echo "Tag: $TAG"
           ls -la dist/
 
@@ -207,23 +217,25 @@ jobs:
       - name: Ergebnis melden
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view "${{ steps.tag.outputs.name }}"
+          TAG: ${{ steps.tag.outputs.name }}
+        run: gh release view "$TAG"
 
   windows:
     name: Windows-Programm bauen und anhaengen
     needs: release
     runs-on: windows-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       # Werkzeugketten sind auf windows-latest vorhanden (rustup mit stable, MSVC).
       # Versionen zeigen, damit im Protokoll steht, womit gebaut wurde.
@@ -234,7 +246,7 @@ jobs:
           cargo --version
           python --version
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -252,9 +264,11 @@ jobs:
 
       - name: Fassung gegenpruefen und fuer den Anhang bereitlegen
         shell: pwsh
+        env:
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
-          $tag = "${{ github.event.inputs.tag }}"
-          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          $tag = $env:TAG_EINGABE
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
           $soll = $tag -replace '^v',''
           $exe = "shell/src-tauri/target/release/netzwerk-labor.exe"
           if (-not (Test-Path $exe)) { throw "Nicht gebaut: $exe" }
@@ -270,9 +284,10 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
-          $tag = "${{ github.event.inputs.tag }}"
-          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          $tag = $env:TAG_EINGABE
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
           # Wie im Linux-Job: erst einen gleichnamigen alten Anhang entfernen, dann
           # hochladen — `--clobber` scheitert beim Ersetzen mit HTTP 404.
           gh release delete-asset $tag Netzwerk-Labor.exe -y 2>$null
@@ -294,17 +309,18 @@ jobs:
     name: Android-APK bauen und anhaengen
     needs: release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       # Werkzeuge zeigen, damit im Protokoll steht, womit gebaut wurde (wie im Windows-Job).
       # `android/bauen.py` braucht ein SDK mit build-tools >= 35 (deren d8 uebersetzt
@@ -371,10 +387,12 @@ jobs:
 
       - name: Android-APK bauen und Fassung gegenpruefen
         if: steps.schluessel.outputs.da == 'ja'
+        env:
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
           set -e
           python android/bauen.py
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="$TAG_EINGABE"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           SOLL="${TAG#v}"
           APK="Programm/Netzwerk-Labor-${SOLL}-Android.apk"
@@ -390,9 +408,10 @@ jobs:
         if: steps.schluessel.outputs.da == 'ja'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
           set -e
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="$TAG_EINGABE"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
           APK="Programm/Netzwerk-Labor-${TAG#v}-Android.apk"
           NAME=$(basename "$APK")
@@ -416,10 +435,12 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
+          DA: ${{ steps.schluessel.outputs.da }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="$TAG_EINGABE"
           if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
-          if [ "${{ steps.schluessel.outputs.da }}" = "ja" ]; then
+          if [ "$DA" = "ja" ]; then
             echo "Android-APK: in diesem Lauf gebaut und angehaengt"
           else
             echo "Android-APK: FEHLT — Keystore-Secrets fehlen; dieses Release bleibt ROT (BAU-02)."
@@ -436,14 +457,17 @@ jobs:
     needs: [release, windows, android]
     if: always() && needs.release.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - name: Tag bestimmen
         id: tag
+        env:
+          TAG_EINGABE: ${{ github.event.inputs.tag }}
         run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          if [ -n "$TAG_EINGABE" ]; then
+            echo "name=$TAG_EINGABE" >> "$GITHUB_OUTPUT"
           else
             echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
@@ -451,9 +475,9 @@ jobs:
       - name: Anhaenge laden und Vollstaendigkeit pruefen
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           SOLL="${TAG#v}"
           rm -rf sums && mkdir -p sums
           gh release download "$TAG" --dir sums || true
@@ -493,9 +517,10 @@ jobs:
           fi
 
       - name: SHA256SUMS erzeugen und pruefen
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           SOLL="${TAG#v}"
           cd sums
           # Feste Reihenfolge und feste Dateinamen: die Summenzeilen sind reproduzierbar.
@@ -528,9 +553,9 @@ jobs:
       - name: SHA256SUMS an das Release haengen
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           # Wie bei allen Anhaengen: gleichen Namen zuerst loeschen, 5 s warten, dann bis
           # zu drei Upload-Versuche — --clobber scheitert beim Ersetzen mit HTTP 404
           # (gemessen 07.10.2026, siehe SITZUNGSABSCHLUSS.md).
@@ -551,9 +576,9 @@ jobs:
       - name: Hochgeladene Pruefsummen gegenpruefen
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.name }}"
           SOLL="${TAG#v}"
           rm -rf nachprobe && mkdir -p nachprobe
           gh release download "$TAG" --dir nachprobe --pattern 'SHA256SUMS'

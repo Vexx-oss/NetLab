@@ -1,0 +1,44 @@
+NetLab (Netzwerk-Labor) — Hinweise zu Urheberschaft, Lizenz und fremden Bestandteilen
+=====================================================================================
+
+Copyright (c) 2026 Vexx-oss (Netzwerk-Labor)
+
+Dieses Projekt steht unter der **PolyForm Noncommercial License 1.0.0**
+(SPDX-Kennung: `PolyForm-Noncommercial-1.0.0`). Verbindlich ist der englische
+Lizenztext in [`LICENSE`](LICENSE); eine deutsche Erklärung mit den Ausnahmen steht in
+[`LIZENZ.md`](LIZENZ.md). Diese Datei ist kein Lizenztext und ändert ihn nicht.
+
+## Required Notice
+
+Required Notice: Copyright (c) 2026 Vexx-oss (Netzwerk-Labor)
+
+Wer das Programm oder Teile davon weitergibt, muss diese Zeile mitgeben (Abschnitt
+„Notices" der Lizenz).
+
+## Kommerzielle Nutzung
+
+Commercial users must contact the licensor to purchase a commercial-use license.
+
+Kommerzielle Nutzung ist ohne gesonderte Erlaubnis nicht gestattet. Der Kontakt läuft
+über das Repositorium: <https://github.com/Vexx-oss/NetLab> (Profil des Urhebers
+`@Vexx-oss`). Eine E-Mail-Adresse wird bewusst nicht veröffentlicht.
+
+## Fremde Bestandteile
+
+- **Schriften** in `schriften/` stehen **nicht** unter der PolyForm-Lizenz, sondern unter
+  der **SIL Open Font License 1.1**. Die Lizenztexte gehören bei jeder Weitergabe dazu:
+
+  | Schrift | Lizenztext |
+  |---|---|
+  | Atkinson Hyperlegible | `schriften/OFL-atkinsonhyperlegible.txt` |
+  | Bricolage Grotesque | `schriften/OFL-bricolagegrotesque.txt` |
+  | JetBrains Mono | `schriften/OFL-jetbrainsmono.txt` |
+
+- **`fremd/lernmotor.js`** stammt aus dem Nachbarprojekt FISI-Spielhalle, gehört
+  demselben Urheber und steht unter derselben Lizenz. Herkunft und Prüfsumme stehen im
+  Dateikopf; `python tools/lernmotor.py` prüft, ob beide Fassungen noch gleich sind.
+
+## Marken
+
+Kein Cisco-Produkt. Die Konsole ist „IOS-ähnlich"; es werden keine Cisco-Marken, keine
+Cisco-Software und keine Cisco-Unterlagen verwendet oder mitgeliefert.

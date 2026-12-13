@@ -1,7 +1,9 @@
 # Fleet – 4.0 „Prüfungsreif“
 
-> **Status:** W0 läuft (28.11.2026). Verbindliche Arbeitsgrundlage für die Sitzung, die Fassung 4.0.0
-> baut. Ergänzt [`AGENTS.md`](../../AGENTS.md) um die Ausnahmen A4–A6; alles dort Genannte bleibt gültig.
+> **Status:** abgeschlossen — W0–W3 sind gebaut, 4.0.0 ist als `v4.0.0` getaggt (geprüft
+> 13.12.2026). Verbindliche Arbeitsgrundlage war diese Datei für die Sitzung, die Fassung 4.0.0
+> gebaut hat; sie ergänzt [`AGENTS.md`](../../AGENTS.md) um die Ausnahmen A4–A6 (aktuell gilt
+> zusätzlich A7). Alles dort Genannte bleibt gültig.
 > Der Plan stammt aus der Analyse vom 28.11.2026 (Simulation/CCNA, FISI-Curriculum, Didaktik, Codeaudit).
 
 ## 1 · Ziel
@@ -56,12 +58,13 @@ Ein Schreiber je Datei. Kein Agent schreibt außerhalb seiner Zone. Commits mach
 - [x] `tools/modul-pruefen.py` + Gate: jede `src/**/*.js` ist genau einmal gelistet (150 Dateien, grün).
 - [x] `tools/statik.py`: verbotene APIs in headless Schichten, keine Netzwerk-APIs,
       Dateigrößen-Budget, `console.log` in `src/`, tote Dateien (grün, 2 dokumentierte Ausnahmen).
-- [ ] `tools/gate.sh`: Tests, Build, Sim-Referenz, Klassen, Ethos, Stand, Modul, Statik (in Arbeit).
+- [x] `tools/gate.sh`: Tests, Build, Sim-Referenz, Klassen, Ethos, Stand, Modul, Statik — gebaut,
+      12 Schritte, endet mit `GATE GRÜN` oder `ABBRUCH: Schritt N …` (Stand 13.12.2026).
 - [x] Spielstand: eine Schemaversion (`SPEICHER_SCHEMA_MAX` in `kern/basis.js`), schrittweise Migrationen,
       Fixtures v1–v3, Test „v_n → aktuell“.
 - [x] Vertrag IPv6-Pilot (`docs/Architektur.md` § 28); Multicast/OSPF/STP/Prüfung folgen.
-- [ ] Linux-Browser-Gate (Chromium headless via CDP) zusätzlich zu Windows-Edge (in Arbeit).
-- [ ] `docs/STAND.md` nach jedem Merge über `stand.py`, nie von Hand.
+- [x] Linux-Browser-Gate: `tools/browser-linux.py` (Chromium/Chrome headless, ohne CDP und ohne Playwright).
+- [x] `docs/STAND.md` nach jedem Merge über `stand.py`, nie von Hand.
 
 ## 5 · Gates (nach jedem Merge)
 
@@ -115,12 +118,12 @@ Ticket → CLI → Sim → Ziel prüft, plus einen Screenshot der Oberfläche.
 | ----- | ---------- | ------------------------------------------------------------------------- |
 | W0    | **fertig** | Modulquelle, Migration, Statik/Gate, Browser-Smoke, Hygiene, IPv6-Vertrag |
 | W1a   | **fertig** | IPv6-Pilot (IP6, NDP, Ping6, Konsole, Terminal, Inspektor)                |
-| W1b   | **fertig** | OSPFv2: Multicast, Nachbarn, LSDB/SPF, O-Routen, config-router, Inhalt     |
-| W2a   | **fertig** | AP1 2×90, AP2 2 Teile, WiSo 60 Fragen, Projektmappe, IHK-Noten, Review     |
+| W1b   | **fertig** | OSPFv2: Multicast, Nachbarn, LSDB/SPF, O-Routen, config-router, Inhalt    |
+| W2a   | **fertig** | AP1 2×90, AP2 2 Teile, WiSo 60 Fragen, Projektmappe, IHK-Noten, Review    |
 | W3a   | **fertig** | A11y (Dialograhmen, Leiste, 44 px, Schriftgröße) + Didaktik L1/L2/S1/S2   |
-| W1c   | **läuft**  | STP/RSTP + EtherChannel (Vertrag § 30)                                    |
+| W1c   | **fertig** | STP/RSTP + EtherChannel (Vertrag § 30)                                    |
 | W2b   | **fertig** | Lernfeld-Mapping LF1–12, Auswertung, Lehrplan-Ansicht                     |
-| W2c   | **läuft**  | OSPF im Inspektor sichtbar                                                |
+| W2c   | **fertig** | OSPF im Inspektor sichtbar (`src/ui/inspektor.js`)                        |
 
 ## 8 · Messwerte W0 (28.11.2026, selbst gemessen)
 

@@ -1,18 +1,20 @@
 # Bauen, Testen, Ausliefern
 
 Alles, was du brauchst, um aus dem Quelltext ein spielbares Programm zu machen. Wenn du
-nur **spielen** willst: [README](../README.md) → *Sofort spielen*.
+nur **spielen** willst: [README](../README.md) → _Sofort spielen_.
 
 ## Was du brauchst
 
-| Werkzeug | Wofür | Bemerkung |
-|---|---|---|
-| **Python 3** | alle Bau- und Prüfwerkzeuge | keine Pakete nötig außer Pillow für `tools/bilder.py` |
-| **Node 24** | Tests | portabel unter `%LOCALAPPDATA%\node-portable`, sonst aus dem `PATH` |
-| **Rust + Tauri 2** | nur für die Windows-`.exe` | dazu WebView2 (bringt Windows 10/11 mit) |
+| Werkzeug           | Wofür                                   | Bemerkung                                                                      |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------ |
+| **Python 3**       | alle Bau- und Prüfwerkzeuge             | keine Pakete nötig außer Pillow für `tools/bilder.py`                          |
+| **Node**           | Tests                                   | aus dem `PATH`; auf dem Entwicklungsrechner Node 26.13.1 (gemessen 13.12.2026) |
+| **Rust + Tauri 2** | die Hülle (`.exe` **und** Linux-Binary) | Linux: WebKitGTK 4.1 + GTK 3; Windows: WebView2 (bringt Windows 10/11 mit)     |
 
-`sh tools/test.sh` sucht Node in dieser Reihenfolge: `$NODE`, dann der portable Ordner,
-dann `node` aus dem `PATH`. Auf GitHub läuft derselbe Befehl.
+Entwickelt wird auf **Arch Linux** (Hyprland/Wayland), Python 3.14.10 und Rust 1.100.0 (gemessen
+13.12.2026). `sh tools/test.sh` sucht Node in dieser Reihenfolge: `$NODE`, dann die alten portablen
+Windows-Pfade, dann `node` aus dem `PATH` — unter Linux greift der `PATH`. Auf GitHub läuft
+derselbe Befehl.
 
 ## Die vier Bausteine
 
@@ -20,17 +22,23 @@ dann `node` aus dem `PATH`. Auf GitHub läuft derselbe Befehl.
 src/ ──python bauen.py──▶ web/index.html ──python tools/einfach.py──▶ docs/index.html
                               │                                             │
                               │                                             └─▶ EINE Datei, überall spielbar
-                              └─▶ Vorlage für die Rust-Hülle (shell/) ──▶ Netzwerk-Labor.exe
+                              └─▶ Vorlage für die Rust-Hülle (shell/) ──▶ netzwerk-labor (Linux) / Netzwerk-Labor.exe (Windows)
 ```
 
-| Befehl | Ergebnis | Dauer |
-|---|---|---|
-| `python bauen.py` | `web/index.html` + `web/tests.html` (Modulzahl: [STAND.md](STAND.md)) | Sekunden |
-| `python tools/einfach.py` | `docs/index.html` — das Spiel als **eine** Datei | Sekunden |
-| `python tools/paket.py` | `dist/` — Ordner + ZIP für eine Release, geprüft (mit `.exe`, wenn `Programm/` sie hat → `-Windows.zip`, sonst `-Browser.zip`) | Sekunden |
-| `cargo tauri build --no-bundle` | `netzwerk-labor.exe` (Rust-Hülle) | Minuten |
+| Befehl                                                                   | Ergebnis                                                                                                                       | Dauer    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `python bauen.py`                                                        | `web/index.html`, `web/tests.html` und `web/huelle/` (das bettet die Hülle ein; Modulzahl: [STAND.md](STAND.md))                 | Sekunden |
+| `python tools/einfach.py`                                                | `docs/index.html` — das Spiel als **eine** Datei                                                                               | Sekunden |
+| `python tools/paket.py`                                                  | `dist/` — Ordner + ZIP für eine Release, geprüft (mit `.exe`, wenn `Programm/` sie hat → `-Windows.zip`, sonst `-Browser.zip`) | Sekunden |
+| `cd shell/src-tauri && cargo build --release --features custom-protocol` | `shell/src-tauri/target/release/netzwerk-labor` — dasselbe wie `cargo tauri build --no-bundle`, nur ohne die CLI               | Minuten  |
+| `tools/linux-bauen.sh` (in einem Linux mit `cargo tauri`)                | `Programm/linux/`: Binary, `.deb`, AppImage, `.tar.gz`                                                                         | Minuten  |
 
-`python bauen.py` muss **immer vor** `cargo tauri build` laufen — die Hülle lädt `web/`.
+`python bauen.py` muss **immer vor** dem Hüllen-Bau laufen — die Hülle lädt `web/`.
+
+Die Tauri-CLI (`cargo tauri`) ist auf dem Entwicklungsrechner **nicht** installiert (gemessen
+13.12.2026). Ein lokales Linux-Binary entsteht deshalb über `cargo build --release --features
+custom-protocol`; das ist dieselbe Bauart, die auch der Release-Ablauf und `tools/linux-bauen.sh`
+als Rückfall benutzen. Bundles (`.deb`, AppImage) brauchen die CLI.
 
 ## Die Einzeldatei
 
@@ -57,22 +65,23 @@ OFL-1.1-Texte der eingebetteten Schriften samt Copyright-Zeilen. Gelesen wird di
 den Dateien — fehlt eine, bricht der Bau ab. Prüfen: `python tools/einfach.py --pruefen docs/index.html`
 (meldet „Lizenzblock enthalten“ oder einen Hinweis bei einem älteren Bau).
 
-> **Bekannter Schönheitsfehler bei den Schriften** (gemessen, nicht behoben):
-> `mimetypes.guess_type(".woff2")` liefert unter Windows `application/octet-stream`, weil
-> die Zuordnung aus der Registry kommt. In der Datei steht deshalb
+> **Bekannter Schönheitsfehler bei den Schriften** (unter Windows gemessen, nicht behoben):
+> `mimetypes.guess_type(".woff2")` liefert dort `application/octet-stream`, weil die Zuordnung
+> aus der Registry kommt. In einer so gebauten Datei steht deshalb
 > `data:application/octet-stream;base64,…` statt `data:font/woff2;base64,…` — 14 Schriften
 > × 14 Zeichen = **196 Bytes größer als nötig**, und eine Suche nach `font/woff2` findet
 > nichts. Der Browser stört sich nicht daran (CSS-`@font-face` erzwingt den Typ nicht).
-> Wer es beheben will, setzt die Typen in `tools/einfach.py` fest — dann ändern sich aber
-> Größe und SHA256 der versionierten `docs/index.html`.
+> Unter Linux liefert `mimetypes.guess_type(".woff2")` dagegen `font/woff2` (gemessen
+> 13.12.2026), und die versionierte `docs/index.html` trägt 14 × `data:font/woff2`.
+> Wer den Unterschied ganz beseitigen will, setzt die Typen in `tools/einfach.py` fest — dann
+> ändern sich aber Größe und SHA256 der versionierten `docs/index.html`.
 
-> **Zeilenenden.** Der Bau liefert **LF**, auf jeder Plattform. Die Quellen sind gemischt
-> (teils CRLF, teils LF, so gewachsen und bewusst nicht angefasst — die aktuelle Verteilung
-> nennt `git ls-files --eol`), im Repositorium gilt laut `.gitattributes` aber LF. Ohne
-> Normalisierung erbte `docs/index.html` die CRLF-Zeilen der Quellen: Git führte die Datei
-> als „ständig geändert", und der Bau auf Linux wäre nicht byte-gleich zum Bau auf Windows.
-> Deshalb lesen `bauen.py`, `tools/einfach.py` und `tools/bilder.py` mit Normalisierung und
-> schreiben mit `newline="\n"`.
+> **Zeilenenden.** Der Bau liefert **LF**, auf jeder Plattform. Im Repositorium gilt laut
+> `.gitattributes` `* text=auto eol=lf`; Index und Arbeitsbaum führen LF (gemessen 13.12.2026:
+> 748 Textdateien, alle `i/lf w/lf`, keine CRLF). `bauen.py`, `tools/einfach.py` und
+> `tools/bilder.py` lesen trotzdem mit Normalisierung und schreiben mit `newline="\n"` — sonst
+> erbte `docs/index.html` die Zeilenenden einer Windows-Auscheckung, und der Bau wäre dort nicht
+> byte-gleich zum Bau auf Linux.
 
 ### Beweisen, dass sie läuft
 
@@ -89,7 +98,7 @@ Gemessen werden `#app`-Inhalt, sichtbarer Textanfang, CSS-Blätter und -Regeln, 
 der drei Schriften **wirklich geladen und wirklich benutzt** wird, und JS-Fehler.
 
 > **Eine Falle, die dokumentiert bleiben soll:** `document.fonts.check('16px "Bricolage
-> Grotesque"')` meldet `false` — die Schrift gibt es nur in Gewicht 600 und 800, und die
+Grotesque"')` meldet `false` — die Schrift gibt es nur in Gewicht 600 und 800, und die
 > Abfrage ohne Gewicht fragt 400 ab. Ein Test, der das nicht weiß, meldet einen Fehler,
 > den es nicht gibt. `tools/starttest.py` prüft darum je Familie das Gewicht, das es
 > wirklich gibt (400 / 800 / 400).
@@ -101,7 +110,7 @@ Push auf `ausbau-1.2` auf GitHub Pages. Danach ist das Spiel unter
 **https://vexx-oss.github.io/NetLab/** mit einem Klick spielbar.
 
 **Die eine Einstellung, die nur im Browser geht:**
-*Settings → Pages → Build and deployment → **Source: „GitHub Actions"***.
+\*Settings → Pages → Build and deployment → **Source: „GitHub Actions"\***.
 Solange Pages aus ist, wird der Deploy-Schritt übersprungen und der Lauf bleibt **grün** —
 er meldet in einer Notiz, was fehlt. Nach dem Einschalten läuft er von selbst.
 
@@ -113,10 +122,10 @@ er meldet in einer Notiz, was fehlt. Nach dem Einschalten läuft er von selbst.
 >
 > Deshalb funktioniert jetzt **beides**:
 >
-> | Quelle in den Einstellungen | Was veröffentlicht wird |
-> |---|---|
-> | „GitHub Actions" | `docs/index.html` aus dem Ablauf |
-> | Ein Zweig, Ordner `/` | `index.html` im Wurzelverzeichnis — eine Weiterleitung auf `Netzwerk-Labor.html` |
+> | Quelle in den Einstellungen | Was veröffentlicht wird                                                          |
+> | --------------------------- | -------------------------------------------------------------------------------- |
+> | „GitHub Actions"            | `docs/index.html` aus dem Ablauf                                                 |
+> | Ein Zweig, Ordner `/`       | `index.html` im Wurzelverzeichnis — eine Weiterleitung auf `Netzwerk-Labor.html` |
 >
 > Ohne die Weiterleitung im Wurzelverzeichnis findet Pages bei einer Zweig-Quelle keine
 > `index.html` und antwortet mit 404. Die Weiterleitung ist absichtlich doppelt
@@ -131,7 +140,7 @@ er meldet in einer Notiz, was fehlt. Nach dem Einschalten läuft er von selbst.
 >    scheiterte und riss den ganzen Lauf mit — die Tests liefen nicht einmal.
 > 2. Ein zweiter Job („Ist Pages eingeschaltet?") wartete auf einen freien Läufer. Die
 >    Läufe brauchten an diesem Abend 5–11 Minuten Anlauf; nach **902 Sekunden** brach
->    GitHub den *gesamten* Lauf ab, auch den bereits erfolgreichen Teil. Deshalb ist die
+>    GitHub den _gesamten_ Lauf ab, auch den bereits erfolgreichen Teil. Deshalb ist die
 >    Prüfung jetzt ein Schritt im selben Job, und der Ablauf baut nicht mehr selbst —
 >    das macht `pruefen.yml`.
 >
@@ -149,7 +158,7 @@ Der Gegenbeweis liegt vor: Lauf `37367258747` (Job „Bauen und prüfen") hatte 
 Schritte erfolgreich**, einschließlich Einzeldatei und Bilderprüfung. Derselbe Stand ist
 zusätzlich hier nachgestellt und grün: `python tools/ci-nachbau.py`.
 
-Nachholen von Hand: *Actions → Prüfen → Run workflow*. Damit sich nichts staut, hat der
+Nachholen von Hand: _Actions → Prüfen → Run workflow_. Damit sich nichts staut, hat der
 Ablauf eine Concurrency-Gruppe je Zweig; zusätzlich läuft er nachts um 03:17 UTC.
 
 ### Die Vorführ-Fassung (Kiosk, 60 Minuten)
@@ -165,17 +174,17 @@ python tools/kiosk.py                        # -> Programm/Netzwerk-Labor-Demo.h
 python tools/kiosk.py --minuten 45           # andere Dauer
 python tools/kiosk.py --ziel woanders.html   # anderes Ziel
 python tools/kiosk.py --pruefen DATEI        # Struktur prüfen
-python tools/kiosk.py --messen               # Verhalten in Edge headless messen (~1 Minute)
+python tools/kiosk.py --messen               # Verhalten im Browser headless messen (~1 Minute)
 ```
 
-| Fall | Verhalten (gemessen 31.10.2026, `--messen`: 22 von 22 grün) |
-|---|---|
-| Datei öffnen (Doppelklick) | frischer Spielstand, Chip „Vorführung · 60 Min" mit Restzeit |
-| Neuladen (F5) | Fortschritt bleibt (gemessen: 999 € vor und nach dem Neuladen) |
-| Fenster/Tab schließen, neu öffnen | frischer Spielstand — der nächste Besucher beginnt bei 0 |
-| 60 Minuten um | Karte „Vorführung beendet", dann Neuladen mit frischem Stand; die neue Stunde beginnt sofort |
-| Spielstand der normalen Fassung | unberührt (eigener Speicher `netzwerk-labor-vorfuehrung`) |
-| JS-Fehler | 0 |
+| Fall                              | Verhalten (gemessen 31.10.2026, `--messen`: 22 von 22 grün)                                  |
+| --------------------------------- | -------------------------------------------------------------------------------------------- |
+| Datei öffnen (Doppelklick)        | frischer Spielstand, Chip „Vorführung · 60 Min" mit Restzeit                                 |
+| Neuladen (F5)                     | Fortschritt bleibt (gemessen: 999 € vor und nach dem Neuladen)                               |
+| Fenster/Tab schließen, neu öffnen | frischer Spielstand — der nächste Besucher beginnt bei 0                                     |
+| 60 Minuten um                     | Karte „Vorführung beendet", dann Neuladen mit frischem Stand; die neue Stunde beginnt sofort |
+| Spielstand der normalen Fassung   | unberührt (eigener Speicher `netzwerk-labor-vorfuehrung`)                                    |
+| JS-Fehler                         | 0                                                                                            |
 
 Der Speicher wird **vor** dem Start der Spielskripte entschieden bzw. geleert (Vorlauf im
 `<head>`); die drei Stellen, an denen die Einzeldatei ihren Speicherplatz nennt, werden beim
@@ -183,8 +192,11 @@ Bau umgeschrieben. **Kein Kopierschutz** — eine `.html`-Datei ist lesbar; die 
 eine Vorführhilfe, kein Verkaufsschloss. Nur ein Fenster verwenden; eine `.exe`-Variante gibt
 es nicht (dort liegt der Spielstand in der Rust-Hülle, siehe `src/ui/uebergabe.js`).
 
-Gemessener Bau: **3.591.584 B**, SHA256 `17690c49…c3461a81`, 0 Außenverweise, Lizenzblock
-enthalten. Gründe, Messwerte und Grenzen: [`Vorführfassung – Kiosk-Demo (60 Minuten)`](<entwicklung/Vorführfassung – Kiosk-Demo (60 Minuten).md>).
+Gemessener Bau der damaligen Sitzung (31.10.2026, Fassung 3.1): **3.591.584 B**, SHA256
+`17690c49…c3461a81`, 0 Außenverweise, Lizenzblock enthalten. **Für die heutige Fassung ist keine
+Kiosk-Datei gemessen**; wer eine Zahl braucht, baut sie mit `python tools/kiosk.py` und misst mit
+`--messen`. Gründe, Messwerte und Grenzen:
+[`Vorführfassung – Kiosk-Demo (60 Minuten)`](<entwicklung/Vorführfassung – Kiosk-Demo (60 Minuten).md>).
 
 ## Das Auslieferungspaket
 
@@ -230,12 +242,12 @@ Dokumente, Android-Bauzählung, Screenshot-Hinweis):
 
 ```bash
 python tools/fassung-ziehen.py --pruefen      # muss GRUEN sein, schreibt nichts
-python tools/fassung-ziehen.py --neu 3.0.0    # Trockenlauf: zeigt jede Stelle
+python tools/fassung-ziehen.py --neu <fassung>  # Trockenlauf: zeigt jede Stelle (z. B. --neu 4.2.0)
 ```
 
 Danach (nur mit Freigabe) `--setzen`, `VERSION_CODE` in `android/bauen.py` von Hand über den
 abgeleiteten Wert ziehen, bauen und die Zahlen mit `python tools/stand.py` neu erheben. Der
-Ablauf steht in [SITZUNGSABSCHLUSS.md](SITZUNGSABSCHLUSS.md), Abschnitt „Release 2.1.0 — Checkliste“.
+Ablauf steht in [SITZUNGSABSCHLUSS.md](SITZUNGSABSCHLUSS.md), Abschnitt „Release — Checkliste“.
 
 ### Eine Release anlegen
 
@@ -244,12 +256,12 @@ Sobald ein Versions-Tag gepusht wird, prüft er den Stand, baut das Auslieferung
 legt das Release mit den Anhängen an.
 
 ```bash
-git tag -a v4.1.0 -m "Netzwerk-Labor 4.1.0"
-git push origin v4.1.0
+git tag -a v4.1.1 -m "Netzwerk-Labor 4.1.1"
+git push origin v4.1.1
 ```
 
 Nach etwa einer Minute steht das Release unter
-*Releases* — mit dem ZIP und der Einzeldatei `Netzwerk-Labor.html` als Anhänge; die
+_Releases_ — mit dem ZIP und der Einzeldatei `Netzwerk-Labor.html` als Anhänge; die
 Windows-`.exe` folgt aus dem zweiten Job (Windows-Läufer, einige Minuten später).
 
 > **Warum ein Ablauf und nicht von Hand:** Ein Release über die API anzulegen braucht ein
@@ -259,7 +271,7 @@ Windows-`.exe` folgt aus dem zweiten Job (Windows-Läufer, einige Minuten späte
 
 > **Die `.exe` liegt nicht im Git** — **im Release hängt sie trotzdem**: Der Windows-Job in
 > `.github/workflows/release.yml` baut sie aus dem Tag und lädt sie als eigenen Anhang hoch
-> (siehe „Die Windows-`.exe`"). Das ZIP aus dem Linux-Job enthält sie bewusst nicht
+> (siehe „Die Hülle: Linux-Binary und Windows-`.exe`"). Das ZIP aus dem Linux-Job enthält sie bewusst nicht
 > (`--ohne-exe`). Der manuelle Weg über `python tools/paket.py` + Release-Bildschirm ist nur
 > ein Rückfall für Sonderfälle.
 
@@ -274,7 +286,32 @@ Tags `endversion-1.0` und `v1.1` haben aus demselben Grund bis heute kein Releas
 > `docs/index.html` byte-identisch. Die 8-MB-`.exe` bleibt weiter draußen — sie gehört
 > an eine Release, und dort **hängt sie seit dem 07.10.2026 automatisch** (siehe unten).
 
-## Die Windows-`.exe`
+## Die Hülle: Linux-Binary und Windows-`.exe`
+
+### Linux (Normalfall seit 2026)
+
+```bash
+sh shell/entwickeln.sh                 # web/ bauen, Debug-Profil bauen, starten
+sh shell/entwickeln.sh --nur-bauen     # ohne Start (für Werkzeuge und Messungen)
+```
+
+Für die Auslieferung:
+
+```bash
+python bauen.py                                          # zuerst!
+cd shell/src-tauri
+cargo build --release --features custom-protocol
+# Ergebnis: shell/src-tauri/target/release/netzwerk-labor
+```
+
+Das Binary liegt auf dem Entwicklungsrechner bereits dort (gemessen 13.12.2026). Die Tauri-CLI ist
+hier **nicht** installiert, deshalb der direkte `cargo`-Weg — dieselbe Bauart wie
+`cargo tauri build --no-bundle`, nur ohne die CLI. `tools/linux-bauen.sh` sammelt das Ergebnis in
+`Programm/linux/`: mit `cargo tauri` entstehen zusätzlich `.deb` und AppImage, ohne die CLI bleibt es
+beim Binary und einem `.tar.gz` (so liest es das Skript selbst). Ob eine so gebaute Linux-Fassung
+startet, ist auf diesem Rechner **nicht gemessen**.
+
+### Windows (Sonderfall)
 
 ```bash
 python bauen.py                                    # zuerst!
@@ -315,10 +352,13 @@ python android/bauen.py --nur-pruefen   # Signatur, Kennwerte, Assets prüfen
 
 Ergebnis: `Programm/Netzwerk-Labor-<Version>-Android.apk` (am 06.10.2026: 0,94 MB, signiert;
 Größe der aktuellen APK **nicht geprüft**, weil keine gebaut wurde).
-Nötig sind ein Android-SDK mit **build-tools ≥ 35** und ein JDK 17+.
+Nötig sind ein Android-SDK mit **build-tools ≥ 35** und ein JDK 17+. Das Werkzeug sucht das SDK
+über `--sdk <Pfad>`, dann `ANDROID_SDK_ROOT`, dann `ANDROID_HOME`, dann die alten
+Windows-Standardpfade; auf dem Entwicklungsrechner ist keine dieser Variablen gesetzt (gemessen
+13.12.2026), dort wird also **keine** APK gebaut. Ein Gradle-Projekt gibt es nicht.
 
 **Zwei Versionszahlen, zwei Bedeutungen:** `versionName` ist die Spielversion aus
-`bauen.py` (`VERSION`, derzeit **4.1.0**). `versionCode` ist die Bauzählung und steht als eigene Zahl in
+`bauen.py` (`VERSION`, derzeit **4.1.1**). `versionCode` ist die Bauzählung und steht als eigene Zahl in
 `android/bauen.py`; die **aktuelle Bauzählung** nennt [STAND.md](STAND.md) (Android-Bauzählung).
 Aus der Spielversion abgeleitet ergäbe sie einen kleineren Wert — Android verweigert die
 Installation über eine alte Fassung, wenn der Code nicht größer ist („App nicht
@@ -357,7 +397,7 @@ ist:
 
 **Historische Momentaufnahme:** gemessen an der eingefrorenen APK vom 06.10.2026 (980.508 Bytes,
 SHA256 `46c90213…`, Seite darin `a2bba5cf…`). Die Zeilen unten sind der damals abgelesene
-`aapt`-Ausschnitt und **nicht** der heutige Stand — heute gilt `VERSION` = 4.1.0 und die
+`aapt`-Ausschnitt und **nicht** der heutige Stand — heute gilt `VERSION` = 4.1.1 und die
 Android-Bauzählung steht in [STAND.md](STAND.md):
 
 ```
@@ -379,13 +419,13 @@ genau 3.229 Bytes (3.882 → 653): die Gesamtgröße blieb 980.508, obwohl die S
 andere war (`b2329e3a…` → `a2bba5cf…`). Wer eine APK wiedererkennt, nimmt die **SHA256**,
 nicht die Größe.
 
-| Baustein | Wo | Was |
-|---|---|---|
-| Bau | `android/bauen.py` | aapt2 → javac → d8 → zipalign → apksigner, ohne Gradle |
-| Hülle | `android/huelle/` | Manifest, `MainActivity.java`, Symbol, Thema |
-| Anpassung | `android/mobil/` | `mobil.css`/`mobil.js`, beim Bau hinter das Spiel gehängt |
-| Messen | `android/werkzeuge/mobilprobe.py` | Telefonmaße nachstellen, Kabelzug mit dem Finger, Bildschirmfoto |
-| Symbol | `android/werkzeuge/ikone.py` | aus den Farben des Spiels (Pillow) |
+| Baustein  | Wo                                | Was                                                              |
+| --------- | --------------------------------- | ---------------------------------------------------------------- |
+| Bau       | `android/bauen.py`                | aapt2 → javac → d8 → zipalign → apksigner, ohne Gradle           |
+| Hülle     | `android/huelle/`                 | Manifest, `MainActivity.java`, Symbol, Thema                     |
+| Anpassung | `android/mobil/`                  | `mobil.css`/`mobil.js`, beim Bau hinter das Spiel gehängt        |
+| Messen    | `android/werkzeuge/mobilprobe.py` | Telefonmaße nachstellen, Kabelzug mit dem Finger, Bildschirmfoto |
+| Symbol    | `android/werkzeuge/ikone.py`      | aus den Farben des Spiels (Pillow)                               |
 
 Vier Dinge, die dabei gemessen wurden und leicht Zeit kosten, wenn man sie nicht weiß:
 
@@ -443,9 +483,9 @@ Alles andere ist in Abläufe gewandert und braucht kein Token von Hand: Prüfen
 `sh tools/test.sh` führt die Prüfungen in dieser Reihenfolge aus; jeder Schritt bricht den
 Lauf ab, wenn er rot wird (gemessen an `tools/test.sh`, Zeilen 29–37):
 
-| Aufruf | Reihenfolge |
-|---|---|
-| `sh tools/test.sh` | 1. `python tools/ethos.py` · 2. `node tests/run.js` (Tests) |
+| Aufruf                     | Reihenfolge                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `sh tools/test.sh`         | 1. `python tools/ethos.py` · 2. `node tests/run.js` (Tests)                                                     |
 | `sh tools/test.sh --rauch` | 1. `node tests/run.js` · 2. `python tools/klassen.py` · 3. `python tools/ethos.py` · 4. `python tools/rauch.py` |
 
 > **Achtung, leicht zu verwechseln:** `tools/klassen.py` läuft **nur** mit `--rauch`, und
@@ -467,20 +507,20 @@ mehr stillschweigend als grün.
 „Minimalistisch" ist als Adjektiv nicht prüfbar. `tools/ethos.py` macht daraus **zwölf
 Regeln** für `src/stil/*.css` und zählt Literale im Quelltext:
 
-| Nr | Regel |
-|---|---|
-| R1 | Farbe nur per Token — kein `#hex`/`rgb`/`hsl` außerhalb der Token-Blöcke |
-| R2 | Radius nur aus Tokens (`var(--radius…)`, `999px` Pille, `50%` Kreis) |
-| R3 | Schrift nur aus sechs Werten: 11, 12, 13, 15, 20, 28 px — kein `em`/`%`, keine halben Pixel |
-| R4 | Abstand nur aus der Skala {0, 4, 8, 12, 16, 24, 32} px (negative Gegenstücke erlaubt) |
-| R5 | Dauer nur aus {1 ms (Bewegung aus), 160 ms, 320 ms}; `var(--dauer)` erlaubt |
-| R6 | `z-index` nur aus der benannten Leiter {10, 20, … 80} |
-| R7 | `!important` nur in `basis.css` (Reset und Barrierefreiheit) |
-| R8 | genau **ein** zentraler `@media (prefers-reduced-motion)`-Block (`basis.css`) |
-| R9 | ein Selektor wird unter gleichen Bedingungen nur einmal definiert |
-| R10 | keine identischen Regelblöcke (gleicher Inhalt, gleiche Bedingungen) |
-| R11 | jede Zahl in einer Längen-Eigenschaft trägt eine Einheit |
-| R12 | höchstens 6 sichtbare Bedienelemente je Ansicht — **DOM-Messung im laufenden Programm** |
+| Nr  | Regel                                                                                       |
+| --- | ------------------------------------------------------------------------------------------- |
+| R1  | Farbe nur per Token — kein `#hex`/`rgb`/`hsl` außerhalb der Token-Blöcke                    |
+| R2  | Radius nur aus Tokens (`var(--radius…)`, `999px` Pille, `50%` Kreis)                        |
+| R3  | Schrift nur aus sechs Werten: 11, 12, 13, 15, 20, 28 px — kein `em`/`%`, keine halben Pixel |
+| R4  | Abstand nur aus der Skala {0, 4, 8, 12, 16, 24, 32} px (negative Gegenstücke erlaubt)       |
+| R5  | Dauer nur aus {1 ms (Bewegung aus), 160 ms, 320 ms}; `var(--dauer)` erlaubt                 |
+| R6  | `z-index` nur aus der benannten Leiter {10, 20, … 80}                                       |
+| R7  | `!important` nur in `basis.css` (Reset und Barrierefreiheit)                                |
+| R8  | genau **ein** zentraler `@media (prefers-reduced-motion)`-Block (`basis.css`)               |
+| R9  | ein Selektor wird unter gleichen Bedingungen nur einmal definiert                           |
+| R10 | keine identischen Regelblöcke (gleicher Inhalt, gleiche Bedingungen)                        |
+| R11 | jede Zahl in einer Längen-Eigenschaft trägt eine Einheit                                    |
+| R12 | höchstens 6 sichtbare Bedienelemente je Ansicht — **DOM-Messung im laufenden Programm**     |
 
 ```bash
 python tools/ethos.py                       # alle Regeln messen
@@ -491,28 +531,33 @@ python tools/ethos.py --dom                 # Regel 12 im laufenden Programm mes
 python tools/ethos.py --lang                # alle Fundstellen statt der ersten fünf
 ```
 
-* **Rückgabewert 1, sobald eine Regel rot ist.** Ohne `--stand` ist **jeder** Verstoß rot.
-* Mit `--stand tests/stil-stand.json` sind die Altlasten eingefroren: **grün heißt „nicht
+- **Rückgabewert 1, sobald eine Regel rot ist.** Ohne `--stand` ist **jeder** Verstoß rot.
+- Mit `--stand tests/stil-stand.json` sind die Altlasten eingefroren: **grün heißt „nicht
   schlechter als der Stand"**, nicht „jede Regel eingehalten". Die Meldung sagt das
   ausdrücklich („Eingehalten ist damit nicht jede Regel — der Stand friert die Altlasten
   ein").
-* `--gegenprobe` **dreht die Bedeutung des Rückgabewerts um**: 0 ist das gute Ergebnis (er
+- `--gegenprobe` **dreht die Bedeutung des Rückgabewerts um**: 0 ist das gute Ergebnis (er
   wurde rot), Vorbild `tools/rauch.py --gegenprobe`.
-* **Regel 12 braucht `--dom`** (Browser über `tools/cdp.py`); ohne das wird sie
+- **Regel 12 braucht `--dom`** (Browser über `tools/cdp.py`); ohne das wird sie
   übersprungen und im Bericht als „übersprungen" ausgewiesen — dann sind nur elf Regeln
   prüfbar.
-* Gemessener Stand (06.10.2026): 21 Dateien, 1.897 Zeilen, 5.479 Deklarationen, 1.613
+- Gemessener Stand (06.10.2026): 21 Dateien, 1.897 Zeilen, 5.479 Deklarationen, 1.613
   Regelblöcke, 1.574 verschiedene Selektor+Kontext — GRÜN; die Gegenprobe schlägt bei
   allen elf prüfbaren Regeln an.
 
 ## Messen im echten Programm
 
 ```bash
-python tools/cdp.py start --frisch     # startet die .exe mit Fernsteuerungs-Port
+python tools/cdp.py start --frisch     # startet das Programm mit Fernsteuerungs-Port
 python tools/cdp.py eval "<js>"        # JavaScript auswerten
 python tools/cdp.py shot bild.png      # Bildschirmfoto
 python tools/cdp.py stop               # beendet nur die eigene Instanz
 ```
+
+Auf dem Entwicklungsrechner gibt es keine `.exe`; ohne Argument sucht `tools/cdp.py` sie trotzdem
+(`Programm/Netzwerk-Labor.exe`). Die Linux-Hülle wird ausdrücklich übergeben:
+`python tools/cdp.py start shell/src-tauri/target/release/netzwerk-labor`. Dass dieser Start samt
+Fernsteuerungs-Port auf Linux durchläuft, ist hier **nicht gemessen** — der Windows-Start ist es.
 
 `python tools/q-echt.py` fährt damit eine vollständige Abnahme im echten Programm:
 erster Auftrag per echter Maus, Sprechblase, Fernwartung, Bildschirmfotos.
@@ -538,10 +583,11 @@ Spiel als die Quelle.
 
 ## Wenn etwas klemmt
 
-| Bild | Ursache und Abhilfe |
-|---|---|
-| `kein Node gefunden` | Node 24 installieren oder `NODE=/pfad/zu/node sh tools/test.sh` |
-| `sh tools/test.sh` bricht mit `dirname`-Fehler ab | Git-`/usr/bin` fehlt im `PATH`: `& "C:\Program Files\Git\bin\bash.exe" -c 'export PATH=/usr/bin:/bin:$PATH; sh tools/test.sh'` |
-| `.exe` zeigt kein Fenster | `Programm/Integritaet-reparieren.cmd` (Details im Befund `Nachweise/1.2-Start/BEFUND.md` — **liegt nicht im Repo**) |
-| `einfach.py`: „Aussenverweise uebrig geblieben" | Eine neue Datei wird von außen geladen. Entweder einbetten oder bewusst im Spiel belassen und die Prüfliste in `tools/einfach.py` anpassen — **nicht** die Prüfung abschalten. |
-| `lernmotor.py` meldet ABWEICHUNG | Die Spielhalle ist weiter. `--neu-einlesen`, dann Tests und `node tools/sim-stand.js`. |
+| Bild                                              | Ursache und Abhilfe                                                                                                                                                                                                                                       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kein Node gefunden`                              | Node installieren oder `NODE=/pfad/zu/node sh tools/test.sh`                                                                                                                                                                                              |
+| `kein Edge/Chrome gefunden`                       | `tools/starttest.py` und `tools/rauch.py` suchen den Browser nur unter Windows-Pfaden (gemessen 13.12.2026). Unter Linux: `python tools/browser-linux.py` für den Start-Smoke; für die klickenden Gates die POSIX-Pfade in die Kandidatenliste eintragen. |
+| `sh tools/test.sh` bricht mit `dirname`-Fehler ab | Tritt auf, wenn `sh.exe` in einer Windows-Sandbox ohne Git-`/usr/bin` im `PATH` läuft. Unter Linux nicht möglich; dort genügt `sh tools/test.sh`.                                                                                                         |
+| `.exe` zeigt kein Fenster                         | Nur Windows: `Programm/Integritaet-reparieren.cmd` (Details im Befund `Nachweise/1.2-Start/BEFUND.md` — **liegt nicht im Repo**)                                                                                                                          |
+| `einfach.py`: „Aussenverweise uebrig geblieben"   | Eine neue Datei wird von außen geladen. Entweder einbetten oder bewusst im Spiel belassen und die Prüfliste in `tools/einfach.py` anpassen — **nicht** die Prüfung abschalten.                                                                            |
+| `lernmotor.py` meldet ABWEICHUNG                  | Die Spielhalle ist weiter. `--neu-einlesen`, dann Tests und `node tools/sim-stand.js`.                                                                                                                                                                    |

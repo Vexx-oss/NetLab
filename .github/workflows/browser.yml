@@ -8,7 +8,14 @@ on:
   push:
     branches: [ausbau-1.2, master]
   pull_request:
+    # Nur Pull Requests gegen die Arbeits- und Hauptlinie; jeder andere Ziel-Zweig
+    # würde Windows-Minuten für einen Zwischenstand verbrennen.
+    branches: [ausbau-1.2, master]
   workflow_dispatch:
+  schedule:
+    # Nächtlicher Lauf: die Oberflächen-Gates hängen an Edge/Chrome auf dem Läufer;
+    # so bleibt die Messung aktuell, auch wenn tagsüber kein Push sie auslöst.
+    - cron: "43 3 * * *"
 
 # Nur lesen; dieser Ablauf laedt nichts hoch ausser dem Protokoll-Artefakt.
 permissions:
@@ -23,12 +30,16 @@ jobs:
     name: Browser-Gates (Edge headless)
     runs-on: windows-latest
     timeout-minutes: 30
+    # Pull Requests aus Forks bekommen kein Secret und würden nur Windows-Minuten
+    # verbrauchen. Sie werden übersprungen (Status „skipped", nicht rot); Push,
+    # Zeitplan und manueller Lauf messen weiterhin auf Windows mit Edge.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       - name: Edge pruefen (sonst waere jede Messung "nicht gemessen")
         shell: pwsh
@@ -91,7 +102,7 @@ jobs:
 
       - name: Protokolle als Artefakt (auch bei Rot)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-gates-protokoll
           path: |

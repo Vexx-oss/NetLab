@@ -1,8 +1,10 @@
 # Release – 4.1.0 „CCNA-Kern schließen“
 
-> **Status:** fertig (28.11.2026) – Gate grün, Abnahme 17/17, Paket gebaut. Nächster Schritt:
-> `ausbau-1.2` fast-forward, Push und Tags `v4.0.0`/`v4.1.0`. Push/Tag sind vom Nutzer
-> ausdrücklich freigegeben („dann pushe“).
+> **Status:** fertig gebaut (28.11.2026) — Gate grün, Abnahme 17/17, Paket gebaut.
+> **Veröffentlichung: Sache des Integrators.** Die lokalen Tags `v4.0.0` und `v4.1.0` existieren
+> (geprüft 13.12.2026 mit `git tag --list`); ob sie gepusht sind und ob ein GitHub-Release
+> angelegt wurde, ist hier **nicht** gemessen und wird hier nicht behauptet. Push, Tag und
+> Release laufen über den Integrator, nur mit Freigabe des Nutzers.
 
 ## 1 · Was 4.1 liefert
 

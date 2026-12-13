@@ -5,7 +5,66 @@ ausführlichen Begründungen, Messwerte und verworfenen Versuche stehen in
 [`Design – Spielspaß 2.0.md`](<entwicklung/Design – Spielspaß 2.0.md>) und
 [`Plan – Ausbau 1.2.md`](<entwicklung/Plan – Ausbau 1.2.md>).
 
-Zweig: `ausbau-1.2` (Standardzweig). Tags: `endversion-1.0`, `v1.1`, `v1.2.0`–`v1.2.4`, `v2.0.0`–`v2.9.0` — die vollständige Liste und Anzahl nennt `git tag --list`; die Zahl steht bewusst in keiner Prosa (eine Zahlenquelle).
+Zweig: `ausbau-1.2` (Standardzweig). Tags: `endversion-1.0`, `v1.1`, `v1.2.0`–`v1.2.4`, `v2.0.0`–`v2.9.0`, `v3.0.0`, `v3.1.0`, `v4.0.0`, `v4.1.0`, `v4.1.1` — die vollständige Liste und Anzahl nennt `git tag --list`; die Zahl steht bewusst in keiner Prosa (eine Zahlenquelle).
+
+---
+
+## 4.1.1 — Modernisierung: Veröffentlichung, CI, Hüllen, Doku (2026-12-13)
+
+**Was diese Fassung ist.** Kein neues Spielfeature. 4.1.1 bringt den Stand 4.0/4.1 erstmals
+online, modernisiert Werkzeugkette und Hüllen und räumt die Doku-Drift auf. Die Zahlen (Tests,
+Module, Einzeldatei, Inhalte) stehen ausschließlich in [`STAND.md`](STAND.md).
+
+**Veröffentlichung.** `ausbau-1.2` und die Tags `v4.0.0`/`v4.1.0` wurden am 13.12.2026 gepusht;
+bis dahin zeigte GitHub Pages und das „latest"-Release 3.1.0. Der erste Release-Lauf brach ab:
+`android/LIESMICH.md` und der Manifest-Kommentar nannten noch `versionCode 30101` statt `40101`
+— der Fassungs-Konsistenztest ist dabei rot. 4.1.1 behebt genau das; der Release-Lauf wird mit
+diesem Tag wiederholt. Die Doku auf GitHub Pages wird bei jedem Push auf `ausbau-1.2` neu
+ausgeliefert.
+
+**CI (GitHub Actions).** Aktionen auf die aktuellen Hauptversionen gehoben (checkout v7,
+setup-node/-python v7, upload-artifact v7, cache v6, upload-/deploy-pages v5), Dependabot für
+Actions, Cargo und pip. `pruefen.yml` hat jetzt `permissions: contents: read` und
+`timeout-minutes`; die Testsuite läuft **einmal**, die Stand-Prüfung liest das Protokoll über
+`tools/stand.py --testlog` statt `node tests/run.js` ein zweites Mal zu starten. Ein gemeinsames
+Frische-Gate vergleicht `docs/doku`, `docs/index.html` **und** die Wurzel-Einzeldatei mit dem
+Commit. In `release.yml` sind Workflow-Eingaben aus `run:`-Blöcken in `env:` überführt (kein
+Einschleusen von Shell-Text) und alle Jobs haben Timeouts. Der Browser-Ablauf hat einen
+nächtlichen Lauf und überspringt Forks. Flaky-Wanduhr-Schwellen in drei Testdateien sind zu
+Hänger-Wächtern bzw. relativen Schwellen geworden — der Nachtlauf war mit gleichem Commit
+abwechselnd rot und grün.
+
+**Desktop-Hülle (Tauri).** Tauri 2.12.0 → 2.13.1 samt Plugins; dafür war der Sprung
+gtk/glib 0.18 → 0.19 nötig (wry 0.58 verlangt gtk 0.19). `cargo check --all-targets` und ein
+Laufzeittest mit `LABOR_SELBSTTEST=1` sind grün. `security.csp` ist nicht mehr `null`: Skripte
+laufen nur noch mit Hash, Stile bleiben inline-fähig (`dangerousDisableAssetCspModification`
+für `style-src`). Bundle-Ziele um `nsis` ergänzt, neues `shell/entwickeln.sh` als
+Linux-Pendant zur PowerShell-Runde.
+
+**Android-Hülle.** `targetSdk`/`compileSdk` fest auf 36 (vorher „höchste installierte
+Plattform", also nicht reproduzierbar), Java-Release 17, Edge-to-Edge über Plattform-APIs
+statt der seit API 30 veralteten Inset-Aufrufe, Predictive Back (`enableOnBackInvokedCallback`
+plus `OnBackInvokedDispatcher` ab API 33, `onKeyDown`-Rückfall darunter), Sicherungsregeln für
+Spielstand statt pauschalem `allowBackup`. **Nicht gebaut und nicht auf einem Gerät geprüft:**
+auf diesem Rechner fehlt das Android-SDK (`ANDROID_SDK_ROOT`) und `javac`; die APK entsteht
+weiterhin nur im Release-Ablauf bzw. lokal nach `python android/bauen.py`.
+
+**Doku und Repo.** AGENTS.md und die Bau-/Plattform-Dokumente beschreiben jetzt Arch Linux
+statt des Windows-Arbeitsplatzes; FAQ, Liesmich, INHALT und README sagen, was 4.0/4.1 wirklich
+enthalten (IPv6-Routing, OSPFv2, WLAN-Lite, Codec v2) statt „nicht simuliert". Architektur
+§ 12.8 widerspricht nicht mehr § 35 (Codec: 58 v1-IDs, v2 adressiert alle 85). Neue
+Standarddateien: `NOTICE` (PolyForm erkennt GitHub damit statt `NOASSERTION`), `CODEOWNERS`,
+`.mailmap`, Issue-Config, `.nvmrc`, `.python-version`, `pyproject.toml`. Eine Quelle für
+Zeilenenden: `.gitattributes` und `.editorconfig` sagen beide LF.
+
+**Bilder.** Die README-Bilder sind neu aus dem 4.1.1-Bau aufgenommen (Chromium headless,
+1440 px, helles Theme) und in `docs/bilder/HERKUNFT.md` mit Prüfsumme belegt.
+
+**Ehrliche Grenzen.** Windows-`.exe`, Android-APK und die Installer (`deb`, `appimage`, `nsis`)
+wurden in dieser Fassung **nicht** auf diesem Rechner gebaut; die Hüllen sind geprüft, soweit
+es ohne Gerät und ohne Tauri-CLI geht (cargo check, Laufzeittest, `python -m py_compile`).
+Die History des Repositoriums enthält weiterhin jede alte Fassung der Einzeldatei; ein
+Aufräumen wäre ein eigener, angekündigter Vorgang mit Force-Push.
 
 ---
 
@@ -51,6 +110,30 @@ Dock unter 1100 px standardmäßig geschlossen mit sichtbarem „Inspektor“-Kn
 bei 720 px wieder erreichbar, Flugschreiber-Text ohne Klemme, Prüfungs-Dashboard mit vier
 Statuskarten, Lehrplan-Lücke als eine Zeile, Projekt ohne Doppelnummerierung. Die QS lief als
 eigenes Team mit Screenshots bei 1440/1366/960/720; offene Befunde sind als P2 dokumentiert.
+
+**UX-Umbau im Release-Commit (4.1.0).** Mit dem Release-Commit sind mehrere Umbauten
+mitgekommen, die im Abschnitt „Erledigt in dieser Runde“ von
+[`ToDo – 4.2 UX.md`](<entwicklung/ToDo – 4.2 UX.md>) festgehalten sind und deren Begründung
+dort steht:
+
+- **Topbar statt Seitenleiste.** Die primären Punkte stehen direkt in der Kopfzeile, „Lernen“
+  und „Mehr“ sind Gruppen; bei ≤ 1100 px öffnet ein Menü-Knopf alle Ansichten.
+- **Terminal als eigenes Fenster.** Das Terminal ist aus dem Dock herausgelöst (Gerätefenster,
+  geöffnet aus dem Inspektor) und bringt Vorlagen für Windows/Linux/IOS mit „Einfügen“.
+- **Inspektor mit Konfiguration zuerst.** PC und Notebook starten im Reiter „Adresse“ — IP,
+  Maske, Gateway, DNS, DHCP und IPv6 stehen direkt sichtbar; der Analyse-Leitfaden ist eine
+  eingeklappte Hilfe darunter. Portzeilen sind zugeklappt und öffnen per Klick.
+- **Heute aufgeräumt.** „Letzte Sitzung“ und „Klassenraum“ sind von der Startseite entfernt;
+  zweispaltiges Raster, Lagebild über die volle Breite, mehr Höhe statt Leerraum. Der
+  Lehrkraftbereich ist ein eigener Menüpunkt und erscheint nur im Lehrkraftmodus.
+- **Kurzauftrag im Labor.** Zugeklappt eine Zeile (Symptom), aufgeklappt Ziel und erster
+  OSI-Schritt, ausblendbar — kein Blindstart, aber auch keine Dauerwerbung.
+
+Aus derselben Runde stammen zwei weitere Änderungen: die **Simulation** liegt als großes
+In-App-Overlay (Flugschreiber) statt in der 300-px-Spalte, und die **Fernwartung** hat kein
+verdecktes Netz mehr — ein Streifen unter dem Auftrag nennt Gerät, Freigabe und Symptom und
+öffnet Terminal oder Inspektor. Die Leitplanken der Runde sind NN/g „Progressive Disclosure“
+und „Accordions“.
 
 ---
 

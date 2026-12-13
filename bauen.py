@@ -15,6 +15,7 @@ Aufruf:  python bauen.py            -> web/index.html + web/schriften.css + web/
          python bauen.py --liste    -> gibt die Modulreihenfolge als JSON aus (für Werkzeuge)
          python bauen.py --paket    -> zusätzlich Browser-ZIP (Nebenprodukt) in Dokumente/Lernpakete/
 """
+
 import datetime
 import hashlib
 import json
@@ -31,7 +32,7 @@ WEB = HIER / "web"
 LERNMOTOR_KOPIE = HIER / "fremd" / "lernmotor.js"
 # … und die Quelle daneben, falls die Spielhalle mit ausgecheckt ist (hat Vorrang).
 LERNMOTOR_QUELLE = HIER.parent / "FISI-Spielhalle" / "src" / "lernmotor.js"
-VERSION = "4.1.0"
+VERSION = "4.1.1"
 
 # EINE Quelle fuer die Modulliste: src/module.json. bauen.py, tests/run.js, tools/sim-stand.js,
 # tools/texte-messen.js und tools/stand.py lesen sie; eine neue Schicht oder Kopfdatei wird dort
@@ -44,14 +45,25 @@ def lade_schichten():
     try:
         daten = json.loads(MODULE_JSON.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise SystemExit(f"FEHLER: {MODULE_JSON} fehlt — sie ist die einzige Modulquelle.")
+        raise SystemExit(
+            f"FEHLER: {MODULE_JSON} fehlt — sie ist die einzige Modulquelle."
+        )
     except json.JSONDecodeError as e:
         raise SystemExit(f"FEHLER: {MODULE_JSON} ist kein gueltiges JSON ({e}).")
     if daten.get("fassung") != 1:
-        raise SystemExit(f"FEHLER: {MODULE_JSON} hat Fassung {daten.get('fassung')!r}, erwartet 1.")
+        raise SystemExit(
+            f"FEHLER: {MODULE_JSON} hat Fassung {daten.get('fassung')!r}, erwartet 1."
+        )
     schichten = []
     for s in daten.get("schichten") or []:
-        schichten.append((s["ordner"], list(s.get("kopf") or []), list(s.get("schluss") or []), bool(s["headless"])))
+        schichten.append(
+            (
+                s["ordner"],
+                list(s.get("kopf") or []),
+                list(s.get("schluss") or []),
+                bool(s["headless"]),
+            )
+        )
     if not schichten:
         raise SystemExit(f"FEHLER: {MODULE_JSON} enthaelt keine Schichten.")
     return schichten
@@ -71,7 +83,11 @@ def module():
         if not d.exists():
             continue
         alle = sorted(p.name for p in d.glob("*.js"))
-        reihe = [n for n in kopf if n in alle] + [n for n in alle if n not in kopf and n not in schluss] + [n for n in schluss if n in alle]
+        reihe = (
+            [n for n in kopf if n in alle]
+            + [n for n in alle if n not in kopf and n not in schluss]
+            + [n for n in schluss if n in alle]
+        )
         liste += [(f"{ordner}/{n}", headless) for n in reihe]
     return liste
 
@@ -135,7 +151,9 @@ def quelle(rel):
 def stile():
     d = SRC / "stil"
     alle = sorted(p.name for p in d.glob("*.css"))
-    reihe = [n for n in ["basis.css"] if n in alle] + [n for n in alle if n != "basis.css"]
+    reihe = [n for n in ["basis.css"] if n in alle] + [
+        n for n in alle if n != "basis.css"
+    ]
     return "\n".join(f"/* ---- {n} ---- */\n" + lies(d / n) for n in reihe)
 
 
@@ -167,14 +185,29 @@ def baukennung() -> str:
 def seite(schrift_link):
     NL = "\n"
     kopf = f'"use strict";{NL}const LABOR_VERSION = "{VERSION}";{NL}const LABOR_BAU = "{baukennung()}";'
-    skripte = kopf + NL + NL.join(f"/* ---- {rel} ---- */{NL}" + quelle(rel).replace("</script", "<\\/script") for rel, _ in module())
+    skripte = (
+        kopf
+        + NL
+        + NL.join(
+            f"/* ---- {rel} ---- */{NL}" + quelle(rel).replace("</script", "<\\/script")
+            for rel, _ in module()
+        )
+    )
     huelle = lies(SRC / "seite.html")
-    return huelle.replace("/*STIL*/", stile()).replace("/*SKRIPTE*/", skripte).replace("<!--SCHRIFTEN-->", schrift_link)
+    return (
+        huelle.replace("/*STIL*/", stile())
+        .replace("/*SKRIPTE*/", skripte)
+        .replace("<!--SCHRIFTEN-->", schrift_link)
+    )
 
 
 def main():
     if "--liste" in sys.argv:
-        print(json.dumps([{"datei": r, "headless": h} for r, h in module()], ensure_ascii=False))
+        print(
+            json.dumps(
+                [{"datei": r, "headless": h} for r, h in module()], ensure_ascii=False
+            )
+        )
         return
     WEB.mkdir(exist_ok=True)
     html = seite('<link rel="stylesheet" href="schriften.css">')
@@ -185,18 +218,43 @@ def main():
         shutil.rmtree(WEB / "schriften")
     shutil.copytree(HIER / "schriften", WEB / "schriften")
     testseite()
-    print(f"{len(module())} Module, {len(html) // 1024} KB -> web/index.html (Version {VERSION}), web/tests.html")
+    huelle()
+    print(
+        f"{len(module())} Module, {len(html) // 1024} KB -> web/index.html (Version {VERSION}), web/tests.html"
+    )
     if "--paket" in sys.argv:
         paket()
+
+
+def huelle():
+    """web/huelle/: was die Tauri-Huelle einbettet — Spiel + Schriften, ohne tests.html.
+
+    `tauri.conf.json` zeigt mit `frontendDist` auf dieses Verzeichnis. Vorher wurde das ganze
+    `web/` eingebettet; damit landete die 4,97-MB-Selbsttestseite ungenutzt im Binary.
+    """
+    ziel = WEB / "huelle"
+    if ziel.exists():
+        shutil.rmtree(ziel)
+    ziel.mkdir(parents=True)
+    shutil.copy2(WEB / "index.html", ziel / "index.html")
+    shutil.copy2(WEB / "schriften.css", ziel / "schriften.css")
+    shutil.copytree(HIER / "schriften", ziel / "schriften")
 
 
 def testseite():
     """web/tests.html: dieselben headless-Tests wie tests/run.js, im Browser/Programm ausführbar."""
     NL = "\n"
     teile = ['"use strict";', 'const LABOR_VERSION = "test";']
-    teile += [quelle(rel).replace("</script", "<\\/script") for rel, headless in module() if headless]
+    teile += [
+        quelle(rel).replace("</script", "<\\/script")
+        for rel, headless in module()
+        if headless
+    ]
     teile.append(lies(HIER / "tests" / "harness.js"))
-    teile += [lies(p).replace("</script", "<\\/script") for p in sorted((HIER / "tests").glob("*.test.js"))]
+    teile += [
+        lies(p).replace("</script", "<\\/script")
+        for p in sorted((HIER / "tests").glob("*.test.js"))
+    ]
     js = (NL + ";" + NL).join(teile)
     html = f"""<!doctype html><meta charset="utf-8"><title>Netzwerk-Labor – Tests</title>
 <style>body{{font:14px/1.5 system-ui;margin:20px;background:#fff;color:#111}} .ok{{color:#15803D}} .bad{{color:#B91C1C;font-weight:700}} pre{{white-space:pre-wrap}}</style>
@@ -224,10 +282,17 @@ Schriften: Atkinson Hyperlegible, Bricolage Grotesque, JetBrains Mono – SIL Op
 
 def paket():
     datum = datetime.date.today()
-    ziel = Path.home() / "Documents" / "Lernpakete" / f"Netzwerk-Labor-Browser_{datum.isoformat()}.zip"
+    ziel = (
+        Path.home()
+        / "Documents"
+        / "Lernpakete"
+        / f"Netzwerk-Labor-Browser_{datum.isoformat()}.zip"
+    )
     ziel.parent.mkdir(parents=True, exist_ok=True)
     html = seite('<link rel="stylesheet" href="Dateien/schriften.css">')
-    text = LIESMICH.replace("{datum}", datum.strftime("%d.%m.%Y")).replace("{version}", VERSION)
+    text = LIESMICH.replace("{datum}", datum.strftime("%d.%m.%Y")).replace(
+        "{version}", VERSION
+    )
     with zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("Netzwerk-Labor – START.html", html)
         z.writestr("LIESMICH.txt", text.replace("\n", "\r\n"))

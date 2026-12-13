@@ -1,0 +1,13 @@
+# Minimale Projektmetadaten — bewusst KEIN Bauwerkzeug, kein Bundler, keine npm-Kette.
+#
+# Das Projekt laeuft ohne Paketmanager: die Browser-Fassung wird mit bauen.py bzw.
+# tools/einfach.py gebaut, die Tests mit tests/run.js. Diese Datei deklariert nur die
+# Python-Laufzeit (zugleich Quelle fuer .python-version und die CI) und die eine
+# Abhaengigkeit, die ein Werkzeug wirklich importiert:
+#   * pillow — nur tools/bilder.py (Bilder skalieren). `--pruefen` braucht sie nicht.
+[project]
+name = "netzwerk-labor"
+version = "4.1.0"
+description = "Netzwerk-Labor — deutschsprachiges Browser-Lernspiel"
+requires-python = ">=3.12"
+dependencies = ["pillow"]

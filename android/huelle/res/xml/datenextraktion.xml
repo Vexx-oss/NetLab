@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sicherungsregel ab Android 12 (dataExtractionRules). Sie ersetzt dort
+  res/xml/sicherung.xml; für Android 11 und älter gilt weiterhin jene Datei.
+
+  Gesichert und beim Gerätewechsel mitgenommen wird nur app_webview — dort liegt
+  der Spielstand der WebView (localStorage). Begründung: siehe sicherung.xml.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="app_webview/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_webview/" />
+    </device-transfer>
+</data-extraction-rules>

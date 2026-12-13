@@ -5,7 +5,7 @@
   Assets der App beantwortet (siehe MainActivity.shouldInterceptRequest). Damit kann
   die App nichts nachladen, auch nicht versehentlich.
 
-  DREHUNG (geändert 06.10.2026; Fassung 4.1.0 / versionCode 30101, Stand 01.11.2026)
+  DREHUNG (geändert 06.10.2026; Fassung 4.1.1 / versionCode 40101, Stand 01.11.2026)
   Bis hierher stand android:screenOrientation="sensorLandscape" — die App war auf
   Querformat festgenagelt. Jetzt steht dort ausdrücklich "unspecified", also die
   Voreinstellung des Systems. Die Wahl ist begründet:
@@ -44,6 +44,20 @@
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- SICHERUNG (entschieden 13.12.2026): allowBackup bleibt true, aber nicht
+         unbegrenzt. Gesichert und beim Gerätewechsel mitgenommen wird nur
+         app_webview — dort liegt der Spielstand der WebView (localStorage). Alles
+         andere (Caches, Code-Cache) bleibt ausdrücklich draußen. Die Regeln stehen
+         in res/xml/sicherung.xml (Android ≤ 11) und res/xml/datenextraktion.xml
+         (Android 12+). Begründung: ein Lernspiel soll den Fortschritt beim neuen
+         Telefon wiederfinden; Geheimnisse gibt es in der App nicht. Auf einem Gerät
+         geprüft wurde das NICHT (kein Gerät, kein Emulator in dieser Sitzung).
+
+         ZURÜCK (13.12.2026): enableOnBackInvokedCallback schaltet ab Android 13 die
+         Predictive-Back-Route ein. Die Activity meldet sich dort im onCreate an
+         (MainActivity.zurueckEinrichten); ohne das würde ein Zurück-Wisch die App
+         sofort beenden, auch wenn das Spiel noch Verlauf hat. Unter Android 13
+         bleibt onKeyDown der Weg. -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -51,6 +65,9 @@
         android:theme="@style/NetzwerkLabor"
         android:hardwareAccelerated="true"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/sicherung"
+        android:dataExtractionRules="@xml/datenextraktion"
+        android:enableOnBackInvokedCallback="true"
         android:supportsRtl="false">
 
         <activity

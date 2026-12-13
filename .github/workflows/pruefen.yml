@@ -13,6 +13,10 @@ name: Prüfen
 # Plattform, nicht der Tests — nachgewiesen ist der Gegenbeweis: Lauf 37367258747 hatte
 # alle 13 Schritte erfolgreich. Der Zeitplan stellt sicher, dass trotzdem regelmäßig
 # gemessen wird, auch wenn ein Push-Lauf in der Warteschlange verfällt.
+#
+# Bewusst KEIN `paths-ignore` für reine Doku-Pushes: Dieser Ablauf prüft genau die
+# Frische der Doku-Erzeugnisse (docs/doku, docs/index.html, Netzwerk-Labor.html). Ein
+# Pfadfilter würde die Prüfung ausgerechnet bei den Pushes überspringen, die sie brauchen.
 on:
   push:
     branches: [ausbau-1.2, master]
@@ -27,27 +31,41 @@ concurrency:
   group: pruefen-${{ github.ref }}
   cancel-in-progress: true
 
+# Rechte ausdrücklich auf Lesen begrenzen, statt die Repo-Defaults zu erben.
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Tests und Bauprüfung
     runs-on: ubuntu-latest
+    # Ein voller Testlauf dauert rund 3 Minuten; die Gates danach sind Sekunden bis
+    # wenige Minuten. 25 Minuten fangen einen echten Hänger, ohne bei Last abzubrechen.
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      # Versionen stehen in .nvmrc / .python-version — eine Quelle für CI und Rechner.
+      - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       # QUA-01 (3.0): jedes JS unter src/ und tests/ parst — vor den Tests, Sekunden.
       - name: JS-Syntax-Gate (src und tests)
         run: node tools/syntax.js
 
+      # Der Testlauf läuft EINMAL und wird als Protokoll festgehalten. Die Stand-Prüfung
+      # unten liest genau dieses Protokoll (`--testlog`) statt `node tests/run.js` ein
+      # zweites Mal zu starten. Die Prüfschärfe bleibt: stand.py parst dieselbe
+      # Bilanzzeile samt Exit-Zustand und vergleicht sie mit docs/STAND.md/README.md.
       - name: Tests (headless, Node)
-        run: sh tools/test.sh
+        run: |
+          set -o pipefail
+          sh tools/test.sh 2>&1 | tee "$RUNNER_TEMP/netlab-tests.log"
 
       # Statische Gates (Fleet 4.0, W0): Offline-Versprechen (keine Netzwerk-APIs),
       # Determinismus in sim/ und cli/, kein DOM in den Headless-Schichten, Dateibudget,
@@ -73,7 +91,9 @@ jobs:
         run: python bauen.py
 
       - name: Einzeldatei bauen (DAS Spiel als eine Datei)
-        run: python tools/einfach.py
+        run: |
+          python tools/einfach.py
+          python tools/einfach.py --ziel Netzwerk-Labor.html
 
       - name: Einzeldatei prüfen — darf keine Außenverweise haben
         run: python tools/einfach.py --pruefen docs/index.html
@@ -85,10 +105,11 @@ jobs:
         run: python tools/ablaeufe.py
 
       # Ab hier: die eine Zahlenquelle und die Doku-Frische (2.1 S1, Architektur § 16.1).
-      # stand.py misst selbst (echter Testlauf, Modulliste, Dateisystem) und vergleicht
-      # docs/STAND.md und den Stand-Block in README.md mit der Messung.
+      # stand.py misst selbst (Modulliste, Dateisystem) und vergleicht docs/STAND.md und den
+      # Stand-Block in README.md mit der Messung. Die Testzahlen kommen aus dem Protokoll
+      # des Schritts „Tests" (--testlog) — kein zweiter Testlauf.
       - name: Stand prüfen — eine Zahlenquelle
-        run: python tools/stand.py --pruefen
+        run: python tools/stand.py --pruefen --testlog "$RUNNER_TEMP/netlab-tests.log"
 
       # DOK-03 (W5-Vorarbeit BAU-11): Werte-Gate der Doku — VERSION_CODE, Tag-Zahl,
       # Bildstand, INHALT-Abdeckung und Verweiszahl gegen die echten Quellen (nicht
@@ -98,15 +119,17 @@ jobs:
       - name: Doku-Werte-Gate (DOK-03)
         run: python tools/doku-claims.py --pruefen --gegenprobe
 
-      # docs/doku/ ist versioniert und wird ausgeliefert. Der Neu-Bau muss ihn exakt
-      # reproduzieren, sonst wäre die veröffentlichte Doku veraltet (Befund G7).
+      # Alle drei großen Erzeugnisse sind versioniert und werden ausgeliefert. Der Neu-Bau
+      # muss sie exakt reproduzieren: docs/doku (tools/seite.py), docs/index.html
+      # (tools/einfach.py) und die Wurzel-Einzeldatei Netzwerk-Labor.html (ebenfalls
+      # tools/einfach.py). Ein einziger Diff-Schritt für alle drei statt drei Gates.
       - name: Doku-Seite bauen und strukturell prüfen
         run: |
           python tools/seite.py
           python tools/seite.py --pruefen
 
-      - name: Doku-Seite ist frisch (kein veraltetes Erzeugnis)
-        run: git diff --exit-code docs/doku
+      - name: Erzeugnisse sind frisch (kein veraltetes Erzeugnis)
+        run: git diff --exit-code docs/doku docs/index.html Netzwerk-Labor.html
 
       # VIS-01 (W5-Vorarbeit BAU-11): die sieben DoD-Achsen B1–B7 in EINEM Gate, schneller
       # CI-Modus. Schwere Gates (voller Testlauf, Browser, .exe, Kaltstart) werden als

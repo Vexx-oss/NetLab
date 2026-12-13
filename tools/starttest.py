@@ -41,10 +41,16 @@ HIER = Path(__file__).resolve().parent.parent
 STANDARD = HIER / "docs" / "index.html"
 
 KANDIDATEN = [
+    # Windows
     Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
     Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
     Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
     Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+    # Linux (Arch/Debian): Chromium oder Chrome aus dem PATH
+    Path("/usr/bin/chromium"),
+    Path("/usr/bin/chromium-browser"),
+    Path("/usr/bin/google-chrome-stable"),
+    Path("/usr/bin/google-chrome"),
 ]
 
 # Wird VOR den Spielskripten eingehangen: sammelt Fehler ab dem ersten Byte mit.

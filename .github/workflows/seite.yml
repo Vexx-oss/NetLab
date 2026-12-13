@@ -48,11 +48,18 @@ jobs:
   veroeffentlichen:
     name: Auf GitHub Pages stellen
     runs-on: ubuntu-latest
+    # Der Lauf ist kurz (Kopieren + eine strukturelle Prüfung + Deploy). 15 Minuten
+    # lassen dem Pages-Dienst seine eigenen 10 Minuten Deploy-Zeit, ohne dass der Job
+    # vorher abbricht.
+    timeout-minutes: 15
+    # Das Environment `github-pages` ist hier absichtlich ohne eigene Approval-Regel:
+    # Freigabepflichten hängen an den Repo-Einstellungen (Settings → Environments) und
+    # werden nicht im Workflow erzwungen oder umgangen.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Ist Pages eingeschaltet?
         id: frage
@@ -91,11 +98,14 @@ jobs:
         if: steps.frage.outputs.an == 'ja'
         run: python3 tools/seite.py --pruefen
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.frage.outputs.an == 'ja'
         with:
           path: _site
+          # `.nojekyll` ist eine versteckte Datei. Ohne dieses Flag lässt die Aktion
+          # sie seit v5 aus dem Archiv — die Seite verlöre ihren Jekyll-Schalter.
+          include-hidden-files: true
 
       - id: deployment
         if: steps.frage.outputs.an == 'ja'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -1,15 +1,21 @@
-# NetLab – Editor-Grundlagen (keine automatische Zeilenenden-Umstellung!)
+# NetLab – Editor-Grundlagen
 #
-# Die Quellen haben historisch gemischte Zeilenenden. Ein Editor, der beim Speichern
-# normalisiert, erzeugt Diffs über ganze Dateien (AGENTS.md, „Zeilenenden bewahren").
-# Deshalb steht hier bewusst KEIN end_of_line und KEIN trim_trailing_whitespace.
+# Verbindlich für Zeilenenden ist `.gitattributes`: `* text=auto eol=lf`. Im Repository
+# und im Arbeitsbaum gilt LF; diese Datei sagt dasselbe dem Editor, damit ein Speichern
+# keine gemischten Enden zurückbringt (Design § 24, Befund M4).
+#
+# Die Quellen sind historisch gemischt. Wer eine Datei deshalb neu speichert, erzeugt
+# einen Diff über ganze Zeilen – das gehört in einen eigenen Commit, nicht in eine
+# Sachänderung (AGENTS.md, „Zeilenenden bewahren"). `trim_trailing_whitespace` bleibt aus
+# demselben Grund aus.
 root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
 indent_style = space
 indent_size = 2
-insert_final_newline = false
+insert_final_newline = true
 
 [*.py]
 indent_size = 4

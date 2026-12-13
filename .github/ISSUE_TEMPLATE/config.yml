@@ -1,0 +1,15 @@
+# Auswahl beim Anlegen eines Issues.
+# Vorlagen liegen daneben (bug_report.md, feature_request.md). Freitext ist aus, damit
+# jede Meldung die Felder der Vorlage mitbringt.
+#
+# Kein Verweis auf GitHub Discussions: die Funktion ist für dieses Repositorium
+# abgeschaltet (has_discussions = false). Verlinkt wird die veröffentlichte Seite.
+
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke privat melden
+    url: https://github.com/Vexx-oss/NetLab/security/advisories/new
+    about: Bitte nicht als öffentliches Issue – der Ablauf steht in SECURITY.md.
+  - name: Spiel und Doku im Browser
+    url: https://vexx-oss.github.io/NetLab/
+    about: Erst dort nachsehen (Spiel, Anleitungen, Doku), bevor ein Issue entsteht.

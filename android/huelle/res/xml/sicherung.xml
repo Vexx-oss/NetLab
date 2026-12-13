@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sicherungsregel für Android 11 und älter (fullBackupContent), Gegenstück zu
+  res/xml/datenextraktion.xml (Android 12+). Beide sagen dasselbe.
+
+  Warum überhaupt eine Regel (entschieden 13.12.2026):
+  Die App hat keine Konten, keine Kennwörter, keine Messdaten — aber einen
+  Spielstand. Der liegt in localStorage der WebView, also im Ordner
+  /data/data/oss.vexx.netlab/app_webview/. Genau dieser Ordner wird gesichert
+  (Cloud-Sicherung und Gerätewechsel), damit ein laufendes Labor beim neuen
+  Telefon nicht bei null beginnt.
+
+  Warum nur dieser Ordner: mit <include> sichert Android ausschließlich das
+  Genannte. Caches, Code-Cache und Zwischenstände der WebView bleiben draußen —
+  sie sind ersetzbar, gehören niemandem und würden die Sicherung nur vergrößern.
+
+  Grenze: auf einem Gerät wurde das NICHT geprüft (kein Gerät, kein Emulator in
+  dieser Sitzung). Belegt ist nur, dass die Regeln im Bau landen.
+-->
+<full-backup-content>
+    <include domain="root" path="app_webview/" />
+</full-backup-content>

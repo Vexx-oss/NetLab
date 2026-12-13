@@ -16,8 +16,9 @@ Ablauf:
   7. prüfen (Signatur, badging, Drehung im Manifest und im Bytecode, Assets byte-gleich)
      -> Programm/Netzwerk-Labor-<Version>-Android.apk
 
-Voraussetzungen: Android-SDK (build-tools ≥ 35 und eine Plattform mit android.jar),
-JDK 17+ (javac, keytool), Python mit Pillow (nur fürs Symbol).
+Voraussetzungen: Android-SDK (build-tools ≥ 35 und die Plattform android-36 als
+Compile-Plattform, siehe COMPILE_SDK), JDK 17+ (javac, keytool), Python mit Pillow
+(nur fürs Symbol).
 
 Aufruf:
     python android/bauen.py                    # alles bauen
@@ -56,7 +57,18 @@ SIGNATUR = HIER / "signatur"
 PROGRAMM = PROJEKT / "Programm"
 
 MIN_SDK = 24
-ZIEL_SDK = 34
+# Ziel- und Compile-Plattform stehen getrennt, weil sie zwei Dinge bedeuten:
+#   ZIEL_SDK    = targetSdkVersion in der APK. Ab 35 erzwingt Android Edge-to-Edge,
+#                 ab 36 gelten die Verhaltensregeln von Android 16 (MainActivity).
+#   COMPILE_SDK = Plattform, gegen die übersetzt wird (android.jar, aapt2, javac).
+#                 Fest genagelt, damit derselbe Quellstand überall dasselbe Ergebnis
+#                 gibt — vorher nahm plattform_waehlen() die HÖCHSTE installierte
+#                 Plattform. Zwei Rechner mit verschiedenem SDK ergaben damit zwei
+#                 verschiedene Builds. (Eine Messung dazu gibt es NICHT: auf diesem
+#                 Rechner ist kein Android-SDK installiert.)
+ZIEL_SDK = 36
+COMPILE_SDK = 36
+JAVA_RELEASE = "17"  # JDK 17+ ist ohnehin Voraussetzung (siehe Kopf dieser Datei)
 PAKET = "oss.vexx.netlab"
 
 # versionCode der Android-Fassung. Er MUSS bei jeder veröffentlichten APK steigen:
@@ -130,9 +142,23 @@ def build_tools_waehlen(sdk: Path) -> str:
 
 
 def plattform_waehlen(sdk: Path) -> str:
+    """Compile-Plattform: fest auf COMPILE_SDK, sonst lautstarker Rückfall.
+
+    Der Rückfall auf die höchste vorhandene Plattform ist nur noch ein Notnagel: Wer
+    ohne android-36 baut, bekommt eine APK aus einer anderen android.jar, und deren
+    APIs (Window.setDecorFitsSystemWindows, OnBackInvokedDispatcher) sind dann
+    womöglich nicht da. Deshalb wird der Rückfall ausdrücklich gemeldet statt still
+    genommen — „gebaut" heißt ohne die feste Plattform nicht „geprüft".
+    """
     ordner = sdk / "platforms"
-    da = (
-        sorted(
+    fest = f"platforms/android-{COMPILE_SDK}"
+    if (sdk / fest / "android.jar").is_file():
+        return fest
+
+    def kandidaten():
+        if not ordner.is_dir():
+            return []
+        return sorted(
             (
                 d
                 for d in ordner.iterdir()
@@ -140,12 +166,20 @@ def plattform_waehlen(sdk: Path) -> str:
             ),
             key=lambda d: _versionsteile(d.name),
         )
-        if ordner.is_dir()
-        else []
-    )
+
+    da = kandidaten()
     if not da:
         raise SystemExit(f"FEHLER: keine Plattform mit android.jar in {ordner}.")
-    return f"platforms/{da[-1].name}"
+    gewaehlt = da[-1].name
+    print(
+        "WARNUNG: Compile-Plattform android-%d fehlt in %s.\n"
+        "         Der Bau läuft mit %s weiter — das ist NICHT der geprüfte Stand\n"
+        "         (COMPILE_SDK = %d in android/bauen.py). Wer die APK ausliefert,\n"
+        '         braucht android-%d: sdkmanager "platforms;android-%d"'
+        % (COMPILE_SDK, ordner, gewaehlt, COMPILE_SDK, COMPILE_SDK, COMPILE_SDK),
+        file=sys.stderr,
+    )
+    return f"platforms/{gewaehlt}"
 
 
 def sdk_finden(argument):
@@ -169,7 +203,7 @@ def sdk_finden(argument):
         "  Abhilfe:  --sdk <Pfad>  oder  ANDROID_SDK_ROOT setzen.\n"
         "  Einrichten (portabel, ohne Installer):\n"
         "    cmdline-tools entpacken nach <SDK>/cmdline-tools/latest, dann\n"
-        '    sdkmanager "platform-tools" "platforms;android-34" "build-tools;36.0.0"'
+        '    sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"'
     )
 
 
@@ -413,7 +447,7 @@ def klassen_bauen(w: Werkzeuge, quelle):
         [
             w.javac,
             "--release",
-            "11",
+            JAVA_RELEASE,
             "-nowarn",
             "-classpath",
             str(w.android_jar),

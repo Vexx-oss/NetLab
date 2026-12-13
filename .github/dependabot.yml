@@ -1,0 +1,44 @@
+# Dependabot: haelt die gepinnten GitHub-Aktionen und die Cargo-Kisten aktuell.
+#
+# Die Aktionen in .github/workflows/ sind auf Majors gepinnt (siehe tools/ablaeufe.py);
+# ohne diesen Ablauf veralten sie still. Cargo gibt es an drei Stellen, pip nur einmal
+# (pyproject.toml im Wurzelverzeichnis).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "ci"
+
+  - package-ecosystem: "cargo"
+    directory: "/shell/src-tauri"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: "cargo"
+    directory: "/tools/klassenraum"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: "cargo"
+    directory: "/tools/klassenraum-probe/C-qr-rust"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+
+  # Kein npm: das Projekt arbeitet bewusst ohne node_modules/Bundler.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3

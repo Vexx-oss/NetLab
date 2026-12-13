@@ -1,41 +1,47 @@
 # Herkunft der Bilder
 
-Diese Bilder sind **Aufnahmen aus dem gebauten Programm** — gebaut aus dem offiziellen Stand 3.1.0
-(`docs/index.html`, Baukennung und SHA256 stehen in `docs/STAND.md`), aufgenommen am 01.11.2026 mit
-`Nachweise/3.1/sicht/doku/` in Edge headless (1440 × 950, Theme hell), danach **nur auf Breite
-skaliert und als JPEG gespeichert**. Nicht beschnitten, nicht retuschiert. Quelldatei, Pruefsumme und
-Groesse stehen unten; die Originale liegen unter `Nachweise/` (nicht im Git).
+Diese Bilder sind **Aufnahmen aus dem gebauten Programm** — gebaut aus dem offiziellen Stand 4.1.1
+(`docs/index.html`, Baukennung und SHA256 stehen in `docs/STAND.md`), aufgenommen am 13.12.2026 mit
+`tools/bilder-neu.py` in Chromium headless (1440 × 950, Theme hell, fester Beispielspielstand),
+danach **nur als JPEG gespeichert** (die Quellen sind bereits 1440 px breit). Nicht beschnitten,
+nicht retuschiert. Quelldatei, Pruefsumme und Groesse stehen unten; die Originale liegen unter
+`Nachweise/` (nicht im Git), der Lauf steht in `Nachweise/4.1.1/sicht/doku/aufnahme.json`.
 
-**Die Bilder zeigen die Fassung 3.1.0.**
+Der Spielstand ist fester Teil der Aufnahme: Theme hell, Bewegung aus, die ersten beiden Auftraege
+mit den Seeds 11 und 12, die Ergebnisdauer auf 5:00 gesetzt. Zwei Laeufe am selben Tag ergaben
+byte-gleiche PNGs (SHA256 in `aufnahme.json`). Tagesinhalte des Spiels — die Nummer des Tagesraetsels
+und das Datum „Kunde seit“ — folgen weiter dem Kalender des Rechners.
 
-Neu bauen: `python tools/bilder.py` (braucht die Aufnahmen unter `Nachweise/3.1/sicht/doku/`)
+**Die Bilder zeigen die Fassung 4.1.1.**
+
+Neu aufnehmen: `python tools/bilder-neu.py` · Neu bauen: `python tools/bilder.py`
 · Pruefen: `python tools/bilder.py --pruefen`
 
 
 | Bild | aus Nachweise/ | Groesse | SHA256 (Bild) |
 |---|---|---|---|
-| `topologie-3.1.0.jpg` | `3.1/sicht/doku/topologie.png` | 114,787 B | 789c8048af492098 |
-| `einstieg-3.1.0.jpg` | `3.1/sicht/doku/einstieg.png` | 112,865 B | d9420cec59cca5de |
-| `konsole-3.1.0.jpg` | `3.1/sicht/doku/konsole.png` | 127,321 B | 8f9931f997651a84 |
-| `simulation-3.1.0.jpg` | `3.1/sicht/doku/simulation.png` | 105,234 B | 47c976c2e1b29ca1 |
-| `kompetenzkarte-3.1.0.jpg` | `3.1/sicht/doku/kompetenzkarte.png` | 130,987 B | d34d792e6f9ba378 |
-| `ergebnis-3.1.0.jpg` | `3.1/sicht/doku/ergebnis.png` | 52,495 B | 32387b6ac81e9a25 |
-| `postfach-3.1.0.jpg` | `3.1/sicht/doku/postfach.png` | 118,238 B | b960d5e97a9fa088 |
-| `hilfe-3.1.0.jpg` | `3.1/sicht/doku/hilfe.png` | 124,896 B | dabc3d0b08747968 |
-| `klassenraum-3.1.0.jpg` | `3.1/sicht/doku/klassenraum.png` | 91,032 B | f2f402c987f058e0 |
-| `subnetting-3.1.0.jpg` | `3.1/sicht/doku/subnetting.png` | 148,500 B | 50bb4c3a4e542082 |
-| `auftragsbogen-3.1.0.jpg` | `3.1/sicht/doku/auftragsbogen.png` | 151,412 B | 971db128ea805db6 |
+| `topologie-4.1.1.jpg` | `4.1.1/sicht/doku/topologie.png` | 107,080 B | 7c74134ab6fab910 |
+| `einstieg-4.1.1.jpg` | `4.1.1/sicht/doku/einstieg.png` | 81,326 B | fd992fd027af3be3 |
+| `konsole-4.1.1.jpg` | `4.1.1/sicht/doku/konsole.png` | 101,950 B | 004f2b367c377c53 |
+| `simulation-4.1.1.jpg` | `4.1.1/sicht/doku/simulation.png` | 109,310 B | 9ac676daa06ed052 |
+| `kompetenzkarte-4.1.1.jpg` | `4.1.1/sicht/doku/kompetenzkarte.png` | 109,910 B | 78d4b5c6fa946668 |
+| `ergebnis-4.1.1.jpg` | `4.1.1/sicht/doku/ergebnis.png` | 90,145 B | 4116bb7c7fefb114 |
+| `postfach-4.1.1.jpg` | `4.1.1/sicht/doku/postfach.png` | 103,316 B | ac0cdb0f301a22c3 |
+| `hilfe-4.1.1.jpg` | `4.1.1/sicht/doku/hilfe.png` | 122,323 B | 7ff9dd65dc2e4c41 |
+| `klassenraum-4.1.1.jpg` | `4.1.1/sicht/doku/klassenraum.png` | 78,203 B | cc9d89b782208180 |
+| `subnetting-4.1.1.jpg` | `4.1.1/sicht/doku/subnetting.png` | 127,659 B | f0ff3223050998a8 |
+| `auftragsbogen-4.1.1.jpg` | `4.1.1/sicht/doku/auftragsbogen.png` | 133,979 B | 159792e403686f57 |
 
 ## Was auf welchem Bild zu sehen ist
 
-- **`topologie-3.1.0.jpg`** — Lagebild im offiziellen 3.1.0-Bau (Theme hell): Geraete, gerade Kabel und VLAN-Zonen mit Adressschildern
-- **`einstieg-3.1.0.jpg`** — Der Einstieg: die Heute-Karte mit dem ersten Auftrag „Kasse ohne Netz“
-- **`konsole-3.1.0.jpg`** — IOS-Konsole im Labor: Schnittstellen und VLANs pruefen
-- **`simulation-3.1.0.jpg`** — Der Flugschreiber: Ereignisse mit Grund, Filter und Schritt fuer Schritt
-- **`kompetenzkarte-3.1.0.jpg`** — Lernstand: Kompetenzkarte, Fehlerheft und Stufen
-- **`ergebnis-3.1.0.jpg`** — Abnahme bestanden: Sterne, Lohn, Abzeichen und Merke-Kasten
-- **`postfach-3.1.0.jpg`** — Postfach als Datentafel: Auftraege, Kunde, Form/Dauer/Lohn und Brief
-- **`hilfe-3.1.0.jpg`** — Die Hilfeleiter: naechste Diagnose vorschlagen, Fehler kostet nichts
-- **`klassenraum-3.1.0.jpg`** — Klassenraum-Lehrersicht: Code ansagen, Ampel, anonyme Diagnose und Abgabe
-- **`subnetting-3.1.0.jpg`** — Abteilung Subnetting: Lehrpfad, Werkzeuge und Uebungsrunde
-- **`auftragsbogen-3.1.0.jpg`** — Der Auftragsbogen begleitet den Auftrag (Runde 5)
+- **`topologie-4.1.1.jpg`** — Lagebild im offiziellen 4.1.1-Bau (Theme hell): Geraete, Kabel, VLAN-Zone um den Switch und Adressschilder
+- **`einstieg-4.1.1.jpg`** — Der Einstieg: die Heute-Karte mit dem ersten Auftrag „Kasse ohne Netz“ und dem Knopf „Annehmen“
+- **`konsole-4.1.1.jpg`** — Geraetekonsole (IOS-aehnlich) am Router R-Salon: Vorlagen, Prompt und Hilfezeile
+- **`simulation-4.1.1.jpg`** — Der Flugschreiber: erster Fehler mit Grund, Ereignisliste und Schritt fuer Schritt
+- **`kompetenzkarte-4.1.1.jpg`** — Lernstand: Pruefungsreife, naechster Schritt und Kompetenzkarte (Stufe 1)
+- **`ergebnis-4.1.1.jpg`** — Abnahme bestanden: fuenf Sterne, Lohn, Ruf, Merke-Kasten und der Weg (Abzeichen unter „Mehr“)
+- **`postfach-4.1.1.jpg`** — Postfach als Datentafel: Auftraege, Kunde, Form/Dauer/Lohn und Brief
+- **`hilfe-4.1.1.jpg`** — Die Hilfeleiter auf Sprosse 2: naechste Diagnose vorschlagen, Senior fragen kostet nichts
+- **`klassenraum-4.1.1.jpg`** — Klassenraum-Lehrersicht: Auftrag waehlen, Code anzeigen, Ampel, anonyme Diagnose und Abgabe
+- **`subnetting-4.1.1.jpg`** — Abteilung Subnetting: Lehrpfad, Werkzeuge und Uebungen
+- **`auftragsbogen-4.1.1.jpg`** — Der Auftragsbogen begleitet den Auftrag: Brief, Ziele und Plan

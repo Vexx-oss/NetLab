@@ -1,8 +1,10 @@
 # Release – 4.0.0 „Prüfungsreif"
 
-> **Status:** Vorbereitung. Diese Datei ist die Checkliste für den Release; sie ersetzt nicht
-> `docs/SITZUNGSABSCHLUSS.md` und nicht `AGENTS.md`. Push, Tag und Release nur mit ausdrücklicher
-> Zustimmung des Nutzers (Regel 2, A4).
+> **Status:** abgeschlossen (28.11.2026) — 4.0.0 ist fertig gebaut und lokal als `v4.0.0`
+> getaggt (geprüft 13.12.2026 mit `git tag --list`). Ob Push und GitHub-Release erfolgt sind,
+> ist hier **nicht** gemessen; das prüft der Integrator. Diese Datei bleibt die Checkliste jener
+> Fassung und ersetzt nicht `docs/SITZUNGSABSCHLUSS.md` und nicht `AGENTS.md`. Push, Tag und
+> Release nur mit ausdrücklicher Zustimmung des Nutzers (Regel 2, A4).
 
 ## 1 · Was 4.0 können muss
 
@@ -39,15 +41,17 @@ python tools/browser-linux.py
 - [x] `tests/sim-stand.json` unverändert (Simulation unverändert gegenüber Referenz).
 - [x] Browser-Smoke: Titel, DOM > 100 KB, Screenshot 1366×900.
 - [ ] Windows-`.exe` und APK: **nur prüfen, wenn die Umgebung es hergibt**; sonst ehrlich
-      „nicht geprüft“ in README/Release-Notes.
+      „nicht geprüft“ in README/Release-Notes. — Für 4.0.0 **nicht geprüft** (Befund steht im
+      CHANGELOG-Abschnitt 4.0.0).
 
 ## 4 · Inhalt und Doku
 
-- [ ] `CHANGELOG.md`: Abschnitt 4.0.0 mit Feature, Grenzen, Messwerten (keine Handzahlen).
-- [ ] `README.md`: Sofort-spielen-Tabelle, Stand-Block (automatisch), Grenzen aktualisiert.
-- [ ] `docs/Architektur.md`: § 28–31, Stand-Tabelle.
-- [ ] `docs/Lehrkraft – Erste Stunde.md`: neue Prüfungsformen und Lernfelder erwähnen.
-- [ ] Wiki: OSPF/STP/Prüfung mit Quellen und ehrlichen Grenzen.
+- [x] `CHANGELOG.md`: Abschnitt 4.0.0 mit Feature, Grenzen, Messwerten (keine Handzahlen).
+- [x] `README.md`: Sofort-spielen-Tabelle, Stand-Block (automatisch), Grenzen aktualisiert.
+- [x] `docs/Architektur.md`: § 28–31, Stand-Tabelle.
+- [ ] `docs/Lehrkraft – Erste Stunde.md`: neue Prüfungsformen und Lernfelder erwähnen. — Bei
+      4.0.0 **nicht** nachgezogen (gemessen 13.12.2026: die Datei nennt weder AP1 noch AP2).
+- [x] Wiki: OSPF/STP/Prüfung mit Quellen und ehrlichen Grenzen.
 
 ## 5 · Veröffentlichung (nur mit Zustimmung)
 

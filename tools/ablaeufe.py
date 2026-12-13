@@ -333,6 +333,100 @@ def pruefe_ci_gates(fehler: list[str]) -> None:
             fehler.append(f"pruefen.yml: '{muster}' fehlt ({titel})")
 
 
+def _run_bloecke(pfad: Path) -> list[str]:
+    """Alle `run:`-Skripte einer Ablaufdatei als Text (Block-Skalare per Einrueckung)."""
+    zeilen = pfad.read_text(encoding="utf-8").splitlines()
+    bloecke = []
+    i = 0
+    while i < len(zeilen):
+        m = re.match(r"^(\s*)run:\s*[|>]", zeilen[i])
+        if not m:
+            i += 1
+            continue
+        ein = len(m.group(1))
+        i += 1
+        sammlung = []
+        while i < len(zeilen):
+            z = zeilen[i]
+            if z.strip() and _einrueckung(z) <= ein:
+                break
+            sammlung.append(z)
+            i += 1
+        bloecke.append("\n".join(sammlung))
+    return bloecke
+
+
+def pruefe_haerten(fehler: list[str]) -> None:
+    """Reproduzierbarkeit und Injektionsschutz: Regeln, die sonst still veralten.
+
+    Diese Pruefung ist absichtlich streng: sie haelt die Entscheidungen aus der
+    CI-Haertung (13.12.2026) fest, damit ein spaeterer Umbau sie nicht unbemerkt
+    zurueckdreht.
+    """
+    dateien = sorted(ORDNER.glob("*.yml")) + sorted(ORDNER.glob("*.yaml"))
+    for pfad in dateien:
+        rel = pfad.relative_to(HIER).as_posix()
+        d = lies(pfad)
+        rechte = d.get("permissions")
+        if not isinstance(rechte, dict):
+            fehler.append(f"{rel}: keine Workflow-Rechte ('permissions') — erbt Repo-Defaults")
+        for name, job in (d.get("jobs") or {}).items():
+            if isinstance(job, dict) and job.get("timeout-minutes") is None:
+                fehler.append(f"{rel}: Job {name} ohne timeout-minutes — ein Haenger "
+                              "laeuft bis zum Plattform-Abbruch")
+
+        # Node und Python kommen aus je EINER Datei, nicht aus drei verstreuten Literalen.
+        # Kommentare werden entfernt, damit eine auskommentierte Zeile kein Gate vortaeuscht.
+        roh = "\n".join(_ohne_kommentar(z) for z in pfad.read_text(encoding="utf-8").splitlines())
+        if "actions/setup-node@" in roh:
+            if "node-version-file: .nvmrc" not in roh:
+                fehler.append(f"{rel}: setup-node ohne node-version-file: .nvmrc")
+            if re.search(r"node-version:\s*['\"]?\d", roh):
+                fehler.append(f"{rel}: feste node-version statt .nvmrc — CI und Rechner "
+                              "laufen sonst auseinander")
+        if "actions/setup-python@" in roh:
+            if "python-version-file: .python-version" not in roh:
+                fehler.append(f"{rel}: setup-python ohne python-version-file: .python-version")
+            if re.search(r"python-version:\s*['\"]?\d", roh):
+                fehler.append(f"{rel}: feste python-version statt .python-version")
+
+        # Nutzereingaben duerfen nicht in den Skripttext interpoliert werden.
+        for block in _run_bloecke(pfad):
+            if "${{ github.event.inputs." in block or "${{ steps.tag.outputs." in block:
+                fehler.append(f"{rel}: Nutzereingabe/Output direkt im run-Block — ueber env: "
+                              "fuehren, sonst Injektionsrisiko")
+
+    # Die Reproduzierbarkeitsdateien sind Pflicht: CI und Rechner lesen dieselbe Quelle.
+    for pflicht in (".nvmrc", ".python-version", "pyproject.toml", ".github/dependabot.yml"):
+        if not (HIER / pflicht).is_file():
+            fehler.append(f"{pflicht} fehlt — Versionen/Abhaengigkeiten sind nicht deklariert")
+
+    # Der Browser-Ablauf misst auf Windows und braucht einen Zeitplan als Rueckfall.
+    browser = ORDNER / "browser.yml"
+    if browser.is_file():
+        d = lies(browser)
+        ausloeser = d.get("on") or {}
+        if not (isinstance(ausloeser, dict) and ausloeser.get("schedule")):
+            fehler.append("browser.yml: kein 'schedule' — die Windows-Messung veraltet, "
+                          "wenn kein Push sie ausloest")
+
+    # pruefen.yml: Testlauf genau einmal, Stand-Pruefung liest dessen Protokoll; die
+    # Frische-Gates decken alle drei grossen Erzeugnisse ab.
+    pruefen = ORDNER / "pruefen.yml"
+    if pruefen.is_file():
+        roh = "\n".join(_ohne_kommentar(z) for z in pruefen.read_text(encoding="utf-8").splitlines())
+        if roh.count("tools/test.sh") != 1:
+            fehler.append("pruefen.yml: 'tools/test.sh' muss genau einmal vorkommen — "
+                          "der Testlauf soll nicht doppelt starten")
+        if "--testlog" not in roh:
+            fehler.append("pruefen.yml: stand.py ohne --testlog — der Testlauf startet doppelt")
+        diff_zeilen = [z for z in roh.splitlines() if "git diff --exit-code" in z]
+        diff_text = " ".join(diff_zeilen)
+        for erzeugnis in ("docs/doku", "docs/index.html", "Netzwerk-Labor.html"):
+            if erzeugnis not in diff_text:
+                fehler.append(f"pruefen.yml: Frische-Gate fuer {erzeugnis} fehlt")
+
+
 def main() -> int:
     dateien = sorted(ORDNER.glob("*.yml")) + sorted(ORDNER.glob("*.yaml"))
     if not dateien:
@@ -350,6 +444,7 @@ def main() -> int:
     pruefe_release(fehler)
     pruefe_oberflaeche(fehler)
     pruefe_ci_gates(fehler)
+    pruefe_haerten(fehler)
 
     if fehler:
         print("ROT:")

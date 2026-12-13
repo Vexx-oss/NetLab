@@ -3,7 +3,9 @@ package oss.vexx.netlab;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +14,7 @@ import android.view.DisplayCutout;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -22,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -51,12 +55,16 @@ import java.util.Collections;
  *   3. Die einzige zweite loadUrl-Stelle ist der Fehler-Rückfall in onReceivedError:
  *      sie greift nur, wenn die Hauptseite gar nicht geladen werden konnte, und wird
  *      von einem Dreh nie erreicht.
- * Außerdem liegt die Oberfläche nicht unter Statusleiste, Aussparung (Notch) oder
- * Gestenleiste: das Thema ist kein Fullscreen-Thema (siehe res/values/themes.xml), und
- * zusätzlich setzt innenabstandSetzen() alles als Innenabstand, was das System trotzdem
- * als Systemleiste oder Aussparung meldet. Die Seite selbst bringt kein
- * viewport-fit=cover mit; die WebView hält den Satzspiegel damit ohnehin im sicheren
- * Bereich.
+ * Außerdem reicht die Oberfläche seit targetSdk 35 randlos bis unter Statusleiste,
+ * Aussparung (Notch) und Gestenleiste (Android erzwingt Edge-to-Edge; das Thema ist
+ * weiterhin kein Fullscreen-Thema). Was das System als Leiste, Aussparung oder
+ * Tastatur meldet, wird darum zum Innenabstand der WebView — siehe
+ * randlosEinrichten() und den Inset-Listener in onCreate. Die Seite selbst bringt kein
+ * viewport-fit=cover mit; die WebView hält den Satzspiegel damit im sicheren Bereich.
+ *
+ * ZURÜCK-TASTE (geändert 13.12.2026): Ab API 33 läuft Zurück über den
+ * OnBackInvokedDispatcher (predictive back, Manifest: enableOnBackInvokedCallback).
+ * Darunter bleibt onKeyDown der Weg. Beide rufen dieselbe Methode zurueck().
  */
 public class MainActivity extends Activity {
 
@@ -77,30 +85,49 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle zustand) {
         super.onCreate(zustand);
-        WebView.setWebContentsDebuggingEnabled(true);
+        /* Früher stand hier fest `true`: damit war auch jede Release-APK über
+           chrome://inspect fernsteuerbar. Jetzt nur noch, wenn die App als
+           debuggable gebaut wurde (android:debuggable, im Release nicht gesetzt). */
+        boolean debugbar = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        WebView.setWebContentsDebuggingEnabled(debugbar);
+
+        randlosEinrichten();
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF0E131B);
 
-        /* Kein Fensterrand: was das System als Statusleiste, Gestenleiste oder
-           Aussparung (Notch) meldet, wird zum Innenabstand der WebView. Damit liegt im
-           Hochformat nichts unter dem Kameraloch oder unter der Gestenleiste — auch
-           dann, wenn ein Gerät die App randlos zeigt (Android 15/16 können das
-           erzwingen). Meldet das System nichts (Regelfall: das Thema ist kein
-           Fullscreen-Thema, der Inhalt wird schon freigehalten), bleibt der Abstand 0;
-           zweimal gerechnet wird also nichts. */
+        /* Kein Fensterrand: was das System als Statusleiste, Gestenleiste, Aussparung
+           (Notch) oder Tastatur meldet, wird zum Innenabstand der WebView. Ab API 30
+           fragt getInsets() die Typen einzeln ab; die alten getSystemWindowInset*-
+           Methoden sind dort abgekündigt und liefern nur noch den Rest. Unter API 30
+           (kein Edge-to-Edge-Zwang) bleiben sie der einzige Weg. */
         web.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
-            int oben = insets.getSystemWindowInsetTop();
-            int unten = insets.getSystemWindowInsetBottom();
-            int links = insets.getSystemWindowInsetLeft();
-            int rechts = insets.getSystemWindowInsetRight();
-            if (Build.VERSION.SDK_INT >= 28) {          // DisplayCutout gibt es ab API 28
-                DisplayCutout ausschnitt = insets.getDisplayCutout();
-                if (ausschnitt != null) {
-                    oben = Math.max(oben, ausschnitt.getSafeInsetTop());
-                    unten = Math.max(unten, ausschnitt.getSafeInsetBottom());
-                    links = Math.max(links, ausschnitt.getSafeInsetLeft());
-                    rechts = Math.max(rechts, ausschnitt.getSafeInsetRight());
+            int oben;
+            int unten;
+            int links;
+            int rechts;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets b = insets.getInsets(
+                        WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout()
+                                | WindowInsets.Type.ime());
+                oben = b.top;
+                unten = b.bottom;
+                links = b.left;
+                rechts = b.right;
+            } else {
+                oben = insets.getSystemWindowInsetTop();
+                unten = insets.getSystemWindowInsetBottom();
+                links = insets.getSystemWindowInsetLeft();
+                rechts = insets.getSystemWindowInsetRight();
+                if (Build.VERSION.SDK_INT >= 28) {       // DisplayCutout gibt es ab API 28
+                    DisplayCutout ausschnitt = insets.getDisplayCutout();
+                    if (ausschnitt != null) {
+                        oben = Math.max(oben, ausschnitt.getSafeInsetTop());
+                        unten = Math.max(unten, ausschnitt.getSafeInsetBottom());
+                        links = Math.max(links, ausschnitt.getSafeInsetLeft());
+                        rechts = Math.max(rechts, ausschnitt.getSafeInsetRight());
+                    }
                 }
             }
             v.setPadding(links, oben, rechts, unten);
@@ -237,6 +264,7 @@ public class MainActivity extends Activity {
         });
 
         web.addJavascriptInterface(new Bruecke(), "NetzAndroid");
+        zurueckEinrichten();
 
         /* Der Ladepfad beim Start. Die einzige zweite Ladestelle im Code ist der
            Fehler-Rückfall in onReceivedError (unten) — sie greift nur, wenn die
@@ -301,11 +329,58 @@ public class MainActivity extends Activity {
     }
 
     /** Zurück-Taste: erst im Spiel zurück, dann die App verlassen. */
+    private void zurueck() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        finish();
+    }
+
+    /**
+     * Randlos einrichten (Edge-to-Edge).
+     *
+     * Ab targetSdk 35 zeichnet Android die App ohnehin randlos; mit
+     * setDecorFitsSystemWindows(false) sagt die App das selbst und bekommt die
+     * Innenabstände über den Listener in onCreate. Die Leisten bleiben sichtbar
+     * (show) — das Spiel ist kein Vollbild-Programm, es soll nur nichts unter den
+     * Leisten liegen. Ob ein Wisch die Leisten kurz einblendet, regelt
+     * BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE.
+     *
+     * Unter API 30 gibt es weder die Methode noch den Controller; dort bleibt alles
+     * beim Standard des Themas, und der Listener nimmt die alten Inset-APIs.
+     */
+    private void randlosEinrichten() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController steuerung = getWindow().getInsetsController();
+            if (steuerung != null) {
+                steuerung.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                steuerung.show(WindowInsets.Type.systemBars());
+            }
+        }
+    }
+
+    /**
+     * Predictive Back: ab API 33 meldet das System Zurück über den
+     * OnBackInvokedDispatcher statt über onKeyDown. Ohne diese Anmeldung würde die
+     * App auf Android 13+ beim Zurück-Wisch sofort beendet, auch wenn das Spiel noch
+     * Verlauf hat. Das Manifest schaltet die Callback-Route ausdrücklich ein
+     * (android:enableOnBackInvokedCallback="true").
+     */
+    private void zurueckEinrichten() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::zurueck);
+        }
+    }
+
+    /** Unter API 33 der Weg der Zurück-Taste (siehe zurueckEinrichten). */
     @Override
     public boolean onKeyDown(int taste, KeyEvent ereignis) {
-        if (taste == KeyEvent.KEYCODE_BACK) {
-            if (web != null && web.canGoBack()) { web.goBack(); return true; }
-            finish();
+        if (taste == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < 33) {
+            zurueck();
             return true;
         }
         return super.onKeyDown(taste, ereignis);

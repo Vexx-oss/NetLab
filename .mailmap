@@ -1,0 +1,8 @@
+# Namen und Adressen aus der Historie auf eine Identität abbilden.
+# Format: Anzeigename <richtige Adresse> Alter Name <alte Adresse>
+#
+# Prüfen: git shortlog -sne --all
+#
+# Der Name `Vexx-oss` stammt aus einer einzelnen GitHub-Commitadresse
+# (noreply@github.com) und gehört zu derselben Person wie `Joshua`.
+Joshua <joshua.piaskowy@proton.me> Vexx-oss <joshua.piaskowy@proton.me>

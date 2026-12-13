@@ -1,0 +1,7 @@
+# Zuständigkeiten für Reviews (GitHub Code Owners).
+# Der Eintrag `*` gilt für jede Datei; speziellere Muster weiter unten würden ihn
+# überstimmen. Die letzte passende Zeile gewinnt.
+#
+# Prüfen: GitHub → Settings → Code and automation → Code review → Code owners.
+
+* @Vexx-oss

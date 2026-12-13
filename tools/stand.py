@@ -16,6 +16,12 @@ BEFEHLE
                                          wie --pruefen, aber OHNE Testlauf: die Testzahlen werden aus
                                          docs/STAND.md uebernommen und bleiben UNGEPRUEFT (nur fuer
                                          die Arbeit am Text; nicht fuer die Abnahme)
+  python tools/stand.py --pruefen --testlog <datei>
+                                         wie --pruefen, aber die Testzahlen werden aus dem Protokoll
+                                         eines bereits gelaufenen Testlaufs gelesen, statt einen
+                                         zweiten zu starten. Fuer die CI: der Testschritt schreibt
+                                         sein Protokoll, stand.py parst dieselbe Bilanzzeile samt
+                                         Rot-Zustand. Die Pruefschaerfe bleibt vollstaendig.
   python tools/stand.py --zahlen         gibt die Messung als JSON aus (Diagnose, schreibt nichts)
 
 METHODE (jede Zahl hat eine Messung, keine ist getippt)
@@ -308,6 +314,53 @@ def messe_testlauf(node: str) -> dict:
     }
 
 
+def messe_testlauf_aus_log(pfad: Path) -> dict:
+    """Liest die Bilanz aus dem Protokoll eines bereits gelaufenen Testlaufs (--testlog).
+
+    Damit laeuft `node tests/run.js` in der CI nur EINMAL: der Testschritt schreibt sein
+    Protokoll, diese Funktion parst dieselbe Bilanzzeile wie messe_testlauf() — inklusive
+    Rot-Zustand. Die Zahlen werden also weiter gegen die Messung gehalten, nicht gegen
+    docs/STAND.md.
+    """
+    if not pfad.is_file():
+        raise SystemExit(f"FEHLER: --testlog: Protokoll fehlt: {pfad}")
+    aus = lies(pfad)
+    m = SUMME.search(aus)
+    if not m:
+        raise SystemExit(
+            "FEHLER: --testlog: die Bilanzzeile N/M gruen (T Testdateien, M Module) fehlt im "
+            f"Protokoll {pfad}. Der Testlauf ist nicht vollstaendig durchgelaufen."
+        )
+    u = UEBERSPRUNGEN.search(aus)
+    if not u:
+        raise SystemExit(
+            f"FEHLER: --testlog: die Zeile 'davon N uebersprungen' fehlt im Protokoll {pfad}."
+        )
+    rot = int(m.group(3) or 0)
+    if rot:
+        zeilen = aus.splitlines()
+        for i, z in enumerate(zeilen):
+            if "✗" in z:
+                print("ROT: " + z, file=sys.stderr)
+                for folge in zeilen[i + 1 : i + 4]:
+                    print("     " + folge, file=sys.stderr)
+        raise SystemExit(
+            f"FEHLER: --testlog: der Testlauf war rot ({rot} Test(s)) — Zahlen nicht uebernehmen."
+        )
+    print(
+        f"  messe: Testzahlen aus dem Protokoll {pfad} …", file=sys.stderr, flush=True
+    )
+    return {
+        "gruen": int(m.group(1)),
+        "gesamt": int(m.group(2)),
+        "rot": 0,
+        "testdateien": int(m.group(4)),
+        "headless": int(m.group(5)),
+        "uebersprungen": int(u.group(1)),
+        "exit": 0,
+    }
+
+
 def messe_bau_module() -> dict:
     r = subprocess.run(
         [sys.executable, "bauen.py", "--liste"],
@@ -503,13 +556,17 @@ def messe_r12(datei=None) -> dict:
     }
 
 
-def messe(fassung: str, ohne_tests: bool = False) -> dict:
+def messe(fassung: str, ohne_tests: bool = False, testlog: Path | None = None) -> dict:
     print("messe: Fassung, Bau, Quellen …", file=sys.stderr, flush=True)
     bau = messe_bau_module()
     src = messe_src()
     einz = messe_einzeldatei()
     node = node_finden()
-    if ohne_tests:
+    if testlog is not None:
+        tests = messe_testlauf_aus_log(testlog)
+        # Die Inhalte werden unabhaengig vom Testlauf aus den headless Modulen gezaehlt.
+        inhalte = messe_inhalte(node)
+    elif ohne_tests:
         alt = zahlen_aus_stand()
         tests = alt["tests"]
         inhalte = alt["inhalte"]
@@ -728,9 +785,7 @@ def stand_text(z: dict) -> str:
         teile.append(f"| **{bereich}** | {wert} | {begruendung} |")
     teile.append("")
     skills = z["inhalte"].get("trainingsSkills") or []
-    ohne_training = ", ".join(
-        f"{code(s)}: {skills.count(s)}" for s in ("lab.ipv6",)
-    )
+    ohne_training = ", ".join(f"{code(s)}: {skills.count(s)}" for s in ("lab.ipv6",))
     codec_n = z.get("codec", {}).get("auftraege")
     tickets = z["inhalte"].get("tickets")
     teile.append("**Gegenprobe (gemessen in diesem Lauf):**")
@@ -961,18 +1016,18 @@ def pruefe_ausnahmen(z: dict) -> list[str]:
         )
     else:
         print(
-            f"  OK    Klassenraum-Codec: 58 eingefrorene Auftrags-IDs (§ 17.9); "
-            f"derzeit {tickets} Handtickets -> {tickets - codec if isinstance(tickets, int) else '?'} "
-            f"nicht per Code aufrufbar"
+            f"  OK    Klassenraum-Codec: 58 eingefrorene v1-Auftrags-IDs (§ 17.9); "
+            f"derzeit {tickets} Handtickets -> v1 ruft {tickets - codec if isinstance(tickets, int) else '?'} "
+            f"davon nicht auf, der v2-Code (12 Bit, § 35) adressiert alle"
         )
     return fehler
 
 
-def befehl_pruefen(ohne_tests: bool) -> int:
+def befehl_pruefen(ohne_tests: bool, testlog: Path | None = None) -> int:
     fassung = FASSUNG.search(lies(HIER / "bauen.py"))
     if not fassung:
         raise SystemExit("FEHLER: VERSION in bauen.py nicht gefunden.")
-    z = messe(fassung.group(1), ohne_tests=ohne_tests)
+    z = messe(fassung.group(1), ohne_tests=ohne_tests, testlog=testlog)
     fehler = []
     print()
     print("Stand pruefen")
@@ -1025,6 +1080,16 @@ def befehl_pruefen(ohne_tests: bool) -> int:
     return 0
 
 
+def testlog_aus_argv() -> Path | None:
+    """Liest `--testlog <datei>` aus der Kommandozeile (None, wenn nicht gesetzt)."""
+    if "--testlog" not in sys.argv:
+        return None
+    i = sys.argv.index("--testlog")
+    if i + 1 >= len(sys.argv) or sys.argv[i + 1].startswith("-"):
+        raise SystemExit("FEHLER: --testlog braucht einen Dateipfad.")
+    return Path(sys.argv[i + 1])
+
+
 def main() -> int:
     for strom in (sys.stdout, sys.stderr):
         try:
@@ -1034,10 +1099,17 @@ def main() -> int:
     fassung = FASSUNG.search(lies(HIER / "bauen.py"))
     if not fassung:
         raise SystemExit("FEHLER: VERSION in bauen.py nicht gefunden.")
+    ohne_tests = "--ohne-tests" in sys.argv
+    testlog = testlog_aus_argv()
+    if ohne_tests and testlog is not None:
+        raise SystemExit(
+            "FEHLER: --ohne-tests und --testlog schliessen sich aus — entweder Testzahlen "
+            "aus docs/STAND.md uebernehmen oder aus einem Protokoll messen."
+        )
     if "--zahlen" in sys.argv:
         print(
             json.dumps(
-                messe(fassung.group(1), ohne_tests="--ohne-tests" in sys.argv),
+                messe(fassung.group(1), ohne_tests=ohne_tests, testlog=testlog),
                 ensure_ascii=False,
                 indent=2,
                 sort_keys=True,
@@ -1045,11 +1117,11 @@ def main() -> int:
         )
         return 0
     if "--pruefen" in sys.argv:
-        return befehl_pruefen("--ohne-tests" in sys.argv)
+        return befehl_pruefen(ohne_tests, testlog)
     # --ohne-tests gilt auch fuer den Schreibpfad (vorher startete er still einen vollen Testlauf —
     # Befund 31.10.2026 bei der R12-Integration; die Warnung aus messe() bleibt sichtbar).
     return befehl_schreiben(
-        messe(fassung.group(1), ohne_tests="--ohne-tests" in sys.argv)
+        messe(fassung.group(1), ohne_tests=ohne_tests, testlog=testlog)
     )
 
 

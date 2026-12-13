@@ -4,16 +4,17 @@ Kurz: **PolyForm Noncommercial License 1.0.0** ([`LICENSE`](LICENSE)) — **spie
 frei, Geld verdienen nie.**
 
 > Diese Datei erklärt die Lizenz auf Deutsch. Verbindlich ist der englische Text in
-> [`LICENSE`](LICENSE). Sie ist **keine Rechtsberatung**.
+> [`LICENSE`](LICENSE). Sie ist **keine Rechtsberatung**. Copyright, Kommerz-Hinweis und
+> die fremden Bestandteile (Schriften unter OFL, Lernmotor) stehen in [`NOTICE`](NOTICE).
 
 ## Was erlaubt ist
 
 - **Spielen** — privat, mit Freunden, zum Üben, aus Neugier.
 - **Lernen und Unterrichten** — Einsatz in Schule, Berufsschule, Hochschule,
   Umschulung, Volkshochschule und anderen **Bildungseinrichtungen**, auch wenn die
-  Einrichtung Kursgebühren nimmt. *(Das ist die Definition „Noncommercial Organizations"
+  Einrichtung Kursgebühren nimmt. _(Das ist die Definition „Noncommercial Organizations"
   der Lizenz: Bildungseinrichtungen sind ausdrücklich erlaubt, unabhängig von der
-  Herkunft ihrer Mittel.)*
+  Herkunft ihrer Mittel.)_
 - **Lesen, Studieren, Verändern** des Quelltexts für eigene nicht-kommerzielle Zwecke.
 - **Weitergeben** an andere, die es ebenfalls nur nicht-kommerziell nutzen — solange
   diese Lizenz beiliegt.
@@ -56,11 +57,11 @@ einsehbar.
 Open Font License 1.1**. Die Lizenztexte liegen unter `schriften/` und gehören bei jeder
 Weitergabe dazu:
 
-| Schrift | Dateien | Lizenztext |
-|---|---|---|
+| Schrift               | Dateien                            | Lizenztext                               |
+| --------------------- | ---------------------------------- | ---------------------------------------- |
 | Atkinson Hyperlegible | `schriften/AtkinsonHyperlegible-*` | `schriften/OFL-atkinsonhyperlegible.txt` |
-| Bricolage Grotesque | `schriften/BricolageGrotesque-*` | `schriften/OFL-bricolagegrotesque.txt` |
-| JetBrains Mono | `schriften/JetBrainsMono-*` | `schriften/OFL-jetbrainsmono.txt` |
+| Bricolage Grotesque   | `schriften/BricolageGrotesque-*`   | `schriften/OFL-bricolagegrotesque.txt`   |
+| JetBrains Mono        | `schriften/JetBrainsMono-*`        | `schriften/OFL-jetbrainsmono.txt`        |
 
 **2. Fremder Bestandteil.** `fremd/lernmotor.js` stammt aus dem Nachbarprojekt
 FISI-Spielhalle und gehört demselben Urheber; er steht unter derselben Lizenz. Herkunft

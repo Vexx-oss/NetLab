@@ -9,14 +9,19 @@ Die Android-Fassung des Netzwerk-Labors: eine WebView-Hülle um **dieselbe**
 Browser-Fassung, die auch die `.exe` und die Seite im Netz benutzen. Eine Quelle,
 kein zweiter Stand — es wird nichts nachgebaut und nichts gepflegt, was es doppelt gibt.
 
-**Fertige App — 30.10.2026 gebaut und geprüft.** Die APK liegt als
-`Programm/Netzwerk-Labor-4.1.0-Android.apk` vor: versionName 4.1.0, versionCode **30101**
-(aus `android/bauen.py`), **1.336.860 Bytes**, SHA256
-`0a661919fafd23c9e97fb9bdbac5e60aef7e523f4cbc27f526033e1db75ad18d`. Der Bau endete mit
-`GRUEN: Signatur gültig, Kennwerte stimmen, keine Rechte, Assets vollständig`; das
-`assets/index.html` (3.557.179 Bytes) ist byte-gleich zum Web-Bau. Die Hülle fordert **keine
-Berechtigung** an (Manifest) und dreht frei (`screenOrientation="unspecified"`, `configChanges`).
-Ob die APK auf einem **echten Gerät** startet, ist gemessen **nicht** geprüft.
+**Bau-Zustand 13.12.2026: es gibt lokal keine APK.** `Programm/` enthält nur
+`Endversion-1.0` und `Endversion-1.1` (gemessen); eine `Netzwerk-Labor-…-Android.apk` liegt dort
+nicht. Was der Bau erzeugen **würde**: `Programm/Netzwerk-Labor-<Version>-Android.apk` mit
+`versionName` **4.1.1** (aus `bauen.py`) und `versionCode` **40101** (aus `android/bauen.py`,
+bestätigt durch [STAND](../docs/STAND.md), Zeile „Android-Bauzählung“). Ob die APK auf einem
+**echten Gerät** startet, ist gemessen **nicht** geprüft — und für 4.1.1 ist sie hier auch nicht
+gebaut.
+
+> **Unbrauchbarer Altnachweis.** Früher stand hier eine APK vom 30.10.2026 mit angeblich
+> `versionName 4.1.0` und der Bauzählung 30101, 1.336.860 Bytes. Beides passt nicht zusammen: der
+> Bau bricht ab, wenn `VERSION_CODE` unter dem aus `versionName` abgeleiteten Wert liegt (bei 4.1.0
+> wären das 40100), und 30101 gehört nach dem Kopf von `android/bauen.py` zum Fassungszug auf 3.1.0.
+> Die Zahlen sind damit als Nachweis wertlos und werden hier nicht weitergeführt.
 
 **Altnachweis 2.0.x (06.10.2026) — ausdrücklich historisch, keine Aussage über 2.1.0.**
 Damals wurde eine APK mit der Bauzählung **10202** gebaut: die Seite darin
@@ -24,8 +29,9 @@ Damals wurde eine APK mit der Bauzählung **10202** gebaut: die Seite darin
 `d58254c7875a8646cd8543c1ab6e652a0204eb408322289edac23961f25cc659`; die End-APK
 (06.10.2026, 16:19:40) hatte 960.028 Bytes, SHA256
 `88c16df1ea1f8bc9cb5e91d834d48cd7027408c45f1923d07f01205e41c016f7`.
-Diese Zahlen gelten **nur** für jenen Bau: die Einzeldatei von 2.4.0 ist
-**3.513.631 Bytes** groß (SHA256 `ec871754…2d16a43`, siehe [STAND](../docs/STAND.md)).
+Diese Zahlen gelten **nur** für jenen Bau: die Einzeldatei der damaligen Fassung 2.4.0 war
+**3.513.631 Bytes** groß (SHA256 `ec871754…2d16a43`); die aktuelle Größe und Prüfsumme stehen in
+[STAND](../docs/STAND.md).
 
 **Die APK-Größe ist als Kennung wertlos.** `apksigner` hängt einen Signaturblock von
 genau 4.096 Bytes an und füllt davor auf eine 4.096er-Grenze auf (Hinweis von
@@ -37,12 +43,12 @@ drin); der Seiten-Hash ist der Inhalt des jeweiligen Baus und ändert sich mit d
 ## Installieren
 
 1. Die `.apk` aufs Telefon bringen (Kabel, Cloud, Messenger — egal).
-2. Datei antippen. Android fragt einmal nach der Erlaubnis *„Unbekannte Apps
-   installieren“* — die gilt für die App, die die Datei geöffnet hat (z. B. „Dateien“).
+2. Datei antippen. Android fragt einmal nach der Erlaubnis _„Unbekannte Apps
+   installieren“_ — die gilt für die App, die die Datei geöffnet hat (z. B. „Dateien“).
 3. „Installieren“. Fertig: kein Play Store, kein Konto, kein Internet.
 
 Die App fordert **keine** Berechtigung an (geprüft: `aapt2 dump badging` nennt keine
-`uses-permission`-Zeile, und im Manifest gibt es keine). Sie *kann* nichts nachladen
+`uses-permission`-Zeile, und im Manifest gibt es keine). Sie _kann_ nichts nachladen
 und nichts senden — nicht „aus Versehen“, sondern weil sie es nicht darf.
 
 Die App darf sich **drehen** (Hoch- und Querformat, `screenOrientation="unspecified"`).
@@ -55,14 +61,14 @@ der Spielstand bleibt also stehen.
 Auf Telefonmaßen (**kurze Seite ≤ 640 px**) gilt eine eigene Anordnung. Sie entsteht
 allein in `android/mobil/mobil.css` und `mobil.js`; `src/` ist unangetastet.
 
-| Was | Hochformat (412 × 915) | Querformat (915 × 412) |
-|---|---|---|
-| Navigation (Heute · Postfach · Labor · Kunden · Wiki · Lernstand · Shop) | untere Leiste im Daumenbereich, 7 Knöpfe à 51 × 50 px | senkrechte Schiene links, 56 px breit, 7 Knöpfe à 56 × 51 px |
-| Geräteleiste (Endgeräte · Server · Netzwerk · Außenwelt) | Blatt von unten, geöffnet mit dem **+ Knopf** unten links | ebenso, Blatt liegt rechts neben der Schiene |
-| Dock (Inspektor · Simulation · Terminal · Plan · Akte) | Blatt von unten, geöffnet mit dem **Dock-Knopf** unten rechts | Blatt von rechts |
-| Werkzeuge (Auswahl V · Kabel K · Ping P), Ansicht, Rückgängig/Wiederholen, Zoom | **eine** Zeile, 52 px hoch, unten; Zoom ganz rechts | ebenso, in derselben Zeile |
-| Kopfzeile | **eine** Zeile, 49 px: Symbol · Geld · Ruf · offene Tickets · ⋯-Menü | eine Zeile, 49 px: zusätzlich der Name „Netzwerk-Labor“, „Stufe“ und die drei Knöpfe |
-| Schließen der Blätter | Geräteblatt: + Knopf, Tippen daneben oder Esc · Dock-Blatt: Griff antippen, nach unten wischen oder der ⌄-Knopf im Reiter | ebenso |
+| Was                                                                             | Hochformat (412 × 915)                                                                                                    | Querformat (915 × 412)                                                               |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Navigation (Heute · Postfach · Labor · Kunden · Wiki · Lernstand · Shop)        | untere Leiste im Daumenbereich, 7 Knöpfe à 51 × 50 px                                                                     | senkrechte Schiene links, 56 px breit, 7 Knöpfe à 56 × 51 px                         |
+| Geräteleiste (Endgeräte · Server · Netzwerk · Außenwelt)                        | Blatt von unten, geöffnet mit dem **+ Knopf** unten links                                                                 | ebenso, Blatt liegt rechts neben der Schiene                                         |
+| Dock (Inspektor · Simulation · Terminal · Plan · Akte)                          | Blatt von unten, geöffnet mit dem **Dock-Knopf** unten rechts                                                             | Blatt von rechts                                                                     |
+| Werkzeuge (Auswahl V · Kabel K · Ping P), Ansicht, Rückgängig/Wiederholen, Zoom | **eine** Zeile, 52 px hoch, unten; Zoom ganz rechts                                                                       | ebenso, in derselben Zeile                                                           |
+| Kopfzeile                                                                       | **eine** Zeile, 49 px: Symbol · Geld · Ruf · offene Tickets · ⋯-Menü                                                      | eine Zeile, 49 px: zusätzlich der Name „Netzwerk-Labor“, „Stufe“ und die drei Knöpfe |
+| Schließen der Blätter                                                           | Geräteblatt: + Knopf, Tippen daneben oder Esc · Dock-Blatt: Griff antippen, nach unten wischen oder der ⌄-Knopf im Reiter | ebenso                                                                               |
 
 **Was im ⋯-Menü liegt (nur Hochformat):** Suche (Strg+K), Hell/Dunkel, Einstellungen,
 Leiste, Tastenkürzel. Der Grund ist das Platzbudget: vier Wertpillen à 44 px plus Name
@@ -88,36 +94,36 @@ der gebauten Seite `android/bau/assets/index.html` (2.231.733 Bytes). Der volle 
 **12 von 12 gewerteten Profilen grün** (die vier Tablet-Profile werden gemessen, aber
 nicht gewertet — Telefon-Zielwerte gelten dort nicht).
 
-| # | Kriterium | vorher hoch | nachher hoch | vorher quer | nachher quer |
-|---|---|---|---|---|---|
-| 1 | Zeichenfläche, Anteil der Bildschirmbreite | 44 % (182 px) | **100 %** (412 px) | 75 % (685 px) | **93,9 %** (859 px) |
-| 2 | tote Fläche rechts | 76 px | **0 px** | 76 px | **0 px** |
-| 3 | Werkzeugleiste | 3 Zeilen, 110 px | **1 Zeile, 52 px** | 2 Zeilen | **1 Zeile, 52 px** |
-| 4 | abgeschnittener Text (`scrollWidth > clientWidth + 2`) | 4 Elemente | **0** | — | **0** |
-| 5 | Knöpfe unter 44 × 44 px | — | **0 von 19** | — | **0 von 19** |
-| 6 | Kabelzug mit dem Finger | — (nicht gemessen) | **5 → 6 Kabel** | ja (Lead, alte Fassung) | **5 → 6 Kabel** |
-| 7 | JS-Fehler / Überlauf | 0 / 0 px | **0 / 0 px** | 0 / 0 px | **0 / 0 px** |
-| 7b | `UI.modus('leiste')` abgefangen | ja | **ja (bleibt „voll“)** | ja | **ja** |
-| 8 | Zoom im Labor (Vorlage salon) | 0,25 | **0,5027** | 0,4787 | **0,4957** |
-| 9 | dunkles Thema | dunkel | **dunkel (rgb(14,19,27))** | dunkel | **dunkel** |
-| — | Zeichenfläche verdeckt | 14,2 % | **5,8 %** | 17,7 % | **7,4 %** |
-| — | Kollision Leiste/Gerät | — | **0 von 6** | — | **0 von 6** |
-| — | Kopfzeile | 54 px | 49 px | 54 px | 49 px |
-| — | nichts ragt aus dem Bildschirm | — | **0 Elemente** | — | **0 Elemente** |
+| #   | Kriterium                                              | vorher hoch        | nachher hoch               | vorher quer             | nachher quer        |
+| --- | ------------------------------------------------------ | ------------------ | -------------------------- | ----------------------- | ------------------- |
+| 1   | Zeichenfläche, Anteil der Bildschirmbreite             | 44 % (182 px)      | **100 %** (412 px)         | 75 % (685 px)           | **93,9 %** (859 px) |
+| 2   | tote Fläche rechts                                     | 76 px              | **0 px**                   | 76 px                   | **0 px**            |
+| 3   | Werkzeugleiste                                         | 3 Zeilen, 110 px   | **1 Zeile, 52 px**         | 2 Zeilen                | **1 Zeile, 52 px**  |
+| 4   | abgeschnittener Text (`scrollWidth > clientWidth + 2`) | 4 Elemente         | **0**                      | —                       | **0**               |
+| 5   | Knöpfe unter 44 × 44 px                                | —                  | **0 von 19**               | —                       | **0 von 19**        |
+| 6   | Kabelzug mit dem Finger                                | — (nicht gemessen) | **5 → 6 Kabel**            | ja (Lead, alte Fassung) | **5 → 6 Kabel**     |
+| 7   | JS-Fehler / Überlauf                                   | 0 / 0 px           | **0 / 0 px**               | 0 / 0 px                | **0 / 0 px**        |
+| 7b  | `UI.modus('leiste')` abgefangen                        | ja                 | **ja (bleibt „voll“)**     | ja                      | **ja**              |
+| 8   | Zoom im Labor (Vorlage salon)                          | 0,25               | **0,5027**                 | 0,4787                  | **0,4957**          |
+| 9   | dunkles Thema                                          | dunkel             | **dunkel (rgb(14,19,27))** | dunkel                  | **dunkel**          |
+| —   | Zeichenfläche verdeckt                                 | 14,2 %             | **5,8 %**                  | 17,7 %                  | **7,4 %**           |
+| —   | Kollision Leiste/Gerät                                 | —                  | **0 von 6**                | —                       | **0 von 6**         |
+| —   | Kopfzeile                                              | 54 px              | 49 px                      | 54 px                   | 49 px               |
+| —   | nichts ragt aus dem Bildschirm                         | —                  | **0 Elemente**             | —                       | **0 Elemente**      |
 
 Weitere Profile (dieselbe Fassung, dunkel **und** hell identisch, mit Ziehprobe:
 Kabel 5 → 6 in jedem Profil):
 
-| Profil | Zeichenfläche | totR | Zoom (= Maximum) | verdeckt | Kollision | Ziel |
-|---|---|---|---|---|---|---|
-| 412 × 915 hoch | 100 % | 0 px | 0,5027 | 5,8 % | 0 von 6 | grün |
-| 915 × 412 quer | 93,9 % | 0 px | 0,4957 | 7,4 % | 0 von 6 | grün |
-| 360 × 640 hoch | 100 % | 0 px | 0,4324 | 10,3 % | 0 von 6 | grün |
-| 640 × 360 quer | 91,2 % | 0 px | 0,4170 | 12,9 % | **1 von 6 zu 3 %** | grün |
-| 428 × 926 hoch | 100 % | 0 px | 0,5243 | 5,5 % | 0 von 6 | grün |
-| 926 × 428 quer | 94,0 % | 0 px | 0,5213 | 6,9 % | 0 von 6 | grün |
-| Tablet 800 × 1280 hoch | 80,8 % | 0 px | 0,8189 | 5,5 % | 0 von 6 | nicht gewertet |
-| Tablet 1280 × 800 quer | 88,0 % | 0 px | 1,1000 | 8,6 % | 0 von 6 | nicht gewertet |
+| Profil                 | Zeichenfläche | totR | Zoom (= Maximum) | verdeckt | Kollision          | Ziel           |
+| ---------------------- | ------------- | ---- | ---------------- | -------- | ------------------ | -------------- |
+| 412 × 915 hoch         | 100 %         | 0 px | 0,5027           | 5,8 %    | 0 von 6            | grün           |
+| 915 × 412 quer         | 93,9 %        | 0 px | 0,4957           | 7,4 %    | 0 von 6            | grün           |
+| 360 × 640 hoch         | 100 %         | 0 px | 0,4324           | 10,3 %   | 0 von 6            | grün           |
+| 640 × 360 quer         | 91,2 %        | 0 px | 0,4170           | 12,9 %   | **1 von 6 zu 3 %** | grün           |
+| 428 × 926 hoch         | 100 %         | 0 px | 0,5243           | 5,5 %    | 0 von 6            | grün           |
+| 926 × 428 quer         | 94,0 %        | 0 px | 0,5213           | 6,9 %    | 0 von 6            | grün           |
+| Tablet 800 × 1280 hoch | 80,8 %        | 0 px | 0,8189           | 5,5 %    | 0 von 6            | nicht gewertet |
+| Tablet 1280 × 800 quer | 88,0 %        | 0 px | 1,1000           | 8,6 %    | 0 von 6            | nicht gewertet |
 
 In jedem Profil außerdem: 0 abgeschnittene Elemente, 0 Elemente außerhalb des
 Bildschirms, 0 Überlauf, 0 JS-Fehler, 0 Konsolenfehler, Leisten-Modus abgefangen.
@@ -125,15 +131,15 @@ Bildschirms, 0 Überlauf, 0 JS-Fehler, 0 Konsolenfehler, Leisten-Modus abgefange
 **Alle sieben Navigationsansichten** (gegengeprüft von „mobil-pruefer“ mit
 `mobilprobe.py --mit-ansichten`, Pixel 7 hoch, dunkel — geklickt, nicht geschätzt):
 
-| Ansicht | sichtbare Knöpfe | unter 44 × 44 px | abgeschnittener Text | außerhalb |
-|---|---|---|---|---|
-| Heute | 15 | **0** | 0 | 0 |
-| Postfach | 13 | **0** | 2 (Absicht: `-webkit-line-clamp:2`) | 0 |
-| Labor | 16 | **0** | 0 | 0 |
-| Kunden | 13 | **0** | 0 | 0 |
-| Wiki | 36 | **0** | 0 | 22 (breite Tabelle, Behälter scrollt) |
-| Lernstand | 39 | **0** | 0 | 0 |
-| Shop | 9 | **0** | 0 | 0 |
+| Ansicht   | sichtbare Knöpfe | unter 44 × 44 px | abgeschnittener Text                | außerhalb                             |
+| --------- | ---------------- | ---------------- | ----------------------------------- | ------------------------------------- |
+| Heute     | 15               | **0**            | 0                                   | 0                                     |
+| Postfach  | 13               | **0**            | 2 (Absicht: `-webkit-line-clamp:2`) | 0                                     |
+| Labor     | 16               | **0**            | 0                                   | 0                                     |
+| Kunden    | 13               | **0**            | 0                                   | 0                                     |
+| Wiki      | 36               | **0**            | 0                                   | 22 (breite Tabelle, Behälter scrollt) |
+| Lernstand | 39               | **0**            | 0                                   | 0                                     |
+| Shop      | 9                | **0**            | 0                                   | 0                                     |
 
 Dafür war eine Wurzel zu beheben: `all:unset` in `src/stil/hub.css` (`.hb-oder-zeile`,
 `.hb-woche-knopf`) und genaue Klassen wie `.knopf.klein` (30 px) setzen `min-height`
@@ -171,8 +177,8 @@ abgenommen.
 ## Was ausdrücklich NICHT geprüft ist
 
 **Auf einem echten Android-Gerät oder Emulator ist die App nie gestartet.** Es lag
-weder ein Gerät angeschlossen noch ein Emulator-Bild vor. Geprüft ist die *Seite in
-der App* (in einem echten Browser mit Telefonmaßen), nicht die App **auf** Android.
+weder ein Gerät angeschlossen noch ein Emulator-Bild vor. Geprüft ist die _Seite in
+der App_ (in einem echten Browser mit Telefonmaßen), nicht die App **auf** Android.
 Damit sind diese Punkte offen — sie stehen hier, damit niemand sie für erledigt hält:
 
 - ob Android die Seite wirklich über `shouldInterceptRequest` bekommt (Hauptweg),
@@ -195,7 +201,7 @@ Trotzdem gilt: erst auf einem Gerät ist es bewiesen.
 ## Grenzen der Bedienung (gewollt oder offen)
 
 - **Kein Zwei-Finger-Zoom.** Das Spiel kennt nur das Mausrad. Gezoomt wird über den
-  Knopf unten rechts (Prozentzahl) → Menü *Vergrößern / Verkleinern / 100 % / Einpassen*.
+  Knopf unten rechts (Prozentzahl) → Menü _Vergrößern / Verkleinern / 100 % / Einpassen_.
 - **Tablet bleibt Schreibtisch.** Die Telefon-Anordnung greift nur, wenn die kurze
   Seite ≤ 640 px ist. Ein Tablet (800 × 1280, 1280 × 800) behält Navigation und
   Geräteleiste als Spalten — dort ist Platz dafür. Gemessen: 80,8 % bzw. 88,0 %
@@ -243,14 +249,17 @@ Trotzdem gilt: erst auf einem Gerät ist es bewiesen.
 python android/bauen.py                 # Spiel → Einzeldatei → APK → Prüfung
 python android/bauen.py --ohne-spiel    # schneller: nimmt android/bau/spiel.html
 python android/bauen.py --nur-pruefen   # nur Signatur, Kennwerte, Assets prüfen
-python android/bauen.py --sdk D:\android-sdk
+python android/bauen.py --sdk /pfad/zum/android-sdk
 ```
 
 Ergebnis: `Programm/Netzwerk-Labor-<Version>-Android.apk`. Die Version kommt aus
 `bauen.py` — es gibt keinen zweiten Stand.
 
 Voraussetzungen: Android-SDK (`build-tools` **≥ 35**, eine Plattform mit `android.jar`,
-`cmdline-tools`), JDK 17+, Python mit Pillow (nur fürs Symbol).
+`cmdline-tools`), JDK 17+, Python mit Pillow (nur fürs Symbol). Das SDK wird über `--sdk`,
+`ANDROID_SDK_ROOT`, `ANDROID_HOME` oder die alten Windows-Standardpfade gesucht — auf dem
+Entwicklungsrechner ist keine dieser Variablen gesetzt (gemessen 13.12.2026), dort ist also
+**keine APK gebaut**. Gradle wird nicht gebraucht.
 
 ### Messen
 
@@ -457,16 +466,16 @@ verschwänden auf dem Tablet drei echte Knöpfe.
 
 ## Projektprüfungen (unverändert grün, Stand 06.10.2026)
 
-| Prüfung | Ergebnis |
-|---|---|
-| `sh tools/test.sh` | **213/213 grün** |
-| `node tools/sim-stand.js` | Simulation unverändert gegenüber dem Referenzstand |
-| `python tools/klassen.py` | 0 Klassen ohne CSS-Regel |
-| `python tools/einfach.py --pruefen docs/index.html` | eigenständig, keine Außenverweise |
-| `python tools/lernmotor.py` | Kopie entspricht der Quelle |
-| `python tools/starttest.py android/bau/assets/index.html` | lädt, rendert, 3 Schriften da, 0 JS-Fehler |
-| `mobilprobe.py --statisch` (mobil-pruefer) | mobil.css und mobil.js 1× eingehängt, CSS vor JS, JS als letztes Skript, aus `spiel.html` reproduzierbar |
-| `mobilprobe.py --lauf --thema dunkel,hell --ziehprobe` | 12 von 12 gewerteten Profilen grün |
+| Prüfung                                                   | Ergebnis                                                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `sh tools/test.sh`                                        | **213/213 grün**                                                                                         |
+| `node tools/sim-stand.js`                                 | Simulation unverändert gegenüber dem Referenzstand                                                       |
+| `python tools/klassen.py`                                 | 0 Klassen ohne CSS-Regel                                                                                 |
+| `python tools/einfach.py --pruefen docs/index.html`       | eigenständig, keine Außenverweise                                                                        |
+| `python tools/lernmotor.py`                               | Kopie entspricht der Quelle                                                                              |
+| `python tools/starttest.py android/bau/assets/index.html` | lädt, rendert, 3 Schriften da, 0 JS-Fehler                                                               |
+| `mobilprobe.py --statisch` (mobil-pruefer)                | mobil.css und mobil.js 1× eingehängt, CSS vor JS, JS als letztes Skript, aus `spiel.html` reproduzierbar |
+| `mobilprobe.py --lauf --thema dunkel,hell --ziehprobe`    | 12 von 12 gewerteten Profilen grün                                                                       |
 
 `src/` wurde nicht angefasst. `docs/index.html` und `Netzwerk-Labor.html` sind
 unberührt (der Android-Bau schreibt seine Einzeldatei nach `android/bau/`).
@@ -483,6 +492,11 @@ Ursache ist der MIME-Typ in der Daten-URI: `font/woff2` (10 Zeichen) gegen
 gemeldet: es ist eine Frage der Nachvollziehbarkeit, nicht der Funktion — und eine
 Änderung an `tools/einfach.py` gehört in einen eigenen Schritt mit eigenen Tests.
 
+**Nachtrag 13.12.2026:** Der Befund ist **Windows-spezifisch**. Unter Linux liefert
+`mimetypes.guess_type(".woff2")` den Wert `font/woff2`, und die versionierte `docs/index.html`
+trägt 14 × `data:font/woff2` (selbst gemessen). Auf dem heutigen Arbeitsplatz entsteht die
+Abweichung also nicht.
+
 ## Nachtrag: die tiefer genesteten Menüs (06.10.2026, zweite Runde)
 
 Gefunden von einem Expertenteam (menu-auditor, mobil-verifier, build-engineer, superviser als
@@ -493,18 +507,18 @@ Ansicht-/Zoom-Menü, Dock-Blatt → Reiter, Auftrags-⋯, Auftragsmappe. Je Eben
 liegt sie ganz im Bild, ist sie in einem scrollenden Behälter eingesperrt, Trefferflächen
 unter 44 px, Überdeckung durch eine spätere Ebene, und ob sie sich wieder schließt.
 
-| Befund | vorher (gemessen) | nachher (gemessen) |
-|---|---|---|
-| `.pa-zu` (Fach schließen) | 40 × 44 px, in **allen** 5 Profilen | **44 × 44 px** |
-| `.dialog-zu` (Dialog schließen) | 40 × 44 px | **44 × 44 px** |
-| `.lb-dock-einklappen` | 32 × 44 px (Tablet/Schreibtisch) | **44 × 44 px** |
-| `.wahl-knopf` (Einstellungen) | 40 × 44 px | **44 × 44 px** |
-| `.nl-griff` (Dock zuschieben) | 96 × 18 px | **96 × 44 px** |
-| Dock-Reiter ohne Beschriftung | 35 px breit (Tablet) | **44 px** |
-| Dock-Reiterleiste, 5 Reiter | Inhalt 499 px in 393 px Platz, „Akte“ 2 px sichtbar, „Dock einklappen“ außerhalb | Beschriftungen ab 560 px Dockbreite aus, alles sichtbar |
-| Eingeklapptes Dock-Blatt | **412 × 520 px** groß und deckend über der Leinwand; Trefferprobe auf „Auswählen“, „Kabel verlegen“, „Ping“ landete auf `lb-dock` | **412 × 109 px**; 6 Knöpfe, **0 nicht treffbar** |
-| „null“ im eingeklappten Reiterstreifen | sichtbarer Textknoten „null“ (`replaceChildren(null)`) | weg (`.filter(Boolean)`) |
-| Menüprobe gesamt | 18 Verletzungen in 5 Profilen | **49 Kriterien erfüllt, 0 verletzt** |
+| Befund                                 | vorher (gemessen)                                                                                                                 | nachher (gemessen)                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `.pa-zu` (Fach schließen)              | 40 × 44 px, in **allen** 5 Profilen                                                                                               | **44 × 44 px**                                          |
+| `.dialog-zu` (Dialog schließen)        | 40 × 44 px                                                                                                                        | **44 × 44 px**                                          |
+| `.lb-dock-einklappen`                  | 32 × 44 px (Tablet/Schreibtisch)                                                                                                  | **44 × 44 px**                                          |
+| `.wahl-knopf` (Einstellungen)          | 40 × 44 px                                                                                                                        | **44 × 44 px**                                          |
+| `.nl-griff` (Dock zuschieben)          | 96 × 18 px                                                                                                                        | **96 × 44 px**                                          |
+| Dock-Reiter ohne Beschriftung          | 35 px breit (Tablet)                                                                                                              | **44 px**                                               |
+| Dock-Reiterleiste, 5 Reiter            | Inhalt 499 px in 393 px Platz, „Akte“ 2 px sichtbar, „Dock einklappen“ außerhalb                                                  | Beschriftungen ab 560 px Dockbreite aus, alles sichtbar |
+| Eingeklapptes Dock-Blatt               | **412 × 520 px** groß und deckend über der Leinwand; Trefferprobe auf „Auswählen“, „Kabel verlegen“, „Ping“ landete auf `lb-dock` | **412 × 109 px**; 6 Knöpfe, **0 nicht treffbar**        |
+| „null“ im eingeklappten Reiterstreifen | sichtbarer Textknoten „null“ (`replaceChildren(null)`)                                                                            | weg (`.filter(Boolean)`)                                |
+| Menüprobe gesamt                       | 18 Verletzungen in 5 Profilen                                                                                                     | **49 Kriterien erfüllt, 0 verletzt**                    |
 
 Dazu zwei Befunde außerhalb der Telefon-Anordnung, die aber auf jeder Fassung lagen:
 

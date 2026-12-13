@@ -20,18 +20,20 @@ Kurzfassung steht in [docs/Mitmachen.md](docs/Mitmachen.md).
 
 ## Vor dem ersten Beitrag
 
-| Thema | Regel |
-|---|---|
-| Zweig | Gearbeitet wird auf `ausbau-1.2`. Kein Commit auf `master`, kein Push, kein `--force`, kein `reset --hard`, keine Zweige löschen. Veröffentlichen nur mit ausdrücklicher Freigabe. |
-| Prozesse | **Niemals** Prozesse nach Namen beenden (nicht `msedgewebview2`, nicht `node`, nicht `python`). Höchstens eine PID, die du in dieser Sitzung selbst gestartet hast. |
-| Ordner | `Nachweise/` und `Programm/` sind nicht versioniert und werden **nicht** gelöscht. |
-| Installation | Keine Software installieren oder deinstallieren. |
-| Geheimnisse | Keine Zugangsdaten, Schlüssel oder Spielstände mit Klarnamen committen. Sicherheitslücken: [SECURITY.md](SECURITY.md). |
-| Zeilenenden | LF (siehe `.gitattributes`); vor/nach dem Bearbeiten `git ls-files --eol <Datei>` prüfen. |
+| Thema        | Regel                                                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Zweig        | Gearbeitet wird auf `ausbau-1.2`. Kein Commit auf `master`, kein Push, kein `--force`, kein `reset --hard`, keine Zweige löschen. Veröffentlichen nur mit ausdrücklicher Freigabe.   |
+| Prozesse     | **Niemals** Prozesse nach Namen beenden (nicht `node`, nicht `python`, nicht den Browser). Höchstens eine PID, die du in dieser Sitzung selbst gestartet hast.                       |
+| Ordner       | `Nachweise/` und `Programm/` sind nicht versioniert und werden **nicht** gelöscht.                                                                                                   |
+| Installation | Keine Software installieren oder deinstallieren.                                                                                                                                     |
+| Geheimnisse  | Keine Zugangsdaten, Schlüssel oder Spielstände mit Klarnamen committen. Sicherheitslücken: [SECURITY.md](SECURITY.md).                                                               |
+| Zeilenenden  | **LF** — das Repo erzwingt es in `.gitattributes` (`* text=auto eol=lf`). Beim Bearbeiten keine vorhandenen Enden umstellen; vorher und nachher `git ls-files --eol <Datei>` prüfen. |
 
 ## Bauen und prüfen
 
-Voraussetzung: Node 24 (Tests) und Python 3 (Werkzeuge).
+Voraussetzung: **Node 24 oder neuer** (Tests; auf dem Entwicklungsrechner 26.13.1) und
+**Python 3.12 oder neuer** (Werkzeuge; dort 3.14.10). Für die Desktop-Hülle kommen Rust und
+Tauri 2 dazu, für Android das Android-SDK.
 
 ```bash
 python bauen.py                    # src/ -> web/index.html
@@ -39,6 +41,7 @@ python tools/einfach.py            # web/ -> docs/index.html und Netzwerk-Labor.
 sh tools/test.sh                   # Tests headless in Node
 python tools/stand.py --pruefen    # Zahlen in STAND.md/README gegen die Messung
 python tools/seite.py --pruefen    # Doku-Seite strukturell prüfen
+sh tools/gate.sh                   # Merge-Queue in 12 Schritten, endet mit GATE GRÜN
 ```
 
 Die Reihenfolge ist wichtig (`bauen.py` zuerst). Weitere Prüfungen — Simulation,
