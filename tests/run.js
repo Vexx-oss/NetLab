@@ -123,4 +123,7 @@ if (fehlerAusgaben.length) {
   console.error(`\n${fehlerAusgaben.length} console.error-Aufruf(e) im Testbereich — ein Fehlerpfad bleibt sonst unbemerkt (Review – Testqualität § 7.1). Das ist kein grüner Lauf:`);
   for (const z of fehlerAusgaben.slice(0, 20)) console.error("  - " + z.slice(0, 300).replace(/\n/g, "\n    "));
 }
-process.exit(fehler || uebersprungene.length || fehlerAusgaben.length ? 1 : 0);
+/* Exit-Code setzen statt process.exit(): Bei gepuffertem stdout (Pipe in CI) kann process.exit()
+   die zuletzt geschriebenen Zeilen verschlucken — die Bilanzzeile fehlte dann im Protokoll und das
+   Zähl-Gate meldete fälschlich „keine Bilanzzeile" (belegt: Actions-Lauf 49168449420, Node 24). */
+process.exitCode = fehler || uebersprungene.length || fehlerAusgaben.length ? 1 : 0;
