@@ -32,6 +32,12 @@ der Integrator gemacht.
   vor dem Bau läuft, entstand **kein** Release. Genau diese Drift behebt 4.1.1.
 - Konsequenz: Die Fassung wurde auf **4.1.1** gezogen (Patch, keine neuen Spielfeatures), damit
   der Release-Lauf mit einem sauberen Tag wiederholt werden kann.
+- **Ergebnis:** Release [`v4.1.1`](https://github.com/Vexx-oss/NetLab/releases/tag/v4.1.1) ist
+  „latest" und trägt Browser-ZIP, Einzeldatei und die im Windows-Job gebaute
+  `Netzwerk-Labor.exe` (8.700.928 B). Die Live-Seite liefert `LABOR_VERSION = "4.1.1"` mit
+  Baukennung `df0013d9`. Der Android-Job scheitert am Schritt „Secrets prüfen": die
+  Repository-Secrets `ANDROID_KEYSTORE_B64` und `ANDROID_KEYSTORE_PASSWORT` fehlen — bewusst
+  keine Code-Änderung, das ist eine Entscheidung des Eigentümers.
 
 ### 2. CI (GitHub Actions)
 
@@ -47,6 +53,11 @@ der Integrator gemacht.
 - Dependabot für Actions, Cargo und pip.
 - Flaky-Wanduhr-Schwellen in drei Testdateien entschärft: der Nachtlauf war mit **gleichem
   Commit** abwechselnd rot und grün (13.12. rot, 12.12. grün, 11.12. rot).
+- **Echter CI-Fund nach dem ersten Push:** `tests/run.js` beendete den Prozess direkt nach
+  `console.log`. Wenn stdout eine Pipe ist (Actions, Node 24), verschluckt `process.exit()` den
+  letzten Puffer — die Bilanzzeile fehlte, `tools/zaehl-gate.js` meldete „keine Bilanzzeile" und
+  der Lauf war rot, obwohl 1.530/1.530 Tests grün waren (Lauf 49168449420). Jetzt wird
+  `process.exitCode` gesetzt; der nächste Lauf ist grün.
 
 ### 3. Tauri-Hülle
 
@@ -111,11 +122,20 @@ der Integrator gemacht.
 
 ## Offene Punkte
 
-1. Release-Lauf für `v4.1.1` beobachten und die drei Anhänge prüfen (Browser-ZIP, `.exe`, APK).
-   Schlägt der APK-Job an fehlenden Secrets fehl, ist das ein Repository-Secret, kein Code.
-2. Der Tag `v4.1.0` existiert ohne Release (Lauf abgebrochen). Entweder löschen oder als
+1. **Android-APK:** Repository-Secrets `ANDROID_KEYSTORE_B64` und `ANDROID_KEYSTORE_PASSWORT`
+   hinterlegen (der Schlüssel liegt absichtlich außerhalb des Repos), sonst bleibt der
+   Android-Job rot. Ohne Schlüssel ist eine update-fähige APK nicht möglich.
+2. **Browser-Gate bei 720 px ist rot — vorbestehend, nicht durch diese Fassung verursacht:**
+   gemessen 14/64 auf `ed7d6f6` *und* auf 4.1.1 (identische Fälle). Die 4.2-Oberfläche legt die
+   Hauptaktion bei 720 px unter die Falz; `tools/rauch.py` verlangt „ohne Scrollen sichtbar".
+   Das ist offene UX-Arbeit aus `ToDo – 4.2 UX.md` (Tests für die neue Oberfläche), kein
+   Regressionsbefund dieser Sitzung.
+3. Der Tag `v4.1.0` existiert ohne Release (Lauf abgebrochen). Entweder löschen oder als
    historisch stehen lassen — beides ist eine Nutzerentscheidung.
 3. `fleet/4.0` ist identisch mit `ausbau-1.2` (toter Zweig).
 4. Restliche Wanduhr-Schwellen in `tests/spiel-postfach-lebenszyklus.test.js` und
    `tests/namen-gate.test.js` prüfen, falls der Nachtlauf erneut wackelt.
 5. `master` liegt 241 Commits zurück; als eingefroren markieren oder per Fast-Forward nachziehen.
+6. GitHub erkennt PolyForm weiterhin als `Other / NOASSERTION` (GitHubs Lizenzdetektor führt
+   PolyForm nicht); der Lizenztext und die SPDX-Kennung in `LICENSE` sind korrekt. Kein Fehler
+   im Repo, nur eine Grenze der Plattform.
